@@ -3,9 +3,9 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using Pelican.Storage.Models;
 using Pelican.Storage.Repository;
-using Pelican.Users.Cqs.Requests;
+using Pelican.Users.Requests;
 
-namespace Pelican.Users.Cqs.Handlers;
+namespace Pelican.Users.Handlers;
 
 public class UpdateUserHandler(
     IRepository<User> usersRepository, 

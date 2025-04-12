@@ -2,7 +2,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Pelican.Contracts.Dto.Filter;
 using Pelican.Contracts.Dto.User;
-using Pelican.Users.Cqs.Requests;
+using Pelican.Users.Requests;
 
 namespace Pelican.Users.Controllers;
 

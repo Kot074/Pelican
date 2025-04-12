@@ -1,7 +1,7 @@
 ﻿using MediatR;
 using Pelican.Contracts.Dto.User;
 
-namespace Pelican.Users.Cqs.Requests;
+namespace Pelican.Users.Requests;
 
 /// <summary>
 /// Команда для создания пользователя.

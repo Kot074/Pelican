@@ -2,7 +2,7 @@
 using Pelican.Contracts.Dto.Filter;
 using Pelican.Contracts.Dto.User;
 
-namespace Pelican.Users.Cqs.Requests;
+namespace Pelican.Users.Requests;
 
 /// <summary>
 /// Запрос пользвателей согласно фильтру.

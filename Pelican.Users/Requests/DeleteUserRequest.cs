@@ -1,6 +1,6 @@
 ﻿using MediatR;
 
-namespace Pelican.Users.Cqs.Requests;
+namespace Pelican.Users.Requests;
 
 /// <summary>
 /// Команда для удаления пользователя.
