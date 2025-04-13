@@ -8,12 +8,16 @@ using Pelican.Users.Requests;
 
 namespace Pelican.Users.Handlers;
 
+/// <summary>
+/// Оброботчик для <see cref="GetUsersRequest"/>
+/// </summary>
 public class GetUsersHandler(
     IRepository<User> usersRepository, 
     IMapper mapper,
     ILogger<GetUsersHandler> logger) 
     : IRequestHandler<GetUsersRequest, ICollection<UserInfoDto>>
 {
+    /// <inheritdoc />
     public async Task<ICollection<UserInfoDto>> Handle(GetUsersRequest request, CancellationToken cancellationToken)
     {
         var users = await usersRepository.GetAsync();

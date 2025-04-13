@@ -7,11 +7,15 @@ using Pelican.Users.Requests;
 
 namespace Pelican.Users.Handlers;
 
+/// <summary>
+/// Оброботчик для <see cref="UpdateUserRequest"/>
+/// </summary>
 public class UpdateUserHandler(
     IRepository<User> usersRepository, 
     IMapper mapper,
     ILogger<UpdateUserHandler> logger) : IRequestHandler<UpdateUserRequest>
 {
+    /// <inheritdoc />
     public async Task Handle(UpdateUserRequest request, CancellationToken cancellationToken)
     {
         var dbUsers = await usersRepository.GetAsync();

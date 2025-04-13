@@ -6,8 +6,12 @@ using Pelican.Users.Requests;
 
 namespace Pelican.Users.Handlers;
 
+/// <summary>
+/// Оброботчик для <see cref="DeleteUserRequest"/>
+/// </summary>
 public class DeleteUserHandler(IRepository<User> usersRepository, ILogger<DeleteUserHandler> logger) : IRequestHandler<DeleteUserRequest>
 {
+    /// <inheritdoc />
     public async Task Handle(DeleteUserRequest request, CancellationToken cancellationToken)
     {
         var users = await usersRepository.GetAsync();
