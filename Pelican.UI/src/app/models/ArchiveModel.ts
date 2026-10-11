@@ -16,7 +16,13 @@ export interface ArchiveCreateCategoryDto {
 export interface ArchiveCreateItemDto {
   contentId: number;
   eventType: string;
+  url: string;
   startDate: string;
   endDate: string;
   bannerId?: string;
+}
+
+export interface ArchiveCreateItemRequest {
+  title: string;
+  catId: number;
 }

@@ -60,7 +60,7 @@ public class ArchiveService : IArchiveService
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/categories");
         AddAuthHeader(request);
         request.Content = new StringContent(
-            System.Text.Json.JsonSerializer.Serialize(new { title, sectionId }),
+            System.Text.Json.JsonSerializer.Serialize(new { title, section = sectionId.ToString() }),
             System.Text.Encoding.UTF8,
             "application/json");
         
@@ -71,6 +71,36 @@ public class ArchiveService : IArchiveService
         _logger.Information("Category created: {Id}", category?.Id);
         
         return category!;
+    }
+
+    public async Task DeleteCategoryAsync(int categoryId)
+    {
+        _logger.Information("Deleting category with ID: {CategoryId}", categoryId);
+        
+        // 1. Получаем все элементы контента этой категории
+        var items = await GetContentItemsAsync(categoryId);
+        
+        // 2. Удаляем каждый элемент
+        foreach (var item in items)
+        {
+            try
+            {
+                await DeleteContentItemAsync(item.Id);
+                _logger.Information("Deleted content item: {ContentId} (category: {CategoryId})", item.Id, categoryId);
+            }
+            catch (Exception ex)
+            {
+                _logger.Warning(ex, "Failed to delete content item: {ContentId} (category: {CategoryId})", item.Id, categoryId);
+                // Продолжаем удаление остальных элементов
+            }
+        }
+        
+        // 3. Удаляем категорию
+        var request = new HttpRequestMessage(HttpMethod.Delete, $"/api/categories/{categoryId}");
+        AddAuthHeader(request);
+        
+        var response = await _httpClient.SendAsync(request);
+        response.EnsureSuccessStatusCode();
     }
 
     public async Task<List<ContentItemDto>> GetContentItemsAsync(int categoryId)
@@ -87,7 +117,7 @@ public class ArchiveService : IArchiveService
         return items;
     }
 
-    public async Task<ContentItemDto> AddEventToContentAsync(int contentId, string eventType, DateTime startDate, DateTime endDate, Guid? bannerId = null)
+    public async Task<ContentItemDto> AddEventToContentAsync(int contentId, string eventType, string url, string startDate, string endDate, Guid? bannerId = null)
     {
         // Получаем текущий контент
         var getContentRequest = new HttpRequestMessage(HttpMethod.Get, $"/api/content/{contentId}");
@@ -102,7 +132,7 @@ public class ArchiveService : IArchiveService
         }
         
         // Формируем строку события
-        var eventString = FormatEventString(eventType, startDate, endDate);
+        var eventString = FormatEventString(eventType, url, startDate, endDate);
         
         // Добавляем запись в начало HTML-документа
         var newContent = InsertAtBeginning(contentItem.IntroText, eventString);
@@ -139,11 +169,10 @@ public class ArchiveService : IArchiveService
         return savedItem!;
     }
 
-    private static string FormatEventString(string eventType, DateTime startDate, DateTime endDate)
+    private static string FormatEventString(string eventType, string url, string startDate, string endDate)
     {
-        var startFormatted = startDate.ToString("dd.MM.yyyy");
-        var endFormatted = endDate.ToString("dd.MM.yyyy");
-        return $"{eventType} ({startFormatted} - {endFormatted}г.)";
+        var linkText = $"{eventType} ({startDate} - {endDate}г.)";
+        return $"<a href=\"{url}\" target=\"_blank\">{linkText}</a>";
     }
 
     private static string InsertAtBeginning(string html, string text)
@@ -166,5 +195,36 @@ public class ArchiveService : IArchiveService
         
         // Если нет <p>, оборачиваем текст и вставляем в начало
         return $"<p>{text}</p><br>{html}";
+    }
+
+    public async Task<ContentItemDto> CreateContentItemAsync(string title, int catId)
+    {
+        _logger.Information("Creating content item: {Title} for category: {CatId}", title, catId);
+        
+        var request = new HttpRequestMessage(HttpMethod.Post, "/api/content");
+        AddAuthHeader(request);
+        request.Content = new StringContent(
+            System.Text.Json.JsonSerializer.Serialize(new { title, catid = catId, introText = "" }),
+            System.Text.Encoding.UTF8,
+            "application/json");
+        
+        var response = await _httpClient.SendAsync(request);
+        response.EnsureSuccessStatusCode();
+        
+        var item = await response.Content.ReadFromJsonAsync<ContentItemDto>();
+        _logger.Information("Content item created: {Id}", item?.Id);
+        
+        return item!;
+    }
+
+    public async Task DeleteContentItemAsync(int contentId)
+    {
+        _logger.Information("Deleting content item with ID: {ContentId}", contentId);
+        
+        var request = new HttpRequestMessage(HttpMethod.Delete, $"/api/content/{contentId}");
+        AddAuthHeader(request);
+        
+        var response = await _httpClient.SendAsync(request);
+        response.EnsureSuccessStatusCode();
     }
 }

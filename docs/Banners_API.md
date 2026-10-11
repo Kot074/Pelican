@@ -1,6 +1,6 @@
 # Pelican.Banners API Documentation
 
-**Версия:** 0.0.1
+**Версия:** 0.1.0
 **Базовый URL:** `http://localhost:7402`
 **Аутентификация:** JWT Bearer Token (кроме `/api/info`)
 
@@ -24,8 +24,11 @@
 - [ArchiveController](#archivecontroller)
   - [GET /api/archive/categories](#get-apiarchivecategories)
   - [POST /api/archive/categories](#post-apiarchivecategories)
+  - [DELETE /api/archive/categories/{categoryId}](#delete-apiarchivecategoriescategoryid)
   - [GET /api/archive/categories/{categoryId}/items](#get-apiarchivecategoriescategoryiditems)
   - [POST /api/archive/items](#post-apiarchiveitems)
+  - [POST /api/archive/content-items](#post-apiarchivecontent-items)
+  - [DELETE /api/archive/content-items/{contentId}](#delete-apiarchivecontent-itemscontentid)
 - [DTO Reference](#dto-reference)
 - [Ошибки](#ошибки)
 
@@ -56,7 +59,7 @@ Authorization: Bearer {token}
 ```json
 {
   "name": "Banners",
-  "version": "0.0.1",
+  "version": "0.1.0",
   "description": "Banner Management Service for the Pelican ecosystem",
   "timestamp": "2026-09-25T19:51:55.4890157Z"
 }
@@ -380,6 +383,18 @@ Content-Disposition: form-data; name="FileName"
 }
 ```
 
+### DELETE /api/archive/categories/{categoryId}
+
+Удаление категории архива по ID.
+
+**Параметры:**
+| Параметр | Тип | Описание |
+|----------|-----|----------|
+| categoryId | int | ID категории |
+
+**Ответ 204 No Content:** Успешное удаление.
+**Ответ 500 Internal Server Error:** Ошибка при удалении.
+
 ### GET /api/archive/categories/{categoryId}/items
 
 Получение списка элементов контента для указанной категории.
@@ -402,21 +417,23 @@ Content-Disposition: form-data; name="FileName"
 
 ### POST /api/archive/items
 
-Добавление записи о мероприятии в контент. Запись добавляется в начало HTML-документа.
+Добавление записи о мероприятии в контент. Запись добавляется в начало HTML-документа в виде ссылки. После архивирования баннер удаляется.
 
 **Тело запроса:**
 ```json
 {
   "contentId": 1,
   "eventType": "Конференция",
-  "startDate": "2026-11-15T00:00:00.000Z",
-  "endDate": "2026-12-20T00:00:00.000Z"
+  "url": "http://векторнауки.рф/component/content/category/537",
+  "startDate": "15.11.2026",
+  "endDate": "20.12.2026",
+  "bannerId": "a1b2c3d4-e5f6-7890-abcd-ef1234567890"
 }
 ```
 
 **Формат записи:**
-```
-Конференция (15.11.2026 - 20.12.2026г.)
+```html
+<a href="http://векторнауки.рф/component/content/category/537" target="_blank">Конференция (15.11.2026 - 20.12.2026г.)</a>
 ```
 
 **Ответ 200 OK:**
@@ -424,7 +441,7 @@ Content-Disposition: form-data; name="FileName"
 {
   "id": 1,
   "title": "Мероприятие",
-  "content": "<p>Конференция (15.11.2026 - 20.12.2026г.)</p><br><p>Остальной контент...</p>"
+  "content": "<p><a href=\"http://векторнауки.рф/component/content/category/537\" target=\"_blank\">Конференция (15.11.2026 - 20.12.2026г.)</a></p><br><p>Остальной контент...</p>"
 }
 ```
 
@@ -435,6 +452,50 @@ Content-Disposition: form-data; name="FileName"
   "status": 400
 }
 ```
+
+### POST /api/archive/content-items
+
+Создание нового элемента контента в категории.
+
+**Тело запроса:**
+```json
+{
+  "title": "Новое мероприятие",
+  "catId": 1
+}
+```
+
+**Ответ 201 Created:**
+```json
+{
+  "id": 42,
+  "title": "Новое мероприятие",
+  "introText": "",
+  "catId": 1
+}
+```
+
+**Ответ 400 Bad Request:**
+```json
+{
+  "error": "Title is required",
+  "status": 400
+}
+```
+
+> **Примечание:** `introText` изначально пустой. Заполняется методом архивации `POST /api/archive/items`.
+
+### DELETE /api/archive/content-items/{contentId}
+
+Удаление элемента контента по ID.
+
+**Параметры:**
+| Параметр | Тип | Описание |
+|----------|-----|----------|
+| contentId | int | ID элемента контента |
+
+**Ответ 204 No Content:** Успешное удаление.
+**Ответ 500 Internal Server Error:** Ошибка при удалении.
 
 ---
 

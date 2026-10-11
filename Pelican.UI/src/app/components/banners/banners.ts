@@ -105,6 +105,10 @@ export class Banners implements OnInit {
     this.selectedBanner = null;
   }
 
+  protected loadBanners(): void {
+    this.bannersService.loadBanners().subscribe();
+  }
+
   protected isExpired(endDate: string | null): boolean {
     if (!endDate) return false;
     const today = new Date();

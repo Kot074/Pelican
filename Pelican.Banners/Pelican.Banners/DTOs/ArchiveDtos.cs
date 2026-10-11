@@ -32,7 +32,16 @@ public record ContentItemDto(
 public record AddEventRequest(
     int ContentId,
     string EventType,
-    DateTime StartDate,
-    DateTime EndDate,
+    string Url,
+    string StartDate,
+    string EndDate,
     Guid? BannerId = null
+);
+
+/// <summary>
+/// DTO для создания элемента контента
+/// </summary>
+public record CreateContentItemRequest(
+    string Title,
+    int CatId
 );

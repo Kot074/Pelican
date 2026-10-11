@@ -79,6 +79,31 @@ public class ArchiveController : ControllerBase
     }
 
     /// <summary>
+    /// Удалить категорию архива по ID
+    /// </summary>
+    [HttpDelete("categories/{categoryId}")]
+    public async Task<IActionResult> DeleteCategory(int categoryId)
+    {
+        var correlationId = HttpContext.Items["CorrelationId"]?.ToString() ?? "unknown";
+        
+        try
+        {
+            _logger.Information("[{CorrelationId}] Deleting category: {CategoryId}", correlationId, categoryId);
+            
+            await _archiveService.DeleteCategoryAsync(categoryId);
+            
+            _logger.Information("[{CorrelationId}] Category deleted: {CategoryId}", correlationId, categoryId);
+            
+            return NoContent();
+        }
+        catch (Exception ex)
+        {
+            _logger.Error(ex, "[{CorrelationId}] Error deleting category: {CategoryId}", correlationId, categoryId);
+            return StatusCode(500, new { error = "Failed to delete category", status = 500 });
+        }
+    }
+
+    /// <summary>
     /// Получить список элементов контента для категории
     /// </summary>
     [HttpGet("categories/{categoryId}/items")]
@@ -125,6 +150,7 @@ public class ArchiveController : ControllerBase
             var contentItem = await _archiveService.AddEventToContentAsync(
                 request.ContentId, 
                 request.EventType, 
+                request.Url,
                 request.StartDate, 
                 request.EndDate,
                 request.BannerId);
@@ -137,6 +163,63 @@ public class ArchiveController : ControllerBase
         {
             _logger.Error(ex, "[{CorrelationId}] Error adding event to content: {ContentId}", correlationId, request.ContentId);
             return StatusCode(500, new { error = "Failed to add event", status = 500 });
+        }
+    }
+
+    /// <summary>
+    /// Создать новый элемент контента в категории
+    /// </summary>
+    [HttpPost("content-items")]
+    public async Task<ActionResult<ContentItemDto>> CreateContentItem([FromBody] CreateContentItemRequest request)
+    {
+        var correlationId = HttpContext.Items["CorrelationId"]?.ToString() ?? "unknown";
+        
+        try
+        {
+            if (string.IsNullOrWhiteSpace(request.Title))
+            {
+                _logger.Warning("[{CorrelationId}] Create content item failed: title is empty", correlationId);
+                return BadRequest(new { error = "Title is required", status = 400 });
+            }
+            
+            _logger.Information("[{CorrelationId}] Creating content item: {Title} for category: {CatId}", 
+                correlationId, request.Title, request.CatId);
+            
+            var item = await _archiveService.CreateContentItemAsync(request.Title, request.CatId);
+            
+            _logger.Information("[{CorrelationId}] Content item created: {Id}", correlationId, item.Id);
+            
+            return CreatedAtAction(nameof(GetContentItems), new { categoryId = item.CatId }, item);
+        }
+        catch (Exception ex)
+        {
+            _logger.Error(ex, "[{CorrelationId}] Error creating content item: {Title}", correlationId, request.Title);
+            return StatusCode(500, new { error = "Failed to create content item", status = 500 });
+        }
+    }
+
+    /// <summary>
+    /// Удалить элемент контента по ID
+    /// </summary>
+    [HttpDelete("content-items/{contentId}")]
+    public async Task<IActionResult> DeleteContentItem(int contentId)
+    {
+        var correlationId = HttpContext.Items["CorrelationId"]?.ToString() ?? "unknown";
+        
+        try
+        {
+            _logger.Information("[{CorrelationId}] Deleting content item: {ContentId}", correlationId, contentId);
+            
+            await _archiveService.DeleteContentItemAsync(contentId);
+            
+            _logger.Information("[{CorrelationId}] Content item deleted: {ContentId}", correlationId, contentId);
+            
+            return NoContent();
+        }
+        catch (Exception ex)
+        {
+            _logger.Error(ex, "[{CorrelationId}] Error deleting content item: {ContentId}", correlationId, contentId);
+            return StatusCode(500, new { error = "Failed to delete content item", status = 500 });
         }
     }
 }

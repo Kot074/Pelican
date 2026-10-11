@@ -9,56 +9,75 @@
       <!-- Выбор категории -->
       <div class="form-section">
         <label>Категория архива</label>
-        <div class="category-controls">
-          <select
-            [(ngModel)]="selectedCategoryId"
-            (ngModelChange)="onCategoryChange($event)"
-            class="category-select"
-          >
-            <option [ngValue]="null">Выберите категорию</option>
-            @for(cat of categories(); track cat.id){
-              <option [ngValue]="cat.id">{{ cat.title }}</option>
-            }
-          </select>
-          <div class="category-actions">
-            <input
-              [(ngModel)]="newCategoryTitle"
-              placeholder="Новая категория"
-              class="category-input"
-            />
-            <button class="btn btn-add" (click)="createCategory()">Создать</button>
-            <button
-              class="btn btn-delete"
-              (click)="deleteCategory()"
-              [disabled]="!selectedCategoryId"
-              title="Удалить категорию"
-            >🗑</button>
-          </div>
-        </div>
+        <app-autocomplete
+          [options]="categoryTitles()"
+          [value]="selectedCategoryTitle()"
+          [showAdd]="true"
+          [showAddWhenEmpty]="false"
+          [showDelete]="selectedCategoryId() !== null"
+          (valueChange)="onAutocompleteSelect($event)"
+          (addNew)="onAddCategory($event)"
+          (deleteSelected)="onDeleteCategory()"
+          placeholder="Выберите или создайте категорию"
+        />
       </div>
 
       <!-- Список элементов -->
-      <div class="form-section" *ngIf="selectedCategoryId">
+      <div class="form-section">
         <label>Элементы категории</label>
+        <!-- Поле создания элемента -->
+        <div class="item-create-row">
+          <input
+            [(ngModel)]="newItemTitle"
+            placeholder="Название нового элемента"
+            (keydown.enter)="createItem()"
+            [disabled]="!selectedCategoryId()"
+          />
+          <button
+            class="btn-add-item"
+            (click)="createItem()"
+            [disabled]="!selectedCategoryId() || !newItemTitle.trim()"
+          >
+            Создать
+          </button>
+        </div>
         <div class="items-list">
-          @for(item of items(); track item.id){
-            <div
-              class="item-row"
-              [class.selected]="selectedItem?.id === item.id"
-              (click)="selectItem(item)"
-            >
-              <input
-                type="radio"
-                name="archiveItem"
-                [checked]="selectedItem?.id === item.id"
-                (click)="$event.stopPropagation()"
-                (change)="selectItem(item)"
-              />
-              <span class="item-title">{{ item.title }}</span>
+          @if (loadingItems()) {
+            <div class="loading-spinner">
+              <div class="spinner"></div>
+              <span>Загрузка...</span>
             </div>
-          }
-          @if(items().length === 0){
+          } @else if (selectedCategoryId() === null) {
+            <div class="empty-message">Выберите категорию</div>
+          } @else if (items().length === 0) {
             <div class="empty-message">Нет элементов</div>
+          } @else {
+            @for(item of items(); track item.id){
+              <div
+                class="item-row"
+                [class.selected]="selectedItem?.id === item.id"
+                (click)="selectItem(item)"
+              >
+                <input
+                  type="radio"
+                  name="archiveItem"
+                  [checked]="selectedItem?.id === item.id"
+                  (click)="$event.stopPropagation()"
+                  (change)="selectItem(item)"
+                />
+                <span class="item-title">{{ item.title }}</span>
+                @if (selectedItem?.id === item.id) {
+                  <button
+                    class="btn-delete-item"
+                    (click)="$event.stopPropagation()"
+                    (click)="deleteSelectedItem()"
+                    title="Удалить элемент"
+                  >
+                    🗑
+                  </button>
+                }
+              </div>
+            }
           }
         </div>
       </div>
@@ -66,7 +85,7 @@
 
     <!-- Панель действий -->
     <div class="modal-footer">
-      <button class="btn btn-archive" (click)="archive()" [disabled]="!selectedCategoryId || !selectedItem">
+      <button class="btn btn-archive" (click)="archive()" [disabled]="!selectedCategoryId() || !selectedItem">
         Архивировать
       </button>
       <button class="btn btn-cancel" (click)="cancel()">Отмена</button>

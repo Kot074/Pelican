@@ -1,14 +1,15 @@
-import { Component, inject, signal, output, input, OnInit } from '@angular/core';
+import { Component, inject, signal, output, input, OnInit, computed } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { BannersService } from '../../../services/banners.service';
 import { ToastService } from '../../../services/toast.service';
 import { ConfirmService } from '../../../services/confirm.service';
-import { ArchiveCategory, ArchiveItem, ArchiveCreateCategoryDto, ArchiveCreateItemDto } from '../../../models/ArchiveModel';
+import { ArchiveCategory, ArchiveItem, ArchiveCreateCategoryDto, ArchiveCreateItemDto, ArchiveCreateItemRequest } from '../../../models/ArchiveModel';
 import { BannerModel } from '../../../models/BannerModel';
+import { AutocompleteComponent } from '../../common/autocomplete.component';
 
 @Component({
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, AutocompleteComponent],
   selector: 'app-archive-modal',
   styleUrl: './archive-modal.css',
   templateUrl: './archive-modal.html',
@@ -20,12 +21,26 @@ export class ArchiveModal implements OnInit {
 
   public banner = input.required<BannerModel>();
   protected close = output<void>();
+  protected archived = output<void>();
 
   protected categories = signal<ArchiveCategory[]>([]);
-  protected selectedCategoryId: number | null = null;
+  protected selectedCategoryId = signal<number | null>(null);
   protected items = signal<ArchiveItem[]>([]);
   protected selectedItem: ArchiveItem | null = null;
-  protected newCategoryTitle = '';
+  protected loadingItems = signal(false);
+  protected newItemTitle = '';
+
+  // Вычисляемые сигналы для autocomplete
+  protected categoryTitles = computed(() =>
+    this.categories().map(c => c.title)
+  );
+
+  protected selectedCategoryTitle = computed(() => {
+    const id = this.selectedCategoryId();
+    if (id === null) return '';
+    const cat = this.categories().find(c => c.id === id);
+    return cat?.title ?? '';
+  });
 
   ngOnInit(): void {
     this.loadCategories();
@@ -43,24 +58,25 @@ export class ArchiveModal implements OnInit {
   }
 
   protected loadItems(categoryId: number): void {
+    this.loadingItems.set(true);
     this.bannersService.getArchiveItems(categoryId).subscribe({
       next: (items) => {
         this.items.set(items);
         this.selectedItem = null;
+        this.loadingItems.set(false);
       },
       error: () => {
         this.toastService.error('Ошибка при загрузке элементов');
+        this.loadingItems.set(false);
       }
     });
   }
 
-  protected onCategoryChange(categoryId: number): void {
-    this.selectedCategoryId = categoryId;
-    if (categoryId) {
-      this.loadItems(categoryId);
-    } else {
-      this.items.set([]);
-      this.selectedItem = null;
+  protected onAutocompleteSelect(title: string): void {
+    const category = this.categories().find(c => c.title === title);
+    if (category) {
+      this.selectedCategoryId.set(category.id);
+      this.loadItems(category.id);
     }
   }
 
@@ -68,21 +84,20 @@ export class ArchiveModal implements OnInit {
     this.selectedItem = item;
   }
 
-  protected createCategory(): void {
-    if (!this.newCategoryTitle.trim()) {
+  protected onAddCategory(title: string): void {
+    if (!title.trim()) {
       this.toastService.error('Введите название категории');
       return;
     }
 
     const dto: ArchiveCreateCategoryDto = {
-      title: this.newCategoryTitle.trim()
+      title: title.trim()
     };
 
     this.bannersService.createArchiveCategory(dto).subscribe({
       next: (category) => {
         this.categories.update(c => [...c, category]);
-        this.selectedCategoryId = category.id;
-        this.newCategoryTitle = '';
+        this.selectedCategoryId.set(category.id);
         this.loadItems(category.id);
         this.toastService.success('Категория создана');
       },
@@ -92,33 +107,78 @@ export class ArchiveModal implements OnInit {
     });
   }
 
-  protected deleteCategory(): void {
-    if (this.selectedCategoryId === null) return;
+  protected onDeleteCategory(): void {
+    const id = this.selectedCategoryId();
+    if (id === null) return;
 
     this.confirmService.open('Вы уверены, что хотите удалить категорию?', {
       title: 'Удаление категории',
       confirmText: 'Удалить'
     }).then(result => {
       if (result) {
-        if (this.selectedCategoryId !== null) {
-          this.bannersService.deleteArchiveCategory(this.selectedCategoryId).subscribe({
-            next: () => {
-              this.categories.update(c => c.filter(cat => cat.id !== this.selectedCategoryId));
-              this.selectedCategoryId = null;
-              this.items.set([]);
-              this.toastService.success('Категория удалена');
-            },
-            error: () => {
-              this.toastService.error('Ошибка при удалении категории');
-            }
-          });
-        }
+        this.bannersService.deleteArchiveCategory(id).subscribe({
+          next: () => {
+            this.categories.update(c => c.filter(cat => cat.id !== id));
+            this.selectedCategoryId.set(null);
+            this.items.set([]);
+            this.toastService.success('Категория удалена');
+          },
+          error: () => {
+            this.toastService.error('Ошибка при удалении категории');
+          }
+        });
+      }
+    });
+  }
+
+  protected createItem(): void {
+    const catId = this.selectedCategoryId();
+    if (catId === null) return;
+    if (!this.newItemTitle.trim()) return;
+
+    const dto: ArchiveCreateItemRequest = {
+      title: this.newItemTitle.trim(),
+      catId
+    };
+
+    this.bannersService.createArchiveCategoryItem(dto).subscribe({
+      next: (item) => {
+        this.items.update(i => [...i, item]);
+        this.selectedItem = item;
+        this.newItemTitle = '';
+        this.toastService.success('Элемент создан');
+      },
+      error: () => {
+        this.toastService.error('Ошибка при создании элемента');
+      }
+    });
+  }
+
+  protected deleteSelectedItem(): void {
+    if (!this.selectedItem) return;
+
+    const itemTitle = this.selectedItem.title;
+    this.confirmService.open(`Вы уверены, что хотите удалить элемент «${itemTitle}»?`, {
+      title: 'Удаление элемента',
+      confirmText: 'Удалить'
+    }).then(result => {
+      if (result) {
+        this.bannersService.deleteArchiveCategoryItem(this.selectedItem!.id).subscribe({
+          next: () => {
+            this.items.update(i => i.filter(it => it.id !== this.selectedItem!.id));
+            this.selectedItem = null;
+            this.toastService.success('Элемент удалён');
+          },
+          error: () => {
+            this.toastService.error('Ошибка при удалении элемента');
+          }
+        });
       }
     });
   }
 
   protected archive(): void {
-    if (this.selectedCategoryId === null) {
+    if (this.selectedCategoryId() === null) {
       this.toastService.error('Выберите категорию');
       return;
     }
@@ -129,19 +189,20 @@ export class ArchiveModal implements OnInit {
     }
 
     const banner = this.banner();
-    const startDate = banner.startDate ? new Date(banner.startDate).toISOString() : new Date().toISOString();
-    const endDate = banner.endDate ? new Date(banner.endDate).toISOString() : startDate;
 
     const dto: ArchiveCreateItemDto = {
       contentId: this.selectedItem.id,
       eventType: banner.type || 'Мероприятие',
-      startDate,
-      endDate
+      url: banner.url,
+      startDate: banner.startDate ? new Date(banner.startDate).toLocaleDateString('ru-RU') : '',
+      endDate: banner.endDate ? new Date(banner.endDate).toLocaleDateString('ru-RU') : '',
+      bannerId: banner.id
     };
 
     this.bannersService.createArchiveItem(dto).subscribe({
       next: () => {
         this.toastService.success('Мероприятие архивировано');
+        this.archived.emit();
         this.close.emit();
       },
       error: () => {

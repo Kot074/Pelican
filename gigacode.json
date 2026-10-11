@@ -7,6 +7,9 @@
     }
   },
   "instructions": [
-    "rules/*.md"
+    "PROJECT.md",
+    "STYLES.md",
+    "rules/*.md",
+    "skills/*.md"
   ]
 }

@@ -65,7 +65,7 @@
   }
   @if(isArchiveModalOpen){
     <div class="editor">
-      <app-archive-modal [banner]="selectedBanner!" (close)="closeArchiveModal()"></app-archive-modal>
+      <app-archive-modal [banner]="selectedBanner!" (close)="closeArchiveModal()" (archived)="loadBanners()"></app-archive-modal>
     </div>
   }
 </div>

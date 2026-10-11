@@ -3,7 +3,7 @@ import { HttpClient } from '@angular/common/http';
 import { BannerModel } from '../models/BannerModel';
 import { BannerCreateDto } from '../models/BannerCreateDto';
 import { BannerUpdateDto } from '../models/BannerUpdateDto';
-import { ArchiveCategory, ArchiveItem, ArchiveCreateCategoryDto, ArchiveCreateItemDto } from '../models/ArchiveModel';
+import { ArchiveCategory, ArchiveItem, ArchiveCreateCategoryDto, ArchiveCreateItemDto, ArchiveCreateItemRequest } from '../models/ArchiveModel';
 import { API_CONFIG, getServiceUrl } from '../config/api.config';
 import { Observable, tap, forkJoin, map } from 'rxjs';
 
@@ -70,5 +70,13 @@ export class BannersService {
 
   createArchiveItem(dto: ArchiveCreateItemDto): Observable<ArchiveItem> {
     return this.http.post<ArchiveItem>(`${this.apiUrl}/archive/items`, dto);
+  }
+
+  createArchiveCategoryItem(dto: ArchiveCreateItemRequest): Observable<ArchiveItem> {
+    return this.http.post<ArchiveItem>(`${this.apiUrl}/archive/content-items`, dto);
+  }
+
+  deleteArchiveCategoryItem(contentId: number): Observable<void> {
+    return this.http.delete<void>(`${this.apiUrl}/archive/content-items/${contentId}`);
   }
 }
