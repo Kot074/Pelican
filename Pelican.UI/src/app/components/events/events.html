@@ -1,0 +1,56 @@
+<div class="events-container">
+  <div class="events-header">
+    <h2>Мероприятия</h2>
+    <div class="header-controls">
+      <div class="search-container">
+        <input
+          type="text"
+          placeholder="Поиск по названию или разделу..."
+          [(ngModel)]="searchQuery"
+          class="search-input"
+        />
+      </div>
+      @if(!isChecking()){
+        <button class="btn-create" (click)="createEvent()">Добавить</button>
+      }
+    </div>
+  </div>
+
+  <!-- Лоадер -->
+  @if(isChecking()) {
+    <div class="loading-container">
+      <div class="spinner"></div>
+      <p>Загрузка мероприятий...</p>
+    </div>
+  }
+
+  <!-- Список мероприятий -->
+  @if(!isChecking()) {
+    <div class="events-grid">
+      @for(event of filteredEvents(); track event.categoryId){
+        <div class="event-card" (click)="selectEvent(event)">
+          <div class="card-header">
+            <span class="event-section">{{event.sectionTitle}}</span>
+            <div class="event-name">{{event.categoryTitle}}</div>
+          </div>
+          <div class="card-body">
+            <div class="event-details">
+              <div class="detail-item">
+                <button class="btn-copy-link" (click)="copyToClipboard(getCategoryUrl(event.categoryId), $event)" [title]="getCategoryUrl(event.categoryId)">
+                  Копировать URL
+                </button>
+                <span class="value">Файлы: {{event.contentItems.length}} шт.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  }
+
+  @if(isEditorOpen){
+    <div class="editor">
+      <app-event-editor [eventId]="selectedEventId" (close)="closeEditor()"></app-event-editor>
+    </div>
+  }
+</div>

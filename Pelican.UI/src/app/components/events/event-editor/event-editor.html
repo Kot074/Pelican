@@ -1,0 +1,120 @@
+<div class="layout">
+  <div class="container">
+    <div class="header">
+      <h2>{{isNewEvent() ? 'Создание мероприятия' : 'Редактирование мероприятия'}}</h2>
+      <div class="header-actions">
+        @if(isEditingMode() || !isNewEvent()){
+          <button type="button" class="btn-delete-header" (click)="delete()" title="Удалить">🗑</button>
+        }
+        <button type="button" class="btn-save-header" (click)="save()" title="Сохранить">💾</button>
+        <button class="btn-close" (click)="closeEditor()" title="Закрыть">✕</button>
+      </div>
+    </div>
+    <div class="body">
+      <div class="field">
+        <label>Раздел</label>
+        <div class="section-selector">
+          @if(isSectionsLoading() && sections().length === 0) {
+            <div class="sections-loading">Загрузка разделов...</div>
+          } @else {
+            <app-autocomplete
+              [options]="sections().map(s => s.title)"
+              [value]="sectionInputValue() || ''"
+              (addNew)="addSection($event)"
+              (valueChange)="onSectionChange($event)"
+              (inputChange)="sectionInputValue.set($event)"
+              (deleteSelected)="deleteSection()"
+
+              [disabled]="!isNewEvent()"
+              [showAdd]="isNewEvent()"
+              [showAddWhenEmpty]="isNewEvent()"
+              [showDelete]="isNewEvent() && isSectionMatched()"
+            ></app-autocomplete>
+          }
+        </div>
+      </div>
+      <div class="field">
+        <label>Название мероприятия</label>
+        @if(isCategoriesLoading() && categories().length === 0) {
+          <div class="categories-loading">Загрузка категорий...</div>
+        } @else {
+          <app-autocomplete
+            [options]="categories().map(c => c.title)"
+            [value]="categoryTitle"
+            (valueChange)="onCategoryChange($event)"
+            (inputChange)="categoryTitle = $event"
+
+            [showAdd]="false"
+            [showDelete]="false"
+            [disabled]="!isSectionLoaded() || !isNewEvent() || selectedSectionId() === 0"
+          ></app-autocomplete>
+        }
+      </div>
+
+      <div class="files-section">
+        <div class="files-header">
+          <h3>Файлы</h3>
+        </div>
+
+        <div class="add-file-row">
+          <div class="file-inputs-vertical">
+            <app-autocomplete
+              [options]="eventsService.files().map(f => f.name)"
+              [value]="newFileName"
+              (valueChange)="onFileNameChange($event)"
+              (addNew)="addFileName($event)"
+              (deleteSelected)="deleteFileName()"
+              [showAdd]="true"
+              [showDelete]="true"
+              [disabled]="false"
+            ></app-autocomplete>
+            <div class="url-input-wrapper">
+              <input [(ngModel)]="newFileUrl" placeholder="URL файла" class="file-input" [disabled]="isUploading()">
+              @if(isUploading()) {
+                <span class="loading-spinner"></span>
+              }@else {
+                <button type="button" class="btn-upload" (click)="uploadFile(null)" [disabled]="isUploading()" title="Загрузить файл">📎</button>
+              }
+            </div>
+          </div>
+          <button class="btn-add" (click)="addFile()">Добавить</button>
+        </div>
+
+        <ul class="files-list">
+          @for(file of contentItems(); track $index){
+            <li>
+              @if(editingFileIndex === $index){
+                <div class="file-edit-row">
+                  <div class="file-inputs-vertical">
+                    <input [(ngModel)]="editingFileName" placeholder="Название" class="file-input">
+                    <div class="url-input-wrapper">
+                      <input [(ngModel)]="editingFileUrl" placeholder="URL" class="file-input" [disabled]="isUploading()">
+                      @if(isUploading()) {
+                        <span class="loading-spinner"></span>
+                      }@else {
+                        <button type="button" class="btn-icon btn-upload" (click)="uploadFile($index)" [disabled]="isUploading()" title="Загрузить файл">📎</button>
+                      }
+                    </div>
+                  </div>
+                  <button class="btn-icon btn-save-icon" (click)="saveEditFile()" title="Сохранить">✓</button>
+                  <button class="btn-icon btn-cancel-icon" (click)="cancelEditFile()" title="Отмена">✕</button>
+                </div>
+              }@else {
+                <div class="file-row">
+                  <div class="file-info-vertical">
+                    <span class="file-name">{{file.title}}</span>
+                    <span class="file-url">{{file.fileUrl}}</span>
+                  </div>
+                  <div class="file-actions">
+                    <button class="btn-icon" (click)="startEditFile($index)" title="Редактировать">✎</button>
+                    <button class="btn-icon btn-delete" (click)="deleteFile($index)" title="Удалить">🗑</button>
+                  </div>
+                </div>
+              }
+            </li>
+          }
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>

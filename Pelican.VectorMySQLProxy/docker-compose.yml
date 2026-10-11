@@ -1,0 +1,52 @@
+version: '3.8'
+
+services:
+  vector-mysql-proxy:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: vector-mysql-proxy
+    ports:
+      - "7401:7401"
+      - "7402:7402"
+    environment:
+      - ConnectionStrings__MySQL=Server=mysql;Port=3306;Database=soft123_vn;Uid=root;Pwd=12345;
+      - UsersService__BaseUrl=http://users-service:5000
+      - ASPNETCORE_ENVIRONMENT=Production
+      - ASPNETCORE_URLS=http://+:7401;https://+:7402
+    volumes:
+      - ./Logs:/app/Logs
+    depends_on:
+      mysql:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - pelican-network
+
+  mysql:
+    image: mysql:8.0
+    container_name: mysql
+    environment:
+      - MYSQL_ROOT_PASSWORD=12345
+      - MYSQL_DATABASE=soft123_vn
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./init-db:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p12345"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+    networks:
+      - pelican-network
+
+volumes:
+  mysql-data:
+
+networks:
+  pelican-network:
+    driver: bridge

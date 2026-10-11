@@ -1,0 +1,68 @@
+<div class="layout">
+  <form [formGroup]="userForm" (ngSubmit)="save()" class="container">
+    <div class="header">
+      <h2>{{user() ? 'Редактирование пользователя' : 'Создание пользователя'}}</h2>
+      <div class="header-actions">
+        @if(user() && canDeleteUser()){
+          <button type="button" class="btn-delete-header" (click)="delete()" title="Удалить">🗑</button>
+        }
+        <button type="button" class="btn-save-header" (click)="save()" title="Сохранить" [disabled]="saving()">💾</button>
+        <button type="button" class="btn-close" (click)="closeEditor()" title="Закрыть">✕</button>
+      </div>
+    </div>
+
+    <div class="form-grid">
+      <div class="field">
+        <label>Фамилия</label>
+        <input formControlName="lastName" type="text">
+      </div>
+      <div class="field">
+        <label>Имя</label>
+        <input formControlName="name" type="text">
+      </div>
+      <div class="field">
+        <label>Отчество</label>
+        <input formControlName="patronymic" type="text">
+      </div>
+      <div class="field">
+        <label>Дата рождения</label>
+        <input formControlName="birthday" type="date">
+      </div>
+      <div class="field">
+        <label>Телефон</label>
+        <input formControlName="phone" type="text" appPhoneMask>
+      </div>
+      <div class="field">
+        <label>Email</label>
+        <input formControlName="email" type="email" autocomplete="off">
+      </div>
+      <div class="field">
+        <label>Роль</label>
+        <select formControlName="role" title="Вы не можете изменить свою роль">
+          <option value="User">Пользователь</option>
+          <option value="Admin">Администратор</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>Новый пароль</label>
+        <div class="password-field">
+          <input
+            #passwordInput
+            formControlName="password"
+            type="password"
+            placeholder="Введите новый пароль"
+            autocomplete="new-password"
+          />
+          <button
+            type="button"
+            class="password-toggle"
+            (click)="togglePasswordVisibility()"
+            [title]="showPassword ? 'Скрыть пароль' : 'Показать пароль'"
+          >
+            <span class="password-icon" [class.visible]="showPassword"></span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </form>
+</div>

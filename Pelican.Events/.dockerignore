@@ -1,0 +1,12 @@
+bin/
+obj/
+**/bin/
+**/obj/
+node_modules/
+.git/
+*.user
+*.suo
+.idea/
+.vs/
+*.log
+Logs/

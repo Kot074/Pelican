@@ -1,0 +1,6 @@
+@Pelican.VectorFTPProxy_HostAddress = http://localhost:5075
+
+GET {{Pelican.VectorFTPProxy_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

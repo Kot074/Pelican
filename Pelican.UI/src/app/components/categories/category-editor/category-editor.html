@@ -1,0 +1,72 @@
+<div class="layout">
+  <div class="container">
+    <div class="header">
+      <h2>{{editingId() ? 'Редактирование категории' : 'Создание категории'}}</h2>
+      <div class="header-actions">
+        @if(editingId()){
+          <button type="button" class="btn-delete-header" (click)="delete()" title="Удалить">🗑</button>
+        }
+        <button type="button" class="btn-save-header" (click)="save()" title="Сохранить">💾</button>
+        <button class="btn-close" (click)="closeEditor()" title="Закрыть">✕</button>
+      </div>
+    </div>
+    <div class="body">
+      <div class="field">
+        <label>Раздел</label>
+        <app-autocomplete
+          [options]="sections"
+          [value]="section"
+          (addNew)="addSection($event)"
+          (valueChange)="onSectionChange($event)"
+          [disabled]="editingId()"
+        ></app-autocomplete>
+      </div>
+      <div class="field">
+        <label>Название категории</label>
+        <input
+          [value]="categoryData().name"
+          (input)="onNameChange($event)"
+          placeholder="Введите название категории"
+          class="autocomplete-input"
+          [disabled]="editingId()"
+        />
+      </div>
+
+      <div class="files-section">
+        <div class="files-header">
+          <h3>Файлы</h3>
+        </div>
+
+        <ul class="files-list">
+          @for(file of categoryData()!.files; track $index){
+            <li>
+              @if(editingFileIndex === $index){
+                <div class="file-edit-row">
+                  <input [(ngModel)]="editingFileName" placeholder="Название" class="file-input">
+                  <input [(ngModel)]="editingFileUrl" placeholder="URL" class="file-input">
+                  <button class="btn-icon btn-save-icon" (click)="saveEditFile()" title="Сохранить">✓</button>
+                  <button class="btn-icon btn-cancel-icon" (click)="cancelEditFile()" title="Отмена">✕</button>
+                </div>
+              }@else {
+                <div class="file-row">
+                  <span class="file-name">{{file.name}}</span>
+                  <span class="file-url">{{file.url}}</span>
+                  <div class="file-actions">
+                    <button class="btn-icon" (click)="startEditFile($index)" title="Редактировать">✎</button>
+                    <button class="btn-icon btn-delete" (click)="deleteFile($index)" title="Удалить">🗑</button>
+                  </div>
+                </div>
+              }
+            </li>
+          }
+        </ul>
+
+        <div class="add-file-row">
+          <input [(ngModel)]="newFileName" placeholder="Название файла" class="file-input">
+          <input [(ngModel)]="newFileUrl" placeholder="URL файла" class="file-input">
+          <button class="btn-add" (click)="addFile()">Добавить</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

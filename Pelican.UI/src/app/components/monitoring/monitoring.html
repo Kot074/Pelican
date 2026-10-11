@@ -1,0 +1,67 @@
+<div class="monitoring-container">
+  <div class="header">
+    <h2>Мониторинг системы</h2>
+    <div class="header-actions">
+      <button class="btn-refresh" (click)="checkAllServices()" [disabled]="checking()">
+        {{ checking() ? 'Проверка...' : 'Обновить' }}
+      </button>
+    </div>
+  </div>
+
+  @if(lastUpdate()) {
+    <div class="last-update">
+      Последнее обновление: {{ lastUpdate() | date:'HH:mm:ss' }}
+    </div>
+  }
+
+  <table class="services-table">
+    <thead>
+      <tr>
+        <th>Сервис</th>
+        <th>Порт</th>
+        <th>Статус</th>
+        <th>Версия</th>
+        <th>Логи</th>
+      </tr>
+    </thead>
+    <tbody>
+      @for(service of services(); track service.name) {
+        <tr>
+          <td class="service-name">{{ service.name }}</td>
+          <td class="service-port">:{{ service.port }}</td>
+          <td>
+            <span class="status-badge" [class]="getStatusClass(service.status)">
+              @switch(service.status) {
+                @case('online') {✅ Онлайн}
+                @case('offline') {❌ Оффлайн}
+                @case('checking') {⏳ Проверка...}
+              }
+            </span>
+          </td>
+          <td>{{ service.version || '-' }}</td>
+          <td>
+            <div class="logs-cell">
+              @if(service.status === 'online' && service.name !== 'UI') {
+                <div class="logs-section">
+                  <input
+                    type="date"
+                    [ngModel]="selectedDates.get(service.name)"
+                    (ngModelChange)="onDateChange(service.name, $event)"
+                    class="logs-date-input"
+                  />
+                  <button
+                    class="btn-logs"
+                    (click)="downloadLogs(service.name)"
+                    [disabled]="!selectedDates.get(service.name)"
+                  >
+                    📄 Скачать
+                  </button>
+                </div>
+              }
+            </div>
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>

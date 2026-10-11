@@ -1,0 +1,71 @@
+<div class="banners-container">
+  <div class="banners-header">
+    <h2>Афиши</h2>
+    <div class="header-controls">
+      <div class="filters">
+        <input
+          type="text"
+          placeholder="Поиск по заголовку или типу..."
+          [(ngModel)]="searchQuery"
+          class="search-input"
+        />
+        <select [(ngModel)]="selectedSide">
+          <option [ngValue]="null">Все стороны</option>
+          <option [ngValue]="80">Левая</option>
+          <option [ngValue]="74">Правая</option>
+        </select>
+        <label class="checkbox-label">
+          <input type="checkbox" [(ngModel)]="showExpiredOnly" />
+          Только завершенные
+        </label>
+      </div>
+      <button class="btn-create" (click)="createBanner()">Добавить</button>
+    </div>
+  </div>
+  <!-- Лоадер -->
+  @if(isChecking()) {
+    <div class="loading-container">
+      <div class="spinner"></div>
+      <p>Загрузка афиш...</p>
+    </div>
+  }
+
+  <!-- Список афиш -->
+  @if(!isChecking()) {
+    <div class="banners-grid">
+      @for(banner of filteredBanners(); track banner.id){
+        <div class="banner-card" (click)="selectBanner(banner)" [class.expired]="isExpired(banner.endDate)" [class.side-left]="banner.side === 80" [class.side-right]="banner.side === 74" [style.borderLeftColor]="banner.side === 80 ? getBannerColor(banner.color) : ''" [style.borderRightColor]="banner.side === 74 ? getBannerColor(banner.color) : ''">
+          <div class="card-actions">
+            <button class="btn-archive-icon" (click)="openArchiveModal(banner, $event)" title="Архивировать">📦</button>
+          </div>
+          <div class="card-type">
+            <span class="type-label">{{banner.type}}</span>
+          </div>
+          <div class="card-header">
+            <span class="banner-title">{{banner.title}}</span>
+          </div>
+          <div class="card-body">
+            <div class="info-item">
+              <span class="label">Дата начала:</span>
+              <span class="value">{{banner.startDate | date:'dd.MM.yyyy'}}</span>
+            </div>
+            <div class="info-item">
+              <span class="label">Дата окончания:</span>
+              <span class="value" [class.expired-date]="isExpired(banner.endDate)">{{banner.endDate | date:'dd.MM.yyyy'}}</span>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+  }
+  @if(isEditorOpen){
+    <div class="editor">
+      <app-banner-editor [bannerId]="selectedBannerId" (close)="closeEditor()"></app-banner-editor>
+    </div>
+  }
+  @if(isArchiveModalOpen){
+    <div class="editor">
+      <app-archive-modal [banner]="selectedBanner!" (close)="closeArchiveModal()"></app-archive-modal>
+    </div>
+  }
+</div>

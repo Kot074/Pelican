@@ -5,6 +5,14 @@ node_modules/
 dist/
 build/
 *.tsbuildinfo
+.angular/
+
+# ==============================
+# Logs
+# ==============================
+Logs/
+logs/
+*.log
 
 # ==============================
 # .NET / C#
@@ -14,7 +22,6 @@ obj/
 *.user
 *.suo
 *.cache
-*.log
 *.dll
 *.exe
 *.pdb
@@ -70,6 +77,20 @@ desktop.ini
 *~
 .cache/
 .tmp/
+build_*.txt
+$null
+ nul
+*.plan.md
+
+# ==============================
+# Git temp files
+# ==============================
+.commit_msg.txt
+.temp_commit_msg.txt
+.tag_msg.txt
+.git-commit-msg.txt
+.gitmessage*.txt
+.gitmessage
 
 # ==============================
 # Database
@@ -84,6 +105,16 @@ desktop.ini
 .env
 .env.local
 .env.*.local
+
+# ==============================
+# Dev / Test artifacts
+# ==============================
+*.py
+*.ps1
+temp_*.json
+*.req.json
+create-docs.js
+TestConnection.cs
 
 # ==============================
 # Documentation artifacts

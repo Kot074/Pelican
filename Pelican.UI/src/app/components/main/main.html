@@ -1,0 +1,32 @@
+<div class="header">
+  <div class="header-left">
+    <button class="burger-btn" (click)="toggleMenu()" [class.open]="isMenuOpen" type="button">
+      ☰
+    </button>
+    <div class="logo">
+      <img src="/PelicanLogo.png" alt="Pelican Logo" />
+    </div>
+  </div>
+  <div class="user">
+    {{currentUser() | shortname}}
+    <a (click)="logout()">Выход</a>
+  </div>
+</div>
+<nav class="menu" [class.open]="isMenuOpen">
+  <a routerLink="/banners" routerLinkActive="active" (click)="closeMenu()">Афиши</a>
+  <a routerLink="/events" routerLinkActive="active" (click)="closeMenu()">Мероприятия</a>
+  <a routerLink="/tools" routerLinkActive="active" (click)="closeMenu()">Инструменты</a>
+  <!-- <a routerLink="/news" routerLinkActive="active" (click)="closeMenu()">Новости</a> -->
+  <!-- <a routerLink="/files" routerLinkActive="active" (click)="closeMenu()">Файловый менеджер</a> -->
+  @if(isAdmin()){
+    <a routerLink="/users" routerLinkActive="active" (click)="closeMenu()"
+       [class.disabled]="!usersServiceAvailable"
+       [title]="usersServiceAvailable ? '' : 'Сервис пользователей недоступен'">
+      Пользователи
+    </a>
+    <a routerLink="/monitoring" routerLinkActive="active" (click)="closeMenu()">Мониторинг</a>
+  }
+</nav>
+<div class="content">
+  <router-outlet />
+</div>

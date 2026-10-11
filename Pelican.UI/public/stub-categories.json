@@ -1,0 +1,81 @@
+[
+  {
+    "id": "1",
+    "section": "Естественные науки",
+    "name": "Искусственный интеллект и машинное обучение",
+    "url": "https://example.com/categories/ai-ml",
+    "files": [
+      { "name": "программа.pdf", "url": "https://example.com/files/ai-program.pdf" },
+      { "name": "спикеры.pdf", "url": "https://example.com/files/ai-speakers.pdf" }
+    ]
+  },
+  {
+    "id": "2",
+    "section": "Естественные науки",
+    "name": "Анализ данных и статистика",
+    "url": "https://example.com/categories/data-analysis",
+    "files": [
+      { "name": "методология.pdf", "url": "https://example.com/files/methodology.pdf" }
+    ]
+  },
+  {
+    "id": "3",
+    "section": "Современное образование",
+    "name": "Онлайн-обучение и дистанционные технологии",
+    "url": "https://example.com/categories/online-learning",
+    "files": [
+      { "name": "стандарты.pdf", "url": "https://example.com/files/standards.pdf" },
+      { "name": "инструменты.pdf", "url": "https://example.com/files/tools.pdf" },
+      { "name": "практикум.pdf", "url": "https://example.com/files/practicum.pdf" }
+    ]
+  },
+  {
+    "id": "4",
+    "section": "Современное образование",
+    "name": "Педагогическое мастерство",
+    "url": "https://example.com/categories/pedagogy",
+    "files": [
+      { "name": "методики.pdf", "url": "https://example.com/files/methods.pdf" }
+    ]
+  },
+  {
+    "id": "5",
+    "section": "IT разработка",
+    "name": "Веб-разработка и фронтенд",
+    "url": "https://example.com/categories/web-frontend",
+    "files": [
+      { "name": "фреймворки.pdf", "url": "https://example.com/files/frameworks.pdf" },
+      { "name": "инструменты.pdf", "url": "https://example.com/files/tools.pdf" }
+    ]
+  },
+  {
+    "id": "6",
+    "section": "IT разработка",
+    "name": "DevOps и автоматизация",
+    "url": "https://example.com/categories/devops",
+    "files": [
+      { "name": "инфраструктура.pdf", "url": "https://example.com/files/infrastructure.pdf" },
+      { "name": "CI-CD.pdf", "url": "https://example.com/files/cicd.pdf" },
+      { "name": "мониторинг.pdf", "url": "https://example.com/files/monitoring.pdf" }
+    ]
+  },
+  {
+    "id": "7",
+    "section": "Культурные мероприятия",
+    "name": "Научные конференции",
+    "url": "https://example.com/categories/conferences",
+    "files": [
+      { "name": "расписание.pdf", "url": "https://example.com/files/schedule.pdf" }
+    ]
+  },
+  {
+    "id": "8",
+    "section": "Культурные мероприятия",
+    "name": "Технологические выставки",
+    "url": "https://example.com/categories/exhibitions",
+    "files": [
+      { "name": "план-выставки.pdf", "url": "https://example.com/files/exhibition-plan.pdf" },
+      { "name": "участники.pdf", "url": "https://example.com/files/participants.pdf" }
+    ]
+  }
+]

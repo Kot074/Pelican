@@ -1,0 +1,6 @@
+@Pelican.Users_HostAddress = http://localhost:5033
+
+GET {{Pelican.Users_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

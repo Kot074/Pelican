@@ -1,0 +1,68 @@
+<div class="layout">
+  <div class="container">
+    <div class="header">
+      <h2>{{editingId() ? 'Редактирование афиши' : 'Создание афиши'}}</h2>
+      <div class="header-actions">
+        @if(editingId()){
+          <button type="button" class="btn-delete-header" (click)="delete()" title="Удалить">🗑</button>
+        }
+        <button type="button" class="btn-save-header" (click)="save()" title="Сохранить">💾</button>
+        <button class="btn-close" (click)="closeEditor()" title="Закрыть">✕</button>
+      </div>
+    </div>
+    <div class="body">
+      <div class="form-grid">
+        <div class="field field-full">
+          <label>Тип</label>
+          <textarea [(ngModel)]="type" placeholder="Введите тип афиши" rows="3"></textarea>
+        </div>
+        <div class="field field-full">
+          <label>Заголовок</label>
+          <textarea [(ngModel)]="title" placeholder="Введите заголовок" rows="3"></textarea>
+        </div>
+        <div class="field">
+          <label>Дата начала</label>
+          <input [(ngModel)]="startDate" type="date">
+        </div>
+        <div class="field">
+          <label>Дата окончания</label>
+          <input [(ngModel)]="endDate" type="date">
+        </div>
+        <div class="field">
+          <label>Сторона</label>
+          <select [(ngModel)]="side">
+            <option [ngValue]="80">Левая</option>
+            <option [ngValue]="74">Правая</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Цвет</label>
+          <div class="color-radio-group">
+            @for(colorOption of apiColors; track colorOption.value){
+              <label class="color-radio">
+                <input
+                  type="radio"
+                  [name]="'colorGroup'"
+                  [value]="colorOption.value"
+                  [(ngModel)]="color"
+                />
+                <span class="color-radio-circle" [style.background-color]="colorOption.hex"></span>
+              </label>
+            }
+          </div>
+        </div>
+        <div class="field field-full">
+          <label>URL</label>
+          <div class="url-input-group">
+            <input [(ngModel)]="url" type="text" placeholder="Введите URL" [disabled]="isUploading()">
+            @if(isUploading()) {
+              <span class="loading-spinner"></span>
+            }@else {
+              <button type="button" class="btn-upload" (click)="uploadFile()" [disabled]="isUploading()" title="Загрузить файл">📎</button>
+            }
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

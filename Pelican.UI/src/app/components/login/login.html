@@ -1,0 +1,56 @@
+<div class="login-container">
+  <form [formGroup]="authForm" class="form" novalidate (ngSubmit)="onSubmit()">
+    <div class="logo">
+      <img src="/PelicanLogo.png" alt="Pelican Logo" />
+    </div>
+
+    <div class="row">
+      <label for="phone">Телефон: </label>
+      <input
+        id="phone"
+        formControlName="phone"
+        type="tel"
+        appPhoneMask
+        placeholder="+7 (999) 123-45-67"
+      />
+    </div>
+
+    <div class="row">
+      <label for="password">Пароль: </label>
+      <div class="password-field">
+        <input
+          id="password"
+          [type]="showPassword ? 'text' : 'password'"
+          formControlName="password"
+          placeholder="Введите пароль"
+        />
+        <button
+          type="button"
+          class="password-toggle"
+          (click)="togglePasswordVisibility()"
+          [title]="showPassword ? 'Скрыть пароль' : 'Показать пароль'"
+        >
+          <span class="password-icon" [class.visible]="showPassword"></span>
+        </button>
+      </div>
+    </div>
+
+    <div class="row">
+      <label for="rememberMe">Запомнить меня: </label>
+      <input
+        id="rememberMe"
+        formControlName="rememberMe"
+        type="checkbox"
+        class="checkbox"
+      />
+    </div>
+
+    <div class="row buttons">
+      <input
+        type="submit"
+        [disabled]="authForm.invalid || loading"
+        [value]="loading ? 'Вход...' : 'Войти'"
+      />
+    </div>
+  </form>
+</div>

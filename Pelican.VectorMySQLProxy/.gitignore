@@ -1,0 +1,19 @@
+# Logs
+Logs/
+Pelican.VectorMySQLProxy/Logs/
+
+# Build outputs
+build_*.txt
+bin/
+obj/
+
+# IDE
+*.user
+*.suo
+*.userosscache
+.idea/**/.idea/.gitignore
+.idea/**/.idea/agentSettings.xml
+
+# Null files
+nul
+$null

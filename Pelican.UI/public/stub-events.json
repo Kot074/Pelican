@@ -1,0 +1,174 @@
+[
+  {
+    "id": 1,
+    "category": "Международная конференция по искусственному интеллекту",
+    "section": "Естественные науки и высокие технологии",
+    "url": "https://example.com/ai-expo",
+    "files": [
+      { "name": "программа.pdf", "url": "https://example.com/files/ai-expo-program.pdf" },
+      { "name": "спикеры.pdf", "url": "https://example.com/files/ai-expo-speakers.pdf" },
+      { "name": "abstracts.pdf", "url": "https://example.com/files/ai-expo-abstracts.pdf" },
+      { "name": "доклады.pdf", "url": "https://example.com/files/ai-expo-reports.pdf" },
+      { "name": "фото.zip", "url": "https://example.com/files/ai-expo-photos.zip" }
+    ]
+  },
+  {
+    "id": 2,
+    "category": "Всероссийский конкурс молодых педагогов",
+    "section": "Естественные науки и высокие технологии",
+    "url": "https://example.com/pedagogy-contest",
+    "files": [
+      { "name": "положение.pdf", "url": "https://example.com/files/contest-rules.pdf" },
+      { "name": "критерии.pdf", "url": "https://example.com/files/contest-criteria.pdf" },
+      { "name": "заявки.pdf", "url": "https://example.com/files/contest-applications.pdf" },
+      { "name": "портфолио.pdf", "url": "https://example.com/files/contest-portfolios.pdf" },
+      { "name": "победители.pdf", "url": "https://example.com/files/contest-winners.pdf" },
+      { "name": "отзывы.pdf", "url": "https://example.com/files/contest-reviews.pdf" }
+    ]
+  },
+  {
+    "id": 3,
+    "category": "Научный семинар по анализу данных",
+    "section": "Естественные науки и высокие технологии",
+    "url": "https://example.com/ml-seminar",
+    "files": [
+      { "name": "темы.pdf", "url": "https://example.com/files/seminar-topics.pdf" },
+      { "name": "регистрация.pdf", "url": "https://example.com/files/seminar-reg.pdf" },
+      { "name": "литература.pdf", "url": "https://example.com/files/seminar-reading.pdf" },
+      { "name": "презентации.pdf", "url": "https://example.com/files/seminar-presentations.pdf" },
+      { "name": "протокол.pdf", "url": "https://example.com/files/seminar-protocol.pdf" },
+      { "name": "контакты.pdf", "url": "https://example.com/files/seminar-contacts.pdf" },
+      { "name": "опрос.pdf", "url": "https://example.com/files/seminar-survey.pdf" }
+    ]
+  },
+  {
+    "id": 4,
+    "category": "Практический workshop по созданию веб-приложений",
+    "section": "Современное образование и профессиональная переподготовка",
+    "url": "https://example.com/angular-workshop",
+    "files": [
+      { "name": "материалы.zip", "url": "https://example.com/files/angular-workshop.zip" },
+      { "name": "код-примеры.zip", "url": "https://example.com/files/angular-examples.zip" },
+      { "name": "видео.zip", "url": "https://example.com/files/angular-video.zip" },
+      { "name": "cheatsheet.pdf", "url": "https://example.com/files/angular-cheatsheet.pdf" },
+      { "name": "сертификат.pdf", "url": "https://example.com/files/angular-certificate.pdf" },
+      { "name": "faq.pdf", "url": "https://example.com/files/angular-faq.pdf" },
+      { "name": "дорожная-карта.pdf", "url": "https://example.com/files/angular-roadmap.pdf" },
+      { "name": "ресурсы.pdf", "url": "https://example.com/files/angular-resources.pdf" }
+    ]
+  },
+  {
+    "id": 5,
+    "category": "Онлайн вебинар по изучению TypeScript",
+    "section": "Современное образование и профессиональная переподготовка",
+    "url": "https://example.com/ts-webinar",
+    "files": [
+      { "name": "запись.mp4", "url": "https://example.com/files/ts-webinar.mp4" },
+      { "name": "презентация.pdf", "url": "https://example.com/files/ts-webinar-slides.pdf" },
+      { "name": "вопросы.pdf", "url": "https://example.com/files/ts-webinar-faq.pdf" },
+      { "name": "код.zip", "url": "https://example.com/files/ts-code.zip" },
+      { "name": "ссылки.pdf", "url": "https://example.com/files/ts-links.pdf" }
+    ]
+  },
+  {
+    "id": 6,
+    "category": "Образовательный курс по разработке приложений",
+    "section": "Современное образование и профессиональная переподготовка",
+    "url": "https://example.com/angular-course",
+    "files": [
+      { "name": "учебный-план.pdf", "url": "https://example.com/files/angular-syllabus.pdf" },
+      { "name": "лекции.pdf", "url": "https://example.com/files/angular-lectures.pdf" },
+      { "name": "практика.pdf", "url": "https://example.com/files/angular-practice.pdf" },
+      { "name": "проект.pdf", "url": "https://example.com/files/angular-project.pdf" },
+      { "name": "тесты.pdf", "url": "https://example.com/files/angular-tests.pdf" },
+      { "name": "руководство.pdf", "url": "https://example.com/files/angular-guide.pdf" }
+    ]
+  },
+  {
+    "id": 7,
+    "category": "Программный хакатон по разработке решений",
+    "section": "IT разработка и программирование",
+    "url": "https://example.com/web-hackathon",
+    "files": [
+      { "name": "задачи.pdf", "url": "https://example.com/files/hackathon-tasks.pdf" },
+      { "name": "критерии.pdf", "url": "https://example.com/files/hackathon-criteria.pdf" },
+      { "name": "таймлайн.pdf", "url": "https://example.com/files/hackathon-timeline.pdf" },
+      { "name": "жюри.pdf", "url": "https://example.com/files/hackathon-jury.pdf" },
+      { "name": "призы.pdf", "url": "https://example.com/files/hackathon-prizes.pdf" },
+      { "name": "правила.pdf", "url": "https://example.com/files/hackathon-rules.pdf" },
+      { "name": "команды.pdf", "url": "https://example.com/files/hackathon-teams.pdf" }
+    ]
+  },
+  {
+    "id": 8,
+    "category": "Технический митап по разработке интерфейсов",
+    "section": "IT разработка и программирование",
+    "url": "https://example.com/frontend-night",
+    "files": [
+      { "name": "доклады.pdf", "url": "https://example.com/files/frontend-talks.pdf" },
+      { "name": "спикеры.pdf", "url": "https://example.com/files/frontend-speakers.pdf" },
+      { "name": "код.zip", "url": "https://example.com/files/frontend-code.zip" },
+      { "name": "видео.mp4", "url": "https://example.com/files/frontend-video.mp4" },
+      { "name": "networking.pdf", "url": "https://example.com/files/frontend-networking.pdf" }
+    ]
+  },
+  {
+    "id": 9,
+    "category": "Техническая конференция по автоматизации процессов",
+    "section": "IT разработка и программирование",
+    "url": "https://example.com/devops-summit",
+    "files": [
+      { "name": "расписание.pdf", "url": "https://example.com/files/devops-schedule.pdf" },
+      { "name": "спонсоры.pdf", "url": "https://example.com/files/devops-sponsors.pdf" },
+      { "name": "треки.pdf", "url": "https://example.com/files/devops-tracks.pdf" },
+      { "name": "инженеры.pdf", "url": "https://example.com/files/devops-engineers.pdf" },
+      { "name": "стенды.pdf", "url": "https://example.com/files/devops-booths.pdf" },
+      { "name": "отзывы.pdf", "url": "https://example.com/files/devops-reviews.pdf" },
+      { "name": "будущее.pdf", "url": "https://example.com/files/devops-future.pdf" },
+      { "name": "партнеры.pdf", "url": "https://example.com/files/devops-partners.pdf" }
+    ]
+  },
+  {
+    "id": 10,
+    "category": "Технологическая выставка достижений в области цифровизации",
+    "section": "Культурные мероприятия и общественные события",
+    "url": "https://example.com/tech-exhibition",
+    "files": [
+      { "name": "карта-стендов.pdf", "url": "https://example.com/files/exhibition-map.pdf" },
+      { "name": "участники.pdf", "url": "https://example.com/files/exhibition-participants.pdf" },
+      { "name": "посетителям.pdf", "url": "https://example.com/files/exhibition-visitors.pdf" },
+      { "name": "программа.pdf", "url": "https://example.com/files/exhibition-program.pdf" },
+      { "name": "трансфер.pdf", "url": "https://example.com/files/exhibition-transfer.pdf" }
+    ]
+  },
+  {
+    "id": 11,
+    "category": "Гала концерт праздничного фестиваля",
+    "section": "Культурные мероприятия и общественные события",
+    "url": "https://example.com/autumn-concert",
+    "files": [
+      { "name": "программа.pdf", "url": "https://example.com/files/concert-program.pdf" },
+      { "name": "исполнители.pdf", "url": "https://example.com/files/concert-performers.pdf" },
+      { "name": "билеты.pdf", "url": "https://example.com/files/concert-tickets.pdf" },
+      { "name": "зал.pdf", "url": "https://example.com/files/concert-hall.pdf" },
+      { "name": "парковка.pdf", "url": "https://example.com/files/concert-parking.pdf" },
+      { "name": "vip.pdf", "url": "https://example.com/files/concert-vip.pdf" },
+      { "name": "backstage.pdf", "url": "https://example.com/files/concert-backstage.pdf" }
+    ]
+  },
+  {
+    "id": 12,
+    "category": "Музыкальный фестиваль современного искусства",
+    "section": "Культурные мероприятия и общественные события",
+    "url": "https://example.com/tech-festival",
+    "files": [
+      { "name": "участники.pdf", "url": "https://example.com/files/festival-participants.pdf" },
+      { "name": "расписание.pdf", "url": "https://example.com/files/festival-schedule.pdf" },
+      { "name": "схема.pdf", "url": "https://example.com/files/festival-map.pdf" },
+      { "name": "кемпинг.pdf", "url": "https://example.com/files/festival-camping.pdf" },
+      { "name": "еда.pdf", "url": "https://example.com/files/festival-food.pdf" },
+      { "name": "безопасность.pdf", "url": "https://example.com/files/festival-safety.pdf" },
+      { "name": "транспорт.pdf", "url": "https://example.com/files/festival-transport.pdf" }
+    ]
+  }
+]

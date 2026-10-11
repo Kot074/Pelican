@@ -1,0 +1,46 @@
+import { Routes } from '@angular/router';
+import {Main} from './components/main/main';
+import {Login} from './components/login/login';
+import {NotFound} from './components/not-found/not-found';
+import {mainGuard} from './components/main/main.guard';
+import {Users} from './components/users/users';
+import {Files} from './components/files/files';
+import {News} from './components/news/news';
+import {Banners} from './components/banners/banners';
+import {Events} from './components/events/events';
+import {Monitoring} from './components/monitoring/monitoring';
+import {Tools} from './components/tools/tools';
+import {UserEditor} from './components/users/user-editor/user-editor';
+import {EventEditor} from './components/events/event-editor/event-editor';
+import {BannerEditor} from './components/banners/banner-editor/banner-editor';
+
+const usersChildren: Routes = [
+  {path: '', component: UserEditor},
+  {path: ':id', component: UserEditor},
+]
+
+const eventsChildren: Routes = [
+  {path: 'editor/:id', component: EventEditor},
+  {path: 'editor', component: EventEditor},
+]
+
+const bannersChildren: Routes = [
+  {path: 'editor/:id', component: BannerEditor},
+  {path: 'editor', component: BannerEditor},
+]
+
+const mainChildren: Routes = [
+  {path: 'tools', component: Tools},
+  {path: 'users', component: Users, children: usersChildren},
+  {path: 'events', component: Events, children: eventsChildren},
+  {path: 'banners', component: Banners, children: bannersChildren},
+  {path: 'monitoring', component: Monitoring},
+  {path: 'news', component: News},
+  {path: 'files', component: Files},
+]
+
+export const routes: Routes = [
+  { path: "", component: Main, canActivate: [mainGuard], children: mainChildren },
+  { path: "login", component: Login },
+  { path: "**", component: NotFound }
+];

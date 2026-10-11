@@ -1,0 +1,41 @@
+<div class="categories-container">
+  <div class="categories-header">
+    <h2>Категории</h2>
+    <div class="header-controls">
+      <div class="search-container">
+        <input
+          type="text"
+          placeholder="Поиск по названию, разделу или URL..."
+          [(ngModel)]="searchQuery"
+          class="search-input"
+        />
+      </div>
+      <button class="btn-create" (click)="createCategory()">Добавить</button>
+    </div>
+  </div>
+  <div class="categories-grid">
+    @for(cat of filteredCategories(); track cat.id){
+      <div class="category-card" (click)="selectCategory(cat)">
+        <div class="card-header">
+          <span class="category-section">{{cat.section}}</span>
+          <input class="category-name" [value]="cat.name" readonly />
+        </div>
+        <div class="card-body">
+          <div class="category-details">
+            <div class="detail-item">
+              <button class="btn-copy-link" (click)="copyToClipboard(cat.url, $event)" [title]="cat.url">
+                Копировать URL
+              </button>
+              <span class="value">Файлы: {{cat.files.length}} шт.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    }
+  </div>
+  @if(isEditorOpen){
+    <div class="editor">
+      <app-category-editor [categoryId]="selectedCategoryId" (close)="closeEditor()"></app-category-editor>
+    </div>
+  }
+</div>
