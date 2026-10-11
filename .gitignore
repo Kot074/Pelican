@@ -1,0 +1,93 @@
+# ==============================
+# Node / Angular
+# ==============================
+node_modules/
+dist/
+build/
+*.tsbuildinfo
+
+# ==============================
+# .NET / C#
+# ==============================
+bin/
+obj/
+*.user
+*.suo
+*.cache
+*.log
+*.dll
+*.exe
+*.pdb
+*.nupkg
+*.nuget
+
+# ==============================
+# IDE — Visual Studio / Rider
+# ==============================
+*.sln.user
+*.suo
+ReSharper.*
+*.resharper
+.vs/
+.vscode/
+*.iml
+
+# ==============================
+# IDE — VS Code
+# ==============================
+.vscode/*
+!vscode/settings.json
+!vscode/launch.json
+!vscode/tasks.json
+
+# ==============================
+# IDE — IntelliJ / WebStorm
+# ==============================
+.idea/
+*.iws
+*.ipr
+*.iml
+
+# ==============================
+# Docker
+# ==============================
+docker-compose.override.yml
+
+# ==============================
+# OS
+# ==============================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ==============================
+# Temporary / Build
+# ==============================
+*.tmp
+*.temp
+*.swp
+*.swo
+*~
+.cache/
+.tmp/
+
+# ==============================
+# Database
+# ==============================
+*.db
+*.sqlite
+*.sqlite3
+
+# ==============================
+# Environment
+# ==============================
+.env
+.env.local
+.env.*.local
+
+# ==============================
+# Documentation artifacts
+# ==============================
+*.pdf
+*.doc
+*.docx
