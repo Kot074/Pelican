@@ -159,6 +159,7 @@ import { FormsModule } from '@angular/forms';
       border-radius: 6px;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
       max-height: 200px;
+      max-height: min(200px, 40dvh);
       overflow-y: auto;
       z-index: 9999;
     }
@@ -175,6 +176,24 @@ import { FormsModule } from '@angular/forms';
     .autocomplete-dropdown li.selected {
       background-color: #f0f7ff;
       color: #4a90e2;
+    }
+
+    @media (max-width: 768px) {
+      .autocomplete-input {
+        min-width: 0;
+        min-height: 44px;
+        box-sizing: border-box;
+      }
+
+      .btn-add-new,
+      .btn-delete-new {
+        min-width: 44px;
+        min-height: 44px;
+      }
+
+      .autocomplete-dropdown li {
+        padding: 12px;
+      }
     }
   `]
 })

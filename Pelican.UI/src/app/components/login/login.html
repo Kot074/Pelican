@@ -29,6 +29,7 @@
           class="password-toggle"
           (click)="togglePasswordVisibility()"
           [title]="showPassword ? 'Скрыть пароль' : 'Показать пароль'"
+          aria-label="{{ showPassword ? 'Скрыть пароль' : 'Показать пароль' }}"
         >
           <span class="password-icon" [class.visible]="showPassword"></span>
         </button>

@@ -3,6 +3,7 @@ using Pelican.Events.Common;
 using Pelican.Events.Data;
 using Pelican.Events.Models;
 using Pelican.Events.Services;
+using Pelican.Events.Services.LogService;
 using Serilog;
 
 namespace Pelican.Events;
@@ -18,6 +19,10 @@ public class Program
             Log.Logger = new LoggerConfiguration()
                 .Enrich.FromLogContext()
                 .WriteTo.Console()
+                .WriteTo.File(
+                    Path.Combine("Logs", "log-.txt"),
+                    rollingInterval: Serilog.RollingInterval.Day,
+                    retainedFileCountLimit: 30)
                 .CreateLogger();
 
             Console.WriteLine("[STARTUP] Logger configured");
@@ -104,6 +109,7 @@ public class Program
 
             // AuthService
             builder.Services.AddSingleton<IJwtValidationService, JwtValidationService>();
+            builder.Services.AddSingleton<ILogService, LogService>();
             
             // Proxy Exception Handler
             builder.Services.AddScoped<IProxyExceptionHandler, ProxyExceptionHandler>();

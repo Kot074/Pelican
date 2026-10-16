@@ -11,6 +11,7 @@ export const API_CONFIG = {
     Banners: '/bannersApi',
     FTP_Proxy: '/ftpApi',
     Events: '/eventsApi',
+    Tools: '/toolsApi',
     UI: 7474
   }
 };

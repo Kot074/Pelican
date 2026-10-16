@@ -4,9 +4,263 @@
   </div>
 
   <div class="tools-grid">
-    <button class="tool-btn" disabled>Замена РИБ</button>
-    <button class="tool-btn" disabled>РИС</button>
-    <button class="tool-btn" disabled>Замена схемы</button>
-    <button class="tool-btn" disabled>Научный совет</button>
+    <input #ribFileInput class="file-input" type="file" accept=".pdf,application/pdf" (change)="onRibFileSelected($event)">
+    <button class="tool-btn" [disabled]="isUploading()" (click)="selectRibFile(ribFileInput)">
+      {{ isUploading() ? 'Загрузка РИБ…' : 'Замена РИБ' }}
+    </button>
+    <button class="tool-btn" type="button" aria-haspopup="dialog" (click)="openRis()">Редакционно-издательский совет</button>
+    <button class="tool-btn" type="button" aria-haspopup="dialog" (click)="openScientificCouncil()">Научный совет</button>
+    <button class="tool-btn" type="button" aria-haspopup="dialog" (click)="openOrganizingCommittee()">Орг. комитет</button>
   </div>
+
+  @if (isRisOpen()) {
+    <div class="ris-modal" (click)="$event.target === $event.currentTarget && closeRis()">
+      <section class="ris-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="ris-heading" (keydown.escape)="closeRis()">
+        <header class="ris-modal__header">
+          <h3 id="ris-heading">Протоколы редакционно-издательского совета</h3>
+        </header>
+
+        <div class="ris-modal__body">
+          <div class="ris-years">
+              <label for="ris-year-autocomplete">Год</label>
+              <div class="ris-years__control">
+                <app-autocomplete
+                  [options]="risYearTitles()"
+                  [value]="selectedRisYear()?.year ?? ''"
+                  [disabled]="isRisBusy() || isUploading()"
+                  [showAdd]="true"
+                  [showDelete]="true"
+                  (valueChange)="selectRisYearByTitle($event)"
+                  (addNew)="addRisYear($event)"
+                  (deleteSelected)="deleteRisYear()"
+                />
+              </div>
+              @if (isRisBusy() && risYears().length === 0) {
+                <span class="ris-years__spinner" role="status" aria-label="Загрузка годов…"></span>
+              }
+          </div>
+
+          <div class="ris-editor">
+              <div class="ris-add-row">
+                <div class="ris-protocol__edit">
+                  <input aria-label="Название нового протокола" type="text" maxlength="500" [(ngModel)]="addProtocolTitle" [ngModelOptions]="{standalone: true}" placeholder="Название" [disabled]="isRisBusy() || isUploading()">
+                  <div class="ris-protocol__url-row">
+                    <input aria-label="URL нового протокола" type="text" inputmode="url" [(ngModel)]="addProtocolUrl" [ngModelOptions]="{standalone: true}" placeholder="URL или путь файла" [disabled]="isRisBusy() || isUploading()">
+                    <button type="button" class="ris-icon-button ris-icon-button--upload" (click)="selectProtocolFile()" [disabled]="isUploading() || isRisBusy()" title="Загрузить файл" aria-label="Загрузить файл">
+                      @if (isUploading()) {
+                        <span class="ris-upload-spinner" aria-hidden="true"></span>
+                      } @else {
+                        📎
+                      }
+                    </button>
+                  </div>
+                </div>
+                <button type="button" class="ris-add-button" (click)="saveProtocol()" [disabled]="editingProtocolId !== null || isRisBusy() || isUploading()">Добавить</button>
+              </div>
+          </div>
+
+          <div class="ris-list" aria-live="polite" [attr.aria-busy]="isRisBusy()">
+              @if (selectedRisYearId() === null) {
+                <p class="ris-state">Выберите год, чтобы просмотреть протоколы.</p>
+              } @else {
+                <h4>Протоколы за {{ selectedRisYear()?.year }}</h4>
+                @if (isRisBusy()) {
+                  <p class="ris-state" role="status">Выполняется запрос…</p>
+                } @else if (draftProtocols().length === 0) {
+                  <p class="ris-state">Для выбранного года протоколов пока нет.</p>
+                } @else {
+                  @for (protocol of draftProtocols(); track protocol.id) {
+                    <article class="ris-protocol">
+                      @if (editingProtocolId === protocol.id) {
+                        <div class="ris-protocol__edit">
+                          <input aria-label="Название протокола" type="text" maxlength="500" [(ngModel)]="editingProtocolTitle" [ngModelOptions]="{standalone: true}" placeholder="Название">
+                          <div class="ris-protocol__url-row">
+                          <input aria-label="URL протокола" type="text" inputmode="url" [(ngModel)]="editingProtocolUrl" [ngModelOptions]="{standalone: true}" placeholder="URL или путь файла">
+                            <button type="button" class="ris-icon-button ris-icon-button--upload" (click)="selectProtocolFile()" [disabled]="isUploading() || isRisBusy()" title="Загрузить файл" aria-label="Загрузить файл">
+                              @if (isUploading()) {
+                                <span class="ris-upload-spinner" aria-hidden="true"></span>
+                              } @else {
+                                📎
+                              }
+                            </button>
+                          </div>
+                        </div>
+                        <button type="button" class="ris-icon-button ris-icon-button--save" (click)="saveProtocol()" [disabled]="isRisBusy() || isUploading()" title="Сохранить" aria-label="Сохранить">✓</button>
+                        <button type="button" class="ris-icon-button ris-icon-button--cancel" (click)="resetEditingForm()" [disabled]="isRisBusy() || isUploading()" title="Отмена" aria-label="Отмена">✕</button>
+                      } @else {
+                        <span class="ris-protocol__title">{{ protocol.title }}</span>
+                        <div class="ris-protocol__actions">
+                          <button type="button" class="ris-icon-button" (click)="editProtocol(protocol)" [disabled]="isRisBusy() || isUploading()" title="Редактировать" aria-label="Редактировать">✎</button>
+                          <button type="button" class="ris-icon-button ris-icon-button--delete" (click)="deleteProtocol(protocol)" [disabled]="isRisBusy() || isUploading()" title="Удалить" aria-label="Удалить">🗑</button>
+                        </div>
+                      }
+                    </article>
+                  }
+                }
+              }
+          </div>
+        </div>
+
+        <footer class="ris-modal__footer">
+          <button type="button" class="ris-action" (click)="saveRisChanges()" [disabled]="selectedRisYearId() === null || isRisBusy() || isUploading() || editingProtocolId !== null || !draftHasChanges()">{{ isRisBusy() ? 'Сохранение…' : 'Сохранить' }}</button>
+          <button type="button" class="ris-action ris-action--secondary" (click)="closeRis()" [disabled]="isRisBusy() || isUploading()">Отмена</button>
+        </footer>
+      </section>
+    </div>
+  }
+
+  @if (isScientificCouncilOpen()) {
+    <div class="sci-modal" (click)="$event.target === $event.currentTarget && closeScientificCouncil()">
+      <section class="sci-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="sci-heading" (keydown.escape)="closeScientificCouncil()">
+        <header class="sci-modal__header">
+          <h3 id="sci-heading">Протоколы научного совета</h3>
+        </header>
+
+        <div class="sci-modal__body">
+          <div class="sci-years">
+            <label for="sci-year-autocomplete">Год</label>
+            <div class="sci-years__control">
+              <app-autocomplete
+                [options]="scientificCouncilYearTitles()"
+                [value]="selectedScientificCouncilYear()?.year ?? ''"
+                [disabled]="isScientificCouncilBusy() || isUploading()"
+                [showAdd]="true"
+                [showDelete]="true"
+                (valueChange)="selectScientificCouncilYearByTitle($event)"
+                (addNew)="addScientificCouncilYear($event)"
+                (deleteSelected)="deleteScientificCouncilYear()"
+              />
+            </div>
+            @if (isScientificCouncilBusy() && scientificCouncilYears().length === 0) {
+              <span class="sci-years__spinner" role="status" aria-label="Загрузка годов…"></span>
+            }
+          </div>
+
+          <div class="sci-editor">
+            <div class="sci-add-row">
+              <div class="sci-protocol__edit">
+                <input aria-label="Название нового протокола" type="text" maxlength="500" [(ngModel)]="addScientificCouncilProtocolTitle" [ngModelOptions]="{standalone: true}" placeholder="Название" [disabled]="isScientificCouncilBusy() || isUploading()">
+                <div class="sci-protocol__url-row">
+                  <input aria-label="URL нового протокола" type="text" inputmode="url" [(ngModel)]="addScientificCouncilProtocolUrl" [ngModelOptions]="{standalone: true}" placeholder="URL или путь файла" [disabled]="isScientificCouncilBusy() || isUploading()">
+                  <button type="button" class="sci-icon-button sci-icon-button--upload" (click)="selectScientificCouncilProtocolFile()" [disabled]="isUploading() || isScientificCouncilBusy()" title="Загрузить файл" aria-label="Загрузить файл">
+                    @if (isUploading()) { <span class="sci-upload-spinner" aria-hidden="true"></span> } @else { 📎 }
+                  </button>
+                </div>
+              </div>
+              <button type="button" class="sci-add-button" (click)="saveScientificCouncilProtocol()" [disabled]="editingScientificCouncilProtocolId !== null || isScientificCouncilBusy() || isUploading()">Добавить</button>
+            </div>
+          </div>
+
+          <div class="sci-list" aria-live="polite" [attr.aria-busy]="isScientificCouncilBusy()">
+            @if (selectedScientificCouncilYearId() === null) {
+              <p class="sci-state">Выберите год, чтобы просмотреть протоколы.</p>
+            } @else {
+              <h4>Протоколы за {{ selectedScientificCouncilYear()?.year }}</h4>
+              @if (isScientificCouncilBusy()) {
+                <p class="sci-state" role="status">Выполняется запрос…</p>
+              } @else if (draftScientificCouncilProtocols().length === 0) {
+                <p class="sci-state">Для выбранного года протоколов пока нет.</p>
+              } @else {
+                @for (protocol of draftScientificCouncilProtocols(); track protocol.id) {
+                  <article class="sci-protocol">
+                    @if (editingScientificCouncilProtocolId === protocol.id) {
+                      <div class="sci-protocol__edit">
+                        <input aria-label="Название протокола" type="text" maxlength="500" [(ngModel)]="editingScientificCouncilProtocolTitle" [ngModelOptions]="{standalone: true}" placeholder="Название" [disabled]="isScientificCouncilBusy() || isUploading()">
+                        <div class="sci-protocol__url-row">
+                          <input aria-label="URL протокола" type="text" inputmode="url" [(ngModel)]="editingScientificCouncilProtocolUrl" [ngModelOptions]="{standalone: true}" placeholder="URL или путь файла" [disabled]="isScientificCouncilBusy() || isUploading()">
+                          <button type="button" class="sci-icon-button sci-icon-button--upload" (click)="selectScientificCouncilProtocolFile()" [disabled]="isUploading() || isScientificCouncilBusy()" title="Загрузить файл" aria-label="Загрузить файл">
+                            @if (isUploading()) { <span class="sci-upload-spinner" aria-hidden="true"></span> } @else { 📎 }
+                          </button>
+                        </div>
+                      </div>
+                      <button type="button" class="sci-icon-button sci-icon-button--save" (click)="saveScientificCouncilProtocol()" [disabled]="isScientificCouncilBusy() || isUploading()" title="Сохранить" aria-label="Сохранить">✓</button>
+                      <button type="button" class="sci-icon-button sci-icon-button--cancel" (click)="resetEditingScientificCouncilForm()" [disabled]="isScientificCouncilBusy() || isUploading()" title="Отмена" aria-label="Отмена">✕</button>
+                    } @else {
+                      <span class="sci-protocol__title">{{ protocol.title }}</span>
+                      <div class="sci-protocol__actions">
+                        <button type="button" class="sci-icon-button" (click)="editScientificCouncilProtocol(protocol)" [disabled]="isScientificCouncilBusy() || isUploading()" title="Редактировать" aria-label="Редактировать">✎</button>
+                        <button type="button" class="sci-icon-button sci-icon-button--delete" (click)="deleteScientificCouncilProtocol(protocol)" [disabled]="isScientificCouncilBusy() || isUploading()" title="Удалить" aria-label="Удалить">🗑</button>
+                      </div>
+                    }
+                  </article>
+                }
+              }
+            }
+          </div>
+        </div>
+
+        <footer class="sci-modal__footer">
+          <button type="button" class="sci-action" (click)="saveScientificCouncilChanges()" [disabled]="selectedScientificCouncilYearId() === null || isScientificCouncilBusy() || isUploading() || editingScientificCouncilProtocolId !== null || !draftScientificCouncilHasChanges()">{{ isScientificCouncilBusy() ? 'Сохранение…' : 'Сохранить' }}</button>
+          <button type="button" class="sci-action sci-action--secondary" (click)="closeScientificCouncil()" [disabled]="isScientificCouncilBusy() || isUploading()">Отмена</button>
+        </footer>
+      </section>
+    </div>
+  }
+
+  @if (isOrganizingCommitteeOpen()) {
+    <div class="committee-modal" (click)="$event.target === $event.currentTarget && closeOrganizingCommittee()">
+      <section class="committee-modal__dialog" role="dialog" aria-modal="true" aria-labelledby="committee-heading" (keydown.escape)="closeOrganizingCommittee()">
+        <header class="committee-modal__header">
+          <h3 id="committee-heading">Документы организационного комитета</h3>
+        </header>
+        <div class="committee-modal__body">
+          <div class="committee-search">
+            <label for="committee-search-input">Поиск:</label>
+            <input id="committee-search-input" type="search" [(ngModel)]="organizingCommitteeSearch" [ngModelOptions]="{standalone: true}" placeholder="Название документа" [disabled]="isOrganizingCommitteeBusy()">
+          </div>
+          <div class="committee-list" aria-live="polite" [attr.aria-busy]="isOrganizingCommitteeBusy()">
+            @if (isOrganizingCommitteeBusy()) {
+              <span class="committee-spinner" role="status" aria-label="Загрузка документов"></span>
+            }
+            @if (!isOrganizingCommitteeBusy() && filteredOrganizingCommitteeDocuments().length === 0) {
+              <p class="committee-state">{{ organizingCommitteeSearch ? 'Документы не найдены.' : 'Документов пока нет.' }}</p>
+            } @else if (!isOrganizingCommitteeBusy()) {
+              @for (document of filteredOrganizingCommitteeDocuments(); track document.id) {
+                <article class="committee-document">
+                  @if (editingOrganizingCommitteeId === document.id) {
+                    <div class="committee-document__edit">
+                      <input aria-label="Название документа" type="text" maxlength="500" [(ngModel)]="editingOrganizingCommitteeTitle" [ngModelOptions]="{standalone: true}" placeholder="Название" [disabled]="isOrganizingCommitteeBusy() || isOrganizingCommitteeUploading()">
+                      <div class="committee-document__url-row">
+                        <input aria-label="URL файла документа" type="text" inputmode="url" [(ngModel)]="editingOrganizingCommitteeUrl" [ngModelOptions]="{standalone: true}" placeholder="Путь к файлу" [disabled]="isOrganizingCommitteeBusy() || isOrganizingCommitteeUploading()">
+                        <button type="button" class="committee-icon-button" (click)="selectOrganizingCommitteeFile()" [disabled]="isOrganizingCommitteeUploading() || isOrganizingCommitteeBusy()" aria-label="Загрузить файл" title="Загрузить файл">
+                          @if (isOrganizingCommitteeUploading()) { <span class="committee-spinner committee-spinner--small" aria-label="Загрузка файла"></span> } @else { 📎 }
+                        </button>
+                      </div>
+                    </div>
+                    <button type="button" class="committee-icon-button committee-icon-button--save" (click)="saveOrganizingCommitteeDocument()" [disabled]="isOrganizingCommitteeBusy() || isOrganizingCommitteeUploading()" aria-label="Сохранить" title="Сохранить">
+                      @if (isOrganizingCommitteeBusy()) { <span class="committee-spinner committee-spinner--small" aria-label="Сохранение документа"></span> } @else { ✓ }
+                    </button>
+                    <button type="button" class="committee-icon-button committee-icon-button--cancel" (click)="resetOrganizingCommitteeForm()" [disabled]="isOrganizingCommitteeBusy() || isOrganizingCommitteeUploading()" aria-label="Отмена" title="Отмена">✕</button>
+                  } @else {
+                    <span class="committee-document__title">{{ document.title }}</span>
+                    <div class="committee-document__actions">
+                      <button type="button" class="committee-icon-button" (click)="editOrganizingCommitteeDocument(document)" [disabled]="isOrganizingCommitteeBusy() || isOrganizingCommitteeUploading()" aria-label="Редактировать" title="Редактировать">✎</button>
+                      <button type="button" class="committee-icon-button committee-icon-button--delete" (click)="deleteOrganizingCommitteeDocument(document)" [disabled]="isOrganizingCommitteeBusy() || isOrganizingCommitteeUploading()" aria-label="Удалить" title="Удалить">🗑</button>
+                    </div>
+                  }
+                </article>
+              }
+            }
+          </div>
+          <div class="committee-add">
+            <div class="committee-add__fields">
+              <input class="committee-add__title" aria-label="Название нового документа" type="text" maxlength="500" [(ngModel)]="addOrganizingCommitteeTitle" [ngModelOptions]="{standalone: true}" placeholder="Название" [disabled]="isOrganizingCommitteeBusy() || isOrganizingCommitteeUploading()">
+              <div class="committee-document__url-row">
+                <input aria-label="Путь к файлу нового документа" type="text" inputmode="url" [(ngModel)]="addOrganizingCommitteeUrl" [ngModelOptions]="{standalone: true}" placeholder="Путь к файлу" [disabled]="isOrganizingCommitteeBusy() || isOrganizingCommitteeUploading()">
+              </div>
+              <button type="button" class="committee-action" (click)="saveOrganizingCommitteeDocument()" [disabled]="editingOrganizingCommitteeId !== null || isOrganizingCommitteeBusy() || isOrganizingCommitteeUploading()">
+                @if (isOrganizingCommitteeBusy()) { <span class="committee-spinner committee-spinner--small" aria-label="Сохранение документа"></span> } @else { Добавить }
+              </button>
+              <button type="button" class="committee-icon-button committee-add__upload" (click)="selectOrganizingCommitteeFile()" [disabled]="isOrganizingCommitteeUploading() || isOrganizingCommitteeBusy()" aria-label="Загрузить файл" title="Загрузить файл">
+                @if (isOrganizingCommitteeUploading()) { <span class="committee-spinner committee-spinner--small" aria-label="Загрузка файла"></span> } @else { 📎 }
+              </button>
+            </div>
+          </div>
+        </div>
+        <footer class="committee-modal__footer">
+          <button type="button" class="committee-action committee-action--secondary" (click)="closeOrganizingCommittee()" [disabled]="isOrganizingCommitteeBusy() || isOrganizingCommitteeUploading()">Закрыть</button>
+        </footer>
+      </section>
+    </div>
+  }
 </div>

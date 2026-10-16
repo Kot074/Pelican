@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Pelican.Events.Models;
+using Pelican.Events.Services.LogService;
 using System.Reflection;
 
 namespace Pelican.Events.Controllers;
@@ -10,6 +11,13 @@ namespace Pelican.Events.Controllers;
 [AllowAnonymous]
 public class InfoController : ControllerBase
 {
+    private readonly ILogService _logService;
+
+    public InfoController(ILogService logService)
+    {
+        _logService = logService;
+    }
+
     [HttpGet]
     public IActionResult Get()
     {
@@ -29,11 +37,24 @@ public class InfoController : ControllerBase
     }
 
     [HttpGet("logs/{date:regex(^\\d{{4}}-\\d{{2}}-\\d{{2}}$)}")]
-    public IActionResult GetLog(string date)
+    public async Task<IActionResult> GetLog(string date, CancellationToken cancellationToken)
     {
-        var logFilePath = Path.Combine("Logs", $"log-{date}.txt");
+        if (!DateTime.TryParseExact(
+                date,
+                "yyyy-MM-dd",
+                System.Globalization.CultureInfo.InvariantCulture,
+                System.Globalization.DateTimeStyles.None,
+                out var parsedDate))
+        {
+            return BadRequest();
+        }
 
-        if (!System.IO.File.Exists(logFilePath))
+        try
+        {
+            var fileBytes = await _logService.GetLogFileAsync(parsedDate, cancellationToken);
+            return File(fileBytes, "text/plain", $"log-{parsedDate:yyyyMMdd}.txt");
+        }
+        catch (FileNotFoundException)
         {
             return NotFound(new
             {
@@ -43,8 +64,5 @@ public class InfoController : ControllerBase
                 traceId = HttpContext.TraceIdentifier
             });
         }
-
-        var content = System.IO.File.ReadAllText(logFilePath);
-        return Content(content, "text/plain");
     }
 }

@@ -6,11 +6,12 @@ import { ServiceInfo } from '../models/service-info.model';
 
 // Префиксы сервисов для nginx проксирования
 export const SERVICE_PREFIXES: Record<string, string> = {
-  'API (Users)': '/usersApi',
-  'API (Banners)': '/bannersApi',
-  'API (Events)': '/eventsApi',
-  'API (FTP Proxy)': '/ftpApi',
-  'MySQL Proxy': '/mysqlApi'
+  'Users': '/usersApi',
+  'Banners': '/bannersApi',
+  'Events': '/eventsApi',
+  'FTP Proxy': '/ftpApi',
+  'MySQL Proxy': '/mysqlApi',
+  'Tools': '/toolsApi'
 };
 
 @Injectable({ providedIn: 'root' })
@@ -19,38 +20,37 @@ export class MonitoringService {
 
   private services: WritableSignal<ServiceInfo[]> = signal<ServiceInfo[]>([
     {
-      name: 'API (Users)',
-      port: 7474,
+      name: 'Users',
       status: 'checking',
       version: undefined
     },
     {
-      name: 'API (Banners)',
-      port: 7474,
+      name: 'Banners',
       status: 'checking',
       version: undefined
     },
     {
-      name: 'API (Events)',
-      port: 7474,
+      name: 'Events',
       status: 'checking',
       version: undefined
     },
     {
-      name: 'API (FTP Proxy)',
-      port: 7474,
+      name: 'FTP Proxy',
       status: 'checking',
       version: undefined
     },
     {
       name: 'MySQL Proxy',
-      port: 7474,
+      status: 'checking',
+      version: undefined
+    },
+    {
+      name: 'Tools',
       status: 'checking',
       version: undefined
     },
     {
       name: 'UI',
-      port: 7474,
       status: 'online',
       version: APP_VERSION
     }
@@ -85,7 +85,7 @@ export class MonitoringService {
 
   private checkService(service: ServiceInfo) {
     const prefix = SERVICE_PREFIXES[service.name] || '';
-    const baseUrl = `${window.location.protocol}//${window.location.hostname}:7474${prefix}`;
+    const baseUrl = `${window.location.protocol}//${window.location.host}${prefix}`;
     console.log(`Checking service: ${service.name} at ${baseUrl}/Info`);
 
     return this.http.get(`${baseUrl}/Info`, {

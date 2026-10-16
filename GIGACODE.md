@@ -49,19 +49,42 @@ Pelican/
 │       ├── 002.md
 │       └── ...
 ├── docker-compose.yml  # Production окружение
-├── test.docker.compose.yml  # Test окружение
-└── deploy.bat          # Универсальный скрипт деплоя
+└── test.docker.compose.yml  # Test окружение
 ```
 
 ## Запуск окружений
 
 ```cmd
-# Production (http://localhost:7474)
-deploy.bat prod
+# Production (http://localhost:7474); only run with explicit production approval
+docker compose -p pelican -f docker-compose.yml config --quiet
+docker compose -p pelican -f docker-compose.yml build --progress plain
+docker compose -p pelican -f docker-compose.yml up -d --no-build --remove-orphans
+docker compose -p pelican -f docker-compose.yml ps --all
 
-# Test (http://localhost:7470)
-deploy.bat test
+# Test: выполнить команды строго по порядку; следующий шаг — только после успешного предыдущего
+docker compose -p test-pelican -f test.docker.compose.yml config --quiet
+cd /d D:\Laboratory\HomeProjects\Pelican
+docker compose --progress plain -p test-pelican -f test.docker.compose.yml build
+docker compose -p test-pelican -f test.docker.compose.yml up -d --no-build --remove-orphans
+docker compose -p test-pelican -f test.docker.compose.yml ps --all
 ```
+
+На Windows запускайте Compose из корня репозитория с заглавной буквой диска в пути (`D:\...`). Buildx `v0.37.2` строго сопоставляет файловые пути при проверке `fs.read`; если буква диска в текущем каталоге и в абсолютном пути Dockerfile имеет разный регистр, сборка Bake падает с `additional privileges requested`. Для другого диска используйте его заглавную букву в `cd /d`.
+
+Оба окружения запускаются напрямую через Docker Compose. Для каждого окружения команды следует выполнять последовательно, переходя дальше только после успешного завершения предыдущей. Test обновляет только проект `test-pelican`, production — только `pelican`; команда `down` не используется и volumes не удаляются. Test и production используют раздельные project names, networks и volumes.
+
+Для диагностики используйте соответствующие команды `ps --all` и `logs --tail 100` ниже.
+
+При ручной диагностике используйте соответствующую пару команд:
+
+```cmd
+docker compose -p test-pelican -f test.docker.compose.yml ps --all
+docker compose -p test-pelican -f test.docker.compose.yml logs --tail 100
+docker compose -p pelican -f docker-compose.yml ps --all
+docker compose -p pelican -f docker-compose.yml logs --tail 100
+```
+
+Успешный деплой означает, что конфигурация валидна, контейнеры не находятся в состояниях `exited`, `dead` или `restarting`, а URL UI отвечает HTTP-успешным статусом (`http://localhost:7470` для test, `http://localhost:7474` для prod). Для повторного запуска повторите команды Compose выбранного окружения по порядку; не удаляйте volumes вручную.
 
 ## Правила разработки
 

@@ -1,51 +1,73 @@
 :host {
   display: block;
-  height: 100%;
   width: 100%;
+  height: 100%;
   overflow-y: auto;
 }
 
-.tools-container {
-  padding: 20px;
-  width: 100%;
-}
+.tools-container { width: 100%; padding: 20px; }
+.header { margin-bottom: 20px; }
+.header h2 { margin: 0; color: #1a1a1a; font-size: 1.8rem; }
+.tools-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
+.file-input { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); border: 0; }
+.tool-btn { width: 100%; max-width: 480px; height: auto; padding: 10px 20px; border: 1px solid #4a90e2; border-radius: 6px; background: #4a90e2; color: #fff; cursor: pointer; font-size: 0.95rem; font-weight: 500; transition: background-color 0.2s; white-space: nowrap; }
+.tool-btn:hover:not(:disabled) { border-color: #357abd; background: #357abd; }
+.tool-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
-.header {
-  margin-bottom: 20px;
-}
+.ris-modal, .sci-modal { position: fixed; inset: 0; z-index: 1900; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(18, 28, 38, 0.58); }
+.ris-modal__dialog, .sci-modal__dialog { display: flex; flex-direction: column; width: min(760px, 100%); max-height: min(90dvh, 900px); overflow: hidden; border-radius: 12px; background: #fff; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.24); }
+.ris-modal__header, .sci-modal__header, .ris-years, .sci-years, .ris-form-actions, .ris-upload-row, .ris-protocol, .sci-protocol { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem; }
+.ris-modal__header, .sci-modal__header, .ris-protocol, .sci-protocol { justify-content: space-between; }
+.ris-modal h3, .ris-modal h4, .sci-modal h3, .sci-modal h4 { margin: 0; color: #263746; }
+.ris-modal label, .sci-modal label { color: #44515d; font-weight: 600; }
+.ris-modal input, .sci-modal input { box-sizing: border-box; width: 100%; min-width: 0; height: 35px; max-height: 35px; min-height: 0; padding: 0.35rem 0.6rem; border: 1px solid #cbd3dc; border-radius: 6px; font: inherit; }
+.ris-years app-autocomplete, .sci-years app-autocomplete { flex: 1 1 10rem; }
+.ris-editor, .ris-list, .sci-editor, .sci-list { display: grid; gap: 0.65rem; }
+.ris-list, .sci-list { box-sizing: border-box; height: 20rem; min-height: 20rem; overflow-y: auto; align-content: start; }
+.ris-upload-row input[type='url'] { flex: 1 1 18rem; }
+.ris-modal__header, .ris-modal__footer, .sci-modal__header, .sci-modal__footer { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 1rem 1.25rem; }
+.ris-modal__header, .sci-modal__header { border-bottom: 1px solid #e3e8ee; }
+.ris-modal__body, .sci-modal__body { display: grid; gap: 1rem; overflow-y: auto; padding: 1.25rem; }
+.ris-modal__footer, .sci-modal__footer { justify-content: flex-end; border-top: 1px solid #e3e8ee; }
+.ris-state, .sci-state { margin: 0; color: #657482; }
+.ris-years__spinner, .sci-years__spinner { flex-shrink: 0; align-self: center; width: 20px; height: 20px; border: 3px solid #f3f3f3; border-top-color: #4a90e2; border-radius: 50%; animation: spin 0.8s linear infinite; }
+.ris-upload-spinner, .sci-upload-spinner { width: 16px; height: 16px; border: 2px solid #f3f3f3; border-top-color: #4a90e2; border-radius: 50%; animation: spin 0.8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.ris-action, .sci-action { height: 35px; max-height: 35px; min-height: 0; padding: 0.25rem 0.65rem; border: 1px solid #357abd; border-radius: 6px; background: #4a90e2; color: #fff; font: inherit; cursor: pointer; }
+.ris-action--secondary, .sci-action--secondary { border-color: #aeb9c4; background: #f5f7f9; color: #33404c; }
+.ris-action--danger, .sci-action--danger { border-color: #c82333; background: #dc3545; }
+.ris-action:disabled, .sci-action:disabled { opacity: 0.55; cursor: not-allowed; }
+.ris-protocol, .sci-protocol { box-sizing: border-box; align-items: flex-start; min-height: 35px; padding: 0.45rem 0.5rem; border: 1px solid #e3e8ee; border-radius: 6px; background: #f8f9fa; }
+.ris-protocol__title, .sci-protocol__title { flex: 1; min-width: 0; overflow: hidden; overflow-wrap: anywhere; color: #333; font-weight: 500; }
+.ris-protocol__edit, .sci-protocol__edit { display: grid; flex: 1; min-width: 0; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: center; gap: 0.25rem; }
+.ris-protocol__edit input, .sci-protocol__edit input { width: 100%; }
+.ris-add-row, .sci-add-row { display: flex; align-items: flex-start; gap: 0.5rem; }
+.ris-add-row > .ris-protocol__edit, .sci-add-row > .sci-protocol__edit { display: grid; flex: 1 1 auto; width: auto; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.ris-add-row > .ris-protocol__edit > input, .ris-add-row > .ris-protocol__edit > .ris-protocol__url-row, .sci-add-row > .sci-protocol__edit > input, .sci-add-row > .sci-protocol__edit > .sci-protocol__url-row { width: 100%; }
+.ris-protocol__url-row, .sci-protocol__url-row { display: flex; align-items: center; gap: 0.5rem; }
+.ris-protocol__url-row > input[inputmode='url'], .sci-protocol__url-row > input[inputmode='url'] { flex: 1 1 auto; width: auto; }
+.ris-protocol__actions, .sci-protocol__actions { display: flex; flex-shrink: 0; gap: 4px; }
+.ris-icon-button, .sci-icon-button { display: inline-flex; flex-shrink: 0; align-items: center; justify-content: center; width: 35px; height: 35px; max-height: 35px; min-height: 0; padding: 4px 6px; border: 0; border-radius: 6px; background: transparent; color: #333; cursor: pointer; font-size: 1rem; }
+.ris-icon-button:hover:not(:disabled), .sci-icon-button:hover:not(:disabled) { background: rgba(0, 0, 0, 0.08); }
+.ris-icon-button--upload, .sci-icon-button--upload { color: #4a90e2; }
+.ris-icon-button--save, .sci-icon-button--save { color: #28a745; }
+.ris-icon-button--cancel, .ris-icon-button--delete, .sci-icon-button--cancel, .sci-icon-button--delete { color: #dc3545; }
+.ris-icon-button:disabled, .sci-icon-button:disabled { color: #ccc; cursor: not-allowed; }
+.ris-add-button, .sci-add-button { flex-shrink: 0; height: 35px; max-height: 35px; min-height: 0; padding: 0.25rem 0.65rem; border: 1px solid #4a90e2; border-radius: 6px; background: #4a90e2; color: #fff; cursor: pointer; font: inherit; }
+.ris-add-button:disabled, .sci-add-button:disabled { opacity: 0.55; cursor: not-allowed; }
+.ris-protocol__edit + .ris-icon-button, .sci-protocol__edit + .sci-icon-button { flex-shrink: 0; }
 
-.header h2 {
-  margin: 0;
-  font-size: 1.8rem;
-  color: #1a1a1a;
-}
 
-.tools-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-}
-
-.tool-btn {
-  padding: 12px 24px;
-  border: 1px solid #4a90e2;
-  background-color: #4a90e2;
-  color: white;
-  border-radius: 6px;
-  cursor: pointer;
-  font-size: 1rem;
-  font-weight: 500;
-  transition: background-color 0.2s;
-  min-width: 180px;
-  height: 50px;
-}
-
-.tool-btn:hover:not(:disabled) {
-  background-color: #357abd;
-  border-color: #357abd;
-}
-
-.tool-btn:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
+@media (max-width: 600px) {
+  .tools-container { padding: 12px; }
+  .ris-modal, .sci-modal { align-items: flex-end; padding: 0; }
+  .ris-modal__dialog, .sci-modal__dialog { width: 100%; max-height: 94dvh; border-radius: 12px 12px 0 0; }
+  .ris-modal__header, .sci-modal__header, .ris-years, .sci-years, .ris-upload-row, .ris-protocol, .sci-protocol { align-items: stretch; flex-direction: column; }
+  .ris-years app-autocomplete, .sci-years app-autocomplete, .ris-upload-row input[inputmode='url'], .ris-action, .sci-action { width: 100%; }
+  .ris-modal__header, .ris-modal__body, .ris-modal__footer, .sci-modal__header, .sci-modal__body, .sci-modal__footer { padding: 0.9rem; }
+  .ris-modal__footer, .sci-modal__footer { flex-direction: column-reverse; align-items: stretch; }
+  .ris-protocol__title, .ris-protocol__edit, .ris-add-row, .sci-protocol__title, .sci-protocol__edit, .sci-add-row { width: 100%; }
+  .ris-add-row, .ris-protocol__url-row, .sci-add-row, .sci-protocol__url-row { flex-direction: column; }
+  .ris-add-row > .ris-protocol__edit, .ris-protocol__edit, .sci-add-row > .sci-protocol__edit, .sci-protocol__edit { grid-template-columns: minmax(0, 1fr); }
+  .ris-protocol__actions, .ris-icon-button, .ris-add-row .ris-add-button, .sci-protocol__actions, .sci-icon-button, .sci-add-row .sci-add-button { width: 100%; }
 }

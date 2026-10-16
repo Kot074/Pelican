@@ -2,46 +2,60 @@
   position: fixed;
   top: 0;
   left: 0;
-  width: 100%;
-  height: 100%;
+  right: 0;
+  bottom: 0;
+  box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
   background-color: rgba(0, 0, 0, 0.6);
   backdrop-filter: blur(4px);
   z-index: 1000;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 1rem;
 }
 
 .container {
   display: flex;
   flex-direction: column;
-  width: 600px;
-  max-width: 90%;
+  width: min(600px, 100%);
+  max-height: 90vh;
+  max-height: 90dvh;
+  min-width: 0;
+  box-sizing: border-box;
   padding: 2rem;
   background-color: white;
   border-radius: 12px;
   box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 1rem;
   margin-bottom: 1.5rem;
   border-bottom: 1px solid #eee;
   padding-bottom: 1rem;
+  flex-shrink: 0;
 }
 
 .header h2 {
+  min-width: 0;
   margin: 0;
   font-size: 1.5rem;
   color: #333;
+  overflow-wrap: anywhere;
 }
 
 .header-actions {
   display: flex;
   gap: 0.5rem;
   align-items: center;
+  flex-shrink: 0;
 }
 
 .user-badge {
@@ -100,14 +114,16 @@
 
 .form-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1.2rem;
+  min-width: 0;
 }
 
 .field {
   display: flex;
   flex-direction: column;
   gap: 0.4rem;
+  min-width: 0;
 }
 
 .field label {
@@ -117,6 +133,9 @@
 }
 
 .field input, .field select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   padding: 8px 12px;
   border: 1px solid #ddd;
   border-radius: 6px;
@@ -169,6 +188,84 @@
   display: flex;
   align-items: center;
   width: 100%;
+  min-width: 0;
+}
+
+@media (max-width: 768px) {
+  .layout {
+    padding: 0.75rem;
+  }
+
+  .container {
+    width: 100%;
+    padding: 1.25rem;
+  }
+
+  .header h2 {
+    font-size: 1.25rem;
+  }
+
+  .header-actions {
+    gap: 0.25rem;
+  }
+
+  .btn-save-header,
+  .btn-delete-header,
+  .btn-close,
+  .password-toggle {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .field input,
+  .field select {
+    min-height: 44px;
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 480px) {
+  .layout {
+    align-items: stretch;
+    padding: 0;
+  }
+
+  .container {
+    width: 100%;
+    max-height: 100vh;
+    max-height: 100dvh;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: calc(1rem + env(safe-area-inset-top))
+      calc(1rem + env(safe-area-inset-right))
+      calc(1rem + env(safe-area-inset-bottom))
+      calc(1rem + env(safe-area-inset-left));
+    border-radius: 0;
+  }
+
+  .header {
+    align-items: flex-start;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.75rem;
+  }
+
+  .header h2 {
+    flex: 1;
+    font-size: 1.1rem;
+  }
+
+  .header-actions {
+    gap: 0.125rem;
+  }
+
+  .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.875rem;
+  }
 }
 
 .password-field input {

@@ -17,7 +17,9 @@
   flex-direction: column;
   width: 600px;
   max-width: 90%;
-  max-height: 80vh;
+  max-height: 90vh;
+  max-height: 90dvh;
+  box-sizing: border-box;
   padding: 2rem;
   background-color: white;
   border-radius: 12px;
@@ -37,14 +39,17 @@
 
 .header h2 {
   margin: 0;
+  min-width: 0;
   font-size: 1.5rem;
   color: #333;
+  overflow-wrap: anywhere;
 }
 
 .header-actions {
   display: flex;
   gap: 0.5rem;
   align-items: center;
+  flex-shrink: 0;
 }
 
 .btn-close {
@@ -97,6 +102,9 @@
   flex-direction: column;
   gap: 1rem;
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .field {
@@ -397,25 +405,149 @@
   border: 2px solid #ddd;
   border-top-color: #4a90e2;
   border-radius: 50%;
-  animation: spin 0.8s linear infinite;
+  animation: spin-centered 0.8s linear infinite;
 }
 
-@keyframes spin {
+@keyframes spin-centered {
   to { transform: translateY(-50%) rotate(360deg); }
 }
 
-.btn-delete-header {
-  background: none;
-  border: none;
-  font-size: 1.3rem;
-  cursor: pointer;
-  color: #dc3545;
-  transition: color 0.2s, transform 0.2s;
-  padding: 4px 8px;
-  border-radius: 6px;
+/* ============================================
+   Планшет и смартфон
+   ============================================ */
+@media (max-width: 768px) {
+  .container {
+    width: 95%;
+    max-width: 95%;
+    padding: 1.25rem;
+  }
+
+  .header {
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+    padding-bottom: 0.75rem;
+  }
+
+  .header h2 {
+    font-size: 1.2rem;
+  }
+
+  .header-actions {
+    gap: 0.25rem;
+  }
+
+  /* Область нажатия не меньше 44x44 */
+  .btn-close,
+  .btn-save-header,
+  .btn-delete-header,
+  .btn-icon,
+  .btn-icon.btn-upload {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .btn-upload,
+  .btn-icon.btn-upload,
+  .add-file-row .btn-upload {
+    width: 44px;
+    height: 44px;
+  }
+
+  .url-input-wrapper .file-input {
+    padding-right: 52px;
+  }
+
+  .url-input-wrapper .btn-upload,
+  .url-input-wrapper .btn-icon.btn-upload {
+    right: 0;
+  }
+
+  .url-input-wrapper .loading-spinner {
+    right: 12px;
+  }
+
+  /* 16px и больше, чтобы iOS не увеличивал масштаб при фокусе */
+  .field input,
+  .field select,
+  .file-input {
+    min-width: 0;
+    min-height: 44px;
+    box-sizing: border-box;
+    font-size: 1rem;
+  }
+
+  .btn-add {
+    min-height: 44px;
+    height: auto;
+  }
+
+  /* Без вложенной прокрутки, прокручивается всё тело окна */
+  .files-list {
+    max-height: none;
+    overflow-y: visible;
+  }
 }
 
-.btn-delete-header:hover {
-  color: #c82333;
-  transform: scale(1.1);
+/* ============================================
+   Смартфон
+   ============================================ */
+@media (max-width: 480px) {
+  .layout {
+    align-items: stretch;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 100%;
+    height: 100vh;
+    height: 100dvh;
+    max-height: 100vh;
+    max-height: 100dvh;
+    padding: 1rem;
+    padding-top: max(1rem, env(safe-area-inset-top));
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+    border-radius: 0;
+  }
+
+  .add-file-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .add-file-row > .file-inputs-vertical {
+    flex: none;
+  }
+
+  .btn-add {
+    width: 100%;
+  }
+
+  .file-row {
+    flex-wrap: wrap;
+  }
+
+  .file-info-vertical {
+    flex-basis: 100%;
+  }
+
+  .file-actions {
+    margin-left: auto;
+  }
+
+  .file-edit-row {
+    flex-wrap: wrap;
+  }
+
+  .file-edit-row .file-inputs-vertical {
+    flex-basis: 100%;
+  }
+
+  .file-edit-row > .btn-icon {
+    flex: 1;
+  }
 }

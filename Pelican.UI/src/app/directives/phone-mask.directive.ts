@@ -58,8 +58,8 @@ export class PhoneMaskDirective {
     const cursorPos = input.selectionStart || 0;
     const value = input.value;
 
-    // Разрешаем навигационные клавиши
-    if (['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Delete'].includes(event.key)) {
+    // Разрешаем навигационные клавиши и Tab
+    if (['ArrowLeft', 'ArrowRight', 'Home', 'End', 'Delete', 'Tab'].includes(event.key)) {
       return;
     }
 

@@ -33,3 +33,5 @@ System.InvalidOperationException: The LINQ expression 'DbSet<User>()
   - Строка ~105: `GetByEmailAsync` — поиск по email
 
 ## Статус
+
+Completed

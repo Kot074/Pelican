@@ -55,8 +55,9 @@ public class EventsService : IEventsService
             var groupedContent = allContent.GroupBy(c => c.CatId)
                 .ToDictionary(g => g.Key, g => g.ToList());
 
-            // Формируем результат: ВСЕ категории, даже без content items
-            return categories.Select(cat =>
+            // Формируем результат: ВСЕ категории, даже без content items, отсортированные по ID (новые первыми)
+            return categories.OrderByDescending(c => c.Id)
+                .Select(cat =>
             {
                 var items = groupedContent.TryGetValue(cat.Id, out var found) ? found : new List<JosContent>();
                 return new EventDto(
@@ -287,7 +288,7 @@ public class EventsService : IEventsService
                     var existingItem = await _context.JosContents.FindAsync(itemDto.Id);
                     if (existingItem != null)
                     {
-                        existingItem.Title = itemDto.Title;
+                        existingItem.Title = itemDto.Title!;
                         existingItem.Introtext = itemDto.FileUrl != null 
                             ? EventHtmlParser.WrapFileUrlInHtml(itemDto.FileUrl) 
                             : string.Empty;
@@ -318,7 +319,7 @@ public class EventsService : IEventsService
                     var firstItem = currentItems.FirstOrDefault();
                     var newItem = new JosContent
                     {
-                        Title = itemDto.Title,
+                        Title = itemDto.Title!,
                         Alias = string.Empty,
                         TitleAlias = string.Empty,
                         Introtext = itemDto.FileUrl != null 

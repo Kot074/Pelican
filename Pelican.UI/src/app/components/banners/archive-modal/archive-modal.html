@@ -2,7 +2,6 @@
   <div class="modal-container" (click)="$event.stopPropagation()">
     <div class="modal-header">
       <h2>Архивировать афишу</h2>
-      <button class="btn-close" (click)="cancel()">✕</button>
     </div>
 
     <div class="modal-body">
@@ -25,21 +24,26 @@
       <!-- Список элементов -->
       <div class="form-section">
         <label>Элементы категории</label>
-        <!-- Поле создания элемента -->
-        <div class="item-create-row">
-          <input
-            [(ngModel)]="newItemTitle"
-            placeholder="Название нового элемента"
-            (keydown.enter)="createItem()"
-            [disabled]="!selectedCategoryId()"
-          />
-          <button
-            class="btn-add-item"
-            (click)="createItem()"
-            [disabled]="!selectedCategoryId() || !newItemTitle.trim()"
-          >
-            Создать
-          </button>
+        <!-- Поле поиска -->
+        <div class="search-row">
+          <label class="search-label">Поиск:</label>
+          <div class="search-input-wrapper">
+            <input
+              [(ngModel)]="searchFilter"
+              type="text"
+              placeholder="Поиск по элементам"
+              [disabled]="!selectedCategoryId()"
+            />
+            @if (searchFilter()) {
+              <button
+                class="btn-clear-search"
+                (click)="clearSearchFilter()"
+                title="Очистить поиск"
+              >
+                ✕
+              </button>
+            }
+          </div>
         </div>
         <div class="items-list">
           @if (loadingItems()) {
@@ -51,8 +55,10 @@
             <div class="empty-message">Выберите категорию</div>
           } @else if (items().length === 0) {
             <div class="empty-message">Нет элементов</div>
+          } @else if (filteredItems().length === 0 && searchFilter().trim()) {
+            <div class="empty-message">Нет результатов по запросу «{{ searchFilter().trim() }}»</div>
           } @else {
-            @for(item of items(); track item.id){
+            @for(item of filteredItems(); track item.id){
               <div
                 class="item-row"
                 [class.selected]="selectedItem?.id === item.id"
@@ -79,6 +85,22 @@
               </div>
             }
           }
+        </div>
+        <!-- Поле создания элемента -->
+        <div class="item-create-row">
+          <input
+            [(ngModel)]="newItemTitle"
+            placeholder="Название нового элемента"
+            (keydown.enter)="createItem()"
+            [disabled]="!selectedCategoryId()"
+          />
+          <button
+            class="btn-add-item"
+            (click)="createItem()"
+            [disabled]="!selectedCategoryId() || !newItemTitle.trim()"
+          >
+            Создать
+          </button>
         </div>
       </div>
     </div>

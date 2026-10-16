@@ -29,6 +29,7 @@ export class ArchiveModal implements OnInit {
   protected selectedItem: ArchiveItem | null = null;
   protected loadingItems = signal(false);
   protected newItemTitle = '';
+  protected searchFilter = signal('');
 
   // Вычисляемые сигналы для autocomplete
   protected categoryTitles = computed(() =>
@@ -40,6 +41,13 @@ export class ArchiveModal implements OnInit {
     if (id === null) return '';
     const cat = this.categories().find(c => c.id === id);
     return cat?.title ?? '';
+  });
+
+  // Фильтрация элементов по названию
+  protected filteredItems = computed(() => {
+    const query = this.searchFilter().trim().toLowerCase();
+    if (!query) return this.items();
+    return this.items().filter(item => item.title.toLowerCase().includes(query));
   });
 
   ngOnInit(): void {
@@ -59,6 +67,7 @@ export class ArchiveModal implements OnInit {
 
   protected loadItems(categoryId: number): void {
     this.loadingItems.set(true);
+    this.searchFilter.set('');
     this.bannersService.getArchiveItems(categoryId).subscribe({
       next: (items) => {
         this.items.set(items);
@@ -82,6 +91,10 @@ export class ArchiveModal implements OnInit {
 
   protected selectItem(item: ArchiveItem): void {
     this.selectedItem = item;
+  }
+
+  protected clearSearchFilter(): void {
+    this.searchFilter.set('');
   }
 
   protected onAddCategory(title: string): void {

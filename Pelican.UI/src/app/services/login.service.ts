@@ -1,7 +1,7 @@
 import { Injectable, signal, WritableSignal, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, throwError } from 'rxjs';
-import { catchError, map, switchMap } from 'rxjs/operators';
+import { Observable, Subject, throwError } from 'rxjs';
+import { catchError, map, switchMap, takeUntil, tap } from 'rxjs/operators';
 import { LoginDto } from '../models/LoginDto';
 import { CurrentUserDto } from '../models/CurrentUserDto';
 import { AuthResponse } from '../models/AuthResponse';
@@ -20,6 +20,11 @@ export class LoginService {
   private tokenSignal: WritableSignal<string | null> = signal(null);
   private tokenExpirySignal: WritableSignal<number | null> = signal(null);
   private authenticatedSignal: WritableSignal<boolean> = signal(false);
+
+  // Mutex для защиты от параллельных вызовов refreshToken()
+  private _refreshing = false;
+  private _pendingRefresh: Observable<AuthResponse> | null = null;
+  private _refreshComplete = new Subject<void>();
 
   // === Signals ===
 
@@ -176,9 +181,15 @@ export class LoginService {
   // === Обновление токена ===
 
   /**
-   * Обновить токен через POST /api/Login/Refresh
-   */
+    * Обновить токен через POST /api/Login/Refresh
+    * Защита от параллельных вызовов: если refresh уже выполняется, возвращает тот же observable.
+    */
   refreshToken(): Observable<AuthResponse> {
+    // Если refresh уже выполняется — возвращаем существующий observable
+    if (this._refreshing && this._pendingRefresh) {
+      return this._pendingRefresh;
+    }
+
     const currentToken = this.getToken();
     const refreshToken = this.getRefreshToken();
 
@@ -186,7 +197,9 @@ export class LoginService {
       return throwError(() => new Error('No refresh token'));
     }
 
-    return this.http.post<AuthResponse>(`${getServiceUrl(API_CONFIG.PORTS.Users)}/Login/Refresh`, {
+    this._refreshing = true;
+
+    const refresh$ = this.http.post<AuthResponse>(`${getServiceUrl(API_CONFIG.PORTS.Users)}/Login/Refresh`, {
       token: currentToken,
       refreshToken: refreshToken
     }).pipe(
@@ -223,8 +236,18 @@ export class LoginService {
       catchError(error => {
         this.logout();
         return throwError(() => error);
+      }),
+      tap({
+        finalize: () => {
+          this._refreshing = false;
+          this._pendingRefresh = null;
+          this._refreshComplete.next();
+        }
       })
     );
+
+    this._pendingRefresh = refresh$;
+    return refresh$;
   }
 
   // === Выход ===

@@ -18,7 +18,6 @@
     <thead>
       <tr>
         <th>Сервис</th>
-        <th>Порт</th>
         <th>Статус</th>
         <th>Версия</th>
         <th>Логи</th>
@@ -28,7 +27,6 @@
       @for(service of services(); track service.name) {
         <tr>
           <td class="service-name">{{ service.name }}</td>
-          <td class="service-port">:{{ service.port }}</td>
           <td>
             <span class="status-badge" [class]="getStatusClass(service.status)">
               @switch(service.status) {

@@ -1,6 +1,6 @@
 # Pelican.Events API Documentation
 
-**Версия:** 0.4.0
+**Версия:** 0.6.0
 **Базовый URL:** `http://localhost:7404`
 **Аутентификация:** JWT Bearer Token (кроме `/api/info`)
 
@@ -65,7 +65,7 @@ Authorization: Bearer {token}
 ```json
 {
   "name": "Pelican.Events",
-  "version": "0.1.1",
+  "version": "0.6.0",
   "description": "Event management service for Pelican platform",
   "timestamp": "2026-09-29T10:00:00.000Z"
 }
@@ -86,7 +86,7 @@ GET /api/info/logs/2026-09-29
 ```
 
 **Ответ 200 OK:**
-Возвращает файл `Logs/log-2026-09-29.txt` с типом `text/plain`:
+Возвращает файл `log-20260929.txt` как вложение с типом `text/plain`:
 
 ```
 2026-09-29 10:00:00.000 +0300 [Information] [Pelican.Events] Starting Pelican.Events service
@@ -886,7 +886,7 @@ DELETE /api/FileNames/1
 ```json
 {
   "name": "Pelican.Events",
-  "version": "0.1.1",
+  "version": "0.6.0",
   "description": "Event management service for Pelican platform",
   "timestamp": "2026-09-29T10:00:00.000Z"
 }

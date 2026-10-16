@@ -1,6 +1,6 @@
 # VectorMySQLProxy API Documentation
 
-**Версия:** 0.0.1  
+**Версия:** 0.2.3
 **Базовый URL:** `http://localhost:7401`  
 **Аутентификация:** JWT Bearer Token (кроме `/api/info`)
 
@@ -67,7 +67,7 @@ Authorization: Bearer {token}
 ```json
 {
   "name": "VectorMySQLProxy",
-  "version": "0.0.1",
+  "version": "0.2.3",
   "description": "MySQL proxy service for Joomla content management",
   "timestamp": "2026-09-22T19:43:17.9307601Z"
 }

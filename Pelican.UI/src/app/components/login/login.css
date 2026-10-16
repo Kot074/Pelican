@@ -50,6 +50,8 @@
 .row input {
   padding: 0 5px;
   font-size: 16px;
+  border: 1px solid #ddd;
+  border-radius: 4px;
 }
 
 .row input.checkbox{
@@ -76,6 +78,13 @@
 
 input.ng-invalid.ng-touched {
   border: 1px solid red;
+}
+
+/* Keyboard focus visibility */
+.form input:focus,
+.form button:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px royalblue;
 }
 
 .password-field {

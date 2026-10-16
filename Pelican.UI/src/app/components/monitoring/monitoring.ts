@@ -79,7 +79,7 @@ export class Monitoring implements OnInit {
     if (!service) return;
 
     const prefix = SERVICE_PREFIXES[serviceName] || '';
-    const baseUrl = `${window.location.protocol}//${window.location.hostname}:7474${prefix}`;
+    const baseUrl = `${window.location.origin}${prefix}`;
     const logsUrl = `${baseUrl}/Info/logs/${date}`;
 
     window.open(logsUrl, '_blank');
