@@ -123,3 +123,10 @@ TestConnection.cs
 *.pdf
 *.doc
 *.docx
+compose-test-build-ui088.exit
+compose-test-build.exit
+compose-test-config-output.txt
+ps-independent.err
+ps-independent.out
+test-tools-log.txt
+.gigacode_vsc/agent-manager.json
