@@ -6,7 +6,7 @@ services:
     image: postgres:16-alpine
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${PROD_POSTGRES_PASSWORD:?Set PROD_POSTGRES_PASSWORD in D:/Laboratory/pelican-secrets.env}
     volumes:
       - pelican-db-data:/var/lib/postgresql/data
     healthcheck:
@@ -22,12 +22,14 @@ services:
   # Pelican.Users Service (Internal only)
   # ============================================
   pelican-users:
+    image: kot074/pelican-users:0.0.3
     build:
       context: Pelican.Users
       dockerfile: Dockerfile
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Host=pelican-db;Port=5432;Database=pelican_users;Username=postgres;Password=postgres
+      - JwtSettings__Secret=${PROD_JWTSETTINGS__SECRET:?Set PROD_JWTSETTINGS__SECRET in root .env}
+      - ConnectionStrings__DefaultConnection=${PROD_CONNECTIONSTRINGS__DEFAULTCONNECTION:?Set PROD_CONNECTIONSTRINGS__DEFAULTCONNECTION in root .env}
     depends_on:
       pelican-db:
         condition: service_healthy
@@ -39,11 +41,12 @@ services:
   # Pelican.VectorMySQLProxy Service (Internal only)
   # ============================================
   vector-mysql-proxy:
+    image: kot074/pelican-vector-mysql-proxy:0.2.3
     build:
       context: Pelican.VectorMySQLProxy
       dockerfile: Dockerfile
     environment:
-      - ConnectionStrings__MySQL=Server=mysql.hosting.nic.ru;Port=3306;Database=soft123_vn;Uid=soft123_cms6;Pwd=kom3O/UH;AllowPublicKeyRetrieval=true;convert zero datetime=True;allow zero datetime=true;charset=utf8mb4
+      - ConnectionStrings__MySQL=${PROD_CONNECTIONSTRINGS__MYSQL:?Set PROD_CONNECTIONSTRINGS__MYSQL in root .env}
       - UsersService__BaseUrl=http://pelican-users:7400
       - ASPNETCORE_ENVIRONMENT=Development
     depends_on:
@@ -58,14 +61,15 @@ services:
   # Pelican.VectorFTPProxy Service (Internal only)
   # ============================================
   pelican-vector-ftp-proxy:
+    image: kot074/pelican-vector-ftp-proxy:0.0.1
     build:
       context: Pelican.VectorFTPProxy
       dockerfile: Dockerfile
     environment:
       - FtpService__Host=ftp.soft123.nichost.ru
       - FtpService__Port=21
-      - FtpService__Username=soft123_vn
-      - FtpService__Password=QJ8Nr5WiEJ
+      - FtpService__Username=${PROD_FTPSERVICE__USERNAME:?Set PROD_FTPSERVICE__USERNAME in root .env}
+      - FtpService__Password=${PROD_FTPSERVICE__PASSWORD:?Set PROD_FTPSERVICE__PASSWORD in root .env}
       - FtpService__RootPath=/xn--80adjnibthssp.xn--p1ai/docs/
       - UsersService__BaseUrl=http://pelican-users:7400
       - ASPNETCORE_ENVIRONMENT=Development
@@ -79,6 +83,7 @@ services:
   # Pelican.Banners Service (Internal only)
   # ============================================
   pelican-banners:
+    image: kot074/pelican-banners:0.1.0
     build:
       context: Pelican.Banners
       dockerfile: Dockerfile
@@ -97,7 +102,7 @@ services:
   # Pelican.Events Service (Internal only)
   # ============================================
   pelican-events:
-    image: kot074/pelican-events:latest
+    image: kot074/pelican-events:0.6.0
     build:
       context: ./Pelican.Events
       dockerfile: Dockerfile
@@ -106,7 +111,7 @@ services:
     environment:
       - ASPNETCORE_URLS=http://+:7404
       - ASPNETCORE_ENVIRONMENT=Development
-      - POSTGRESQL_CONNECTION_STRING=Host=pelican-db;Port=5432;Database=Pelican_Events;Username=postgres;Password=postgres
+      - POSTGRESQL_CONNECTION_STRING=Host=pelican-db;Port=5432;Database=Pelican_Events;Username=postgres;Password=${PROD_POSTGRES_PASSWORD:?Set PROD_POSTGRES_PASSWORD in D:/Laboratory/pelican-secrets.env}
       - VectorMySQLProxyService__BaseUrl=http://vector-mysql-proxy:7401
       - VectorFTPProxyService__BaseUrl=http://pelican-vector-ftp-proxy:7403
       - UsersService__BaseUrl=http://pelican-users:7400
@@ -127,6 +132,7 @@ services:
   # Pelican.Tools Service (Internal only)
   # ============================================
   pelican-tools:
+    image: kot074/pelican-tools:0.1.0
     build:
       context: Pelican.Tools
       dockerfile: Dockerfile
@@ -150,6 +156,7 @@ services:
   # Pelican.UI (Angular Frontend) - Single Entry Point
   # ============================================
   pelican-ui:
+    image: kot074/pelican-ui:0.4.0
     build:
       context: Pelican.UI
       dockerfile: Dockerfile
