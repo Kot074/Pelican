@@ -12,7 +12,7 @@ Pelican/
 ├── skills/             # Навыки AI
 │   ├── backend-skill.md
 │   ├── frontend-skill.md
-│   ├── prod-deploy-skill.md
+│   ├── stage-deploy-skill.md
 │   └── test-deploy-skill.md
 ├── docs/               # Документация (API, спецификации)
 │   ├── Banners_API.md

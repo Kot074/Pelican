@@ -1,0 +1,223 @@
+version: 1
+project: pelican
+
+timezone: UTC
+
+# Resource limits are a starting point for a low-traffic deployment.
+environment:
+    configs:
+        nginx.conf: |
+            server {
+                listen 80 default_server;
+                server_name _;
+
+                root /usr/share/nginx/html;
+                index index.html index.htm;
+                client_max_body_size 50M;
+
+                proxy_connect_timeout 300s;
+                proxy_send_timeout 300s;
+                proxy_read_timeout 300s;
+                proxy_set_header Host $host;
+                proxy_set_header X-Real-IP $remote_addr;
+                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+                proxy_set_header X-Forwarded-Proto $scheme;
+
+                location /usersApi/ {
+                    proxy_pass http://pelican-users:7400/api/;
+                    proxy_http_version 1.1;
+                    proxy_set_header Connection "";
+                }
+
+                location /bannersApi/ {
+                    proxy_pass http://pelican-banners:7402/api/;
+                    proxy_http_version 1.1;
+                    proxy_set_header Connection "";
+                }
+
+                location /eventsApi/ {
+                    proxy_pass http://pelican-events:7404/api/;
+                    proxy_http_version 1.1;
+                    proxy_set_header Connection "";
+                }
+
+                location /mysqlApi/ {
+                    proxy_pass http://vector-mysql-proxy:7401/api/;
+                    proxy_http_version 1.1;
+                    proxy_set_header Connection "";
+                }
+
+                location /ftpApi/ {
+                    proxy_pass http://pelican-vector-ftp-proxy:7403/api/;
+                    proxy_http_version 1.1;
+                    proxy_set_header Connection "";
+                }
+
+                location /toolsApi/ {
+                    proxy_pass http://pelican-tools:7405/api/;
+                    proxy_http_version 1.1;
+                    proxy_set_header Connection "";
+                }
+
+                location / {
+                    try_files $uri $uri/ /index.html;
+                    add_header Cache-Control "no-cache, no-store, must-revalidate" always;
+                }
+
+                location ~* \.(js|css|png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot)$ {
+                    expires 1y;
+                    add_header Cache-Control "public, immutable" always;
+                }
+
+                location ~ /\. {
+                    deny all;
+                }
+            }
+
+# Persistent application data. Increase the HDD allocation to match the
+# production database and logs; 1 GiB is only a starting point.
+volumes:
+    pelican-data:
+        type: hdd
+        size: 10Gib
+
+containers:
+    pelican-db:
+        image: postgres:16-alpine
+        replicas: 1
+        resources:
+            memory: 1GiB
+            cpu: 1
+            cpuFraction: 10
+        variables:
+            POSTGRES_USER: $POSTGRES_USER
+            POSTGRES_PASSWORD: $POSTGRES_PASSWORD
+        # Register PostgreSQL for internal service-to-service connections.
+        # No public network port is configured for the database.
+        ports:
+        - 5432
+        volumes:
+        -   name: pelican-data
+            mountPath: /var/lib/postgresql/data
+            subPath: postgres
+
+    pelican-users:
+        image: kot074/pelican-users:0.0.3
+        replicas: 1
+        resources:
+            memory: 512MiB
+            cpu: 1
+            cpuFraction: 20
+        variables:
+            ASPNETCORE_ENVIRONMENT: Production
+            JwtSettings__Secret: $JWT_SECRET_KEY
+            ConnectionStrings__DefaultConnection: Host=pelican-db;Port=5432;Database=pelican_users;Username=$POSTGRES_USER;Password=$POSTGRES_PASSWORD
+        ports:
+        - 7400
+
+    vector-mysql-proxy:
+        image: kot074/pelican-vector-mysql-proxy:0.2.3
+        replicas: 1
+        resources:
+            memory: 256MiB
+            cpu: 1
+            cpuFraction: 10
+        variables:
+            ASPNETCORE_ENVIRONMENT: Production
+            ConnectionStrings__MySQL: $MYSQL_CONNECTION_STRING
+            UsersService__BaseUrl: http://pelican-users:7400
+        ports:
+        - 7401
+        volumes:
+        -   name: pelican-data
+            mountPath: /app/Logs
+            subPath: mysql-proxy-logs
+
+    pelican-vector-ftp-proxy:
+        image: kot074/pelican-vector-ftp-proxy:0.0.1
+        replicas: 1
+        resources:
+            memory: 256MiB
+            cpu: 1
+            cpuFraction: 10
+        variables:
+            ASPNETCORE_ENVIRONMENT: Production
+            FtpService__Host: ftp.soft123.nichost.ru
+            FtpService__Port: "21"
+            FtpService__Username: $FTP_USERNAME
+            FtpService__Password: $FTP_PASSWORD
+            FtpService__RootPath: /xn--80adjnibthssp.xn--p1ai/docs/
+            UsersService__BaseUrl: http://pelican-users:7400
+        ports:
+        - 7403
+
+    pelican-banners:
+        image: kot074/pelican-banners:0.1.0
+        replicas: 1
+        resources:
+            memory: 256MiB
+            cpu: 1
+            cpuFraction: 10
+        variables:
+            ASPNETCORE_ENVIRONMENT: Production
+            VectorMySQLProxyService__BaseUrl: http://vector-mysql-proxy:7401
+            UsersService__BaseUrl: http://pelican-users:7400
+        ports:
+        - 7402
+
+    pelican-events:
+        image: kot074/pelican-events:0.6.0
+        replicas: 1
+        resources:
+            memory: 512MiB
+            cpu: 1
+            cpuFraction: 20
+        variables:
+            ASPNETCORE_ENVIRONMENT: Production
+            ASPNETCORE_URLS: http://+:7404
+            POSTGRESQL_CONNECTION_STRING: Host=pelican-db;Port=5432;Database=Pelican_Events;Username=$POSTGRES_USER;Password=$POSTGRES_PASSWORD
+            VectorMySQLProxyService__BaseUrl: http://vector-mysql-proxy:7401
+            VectorFTPProxyService__BaseUrl: http://pelican-vector-ftp-proxy:7403
+            UsersService__BaseUrl: http://pelican-users:7400
+        ports:
+        - 7404
+
+    pelican-tools:
+        image: kot074/pelican-tools:0.1.0
+        replicas: 1
+        resources:
+            memory: 256MiB
+            cpu: 1
+            cpuFraction: 10
+        variables:
+            ASPNETCORE_ENVIRONMENT: Production
+            ASPNETCORE_URLS: http://+:7405
+            UsersService__BaseUrl: http://pelican-users:7400
+            VectorFTPProxyService__BaseUrl: http://pelican-vector-ftp-proxy:7403
+            VectorMySQLProxyService__BaseUrl: http://vector-mysql-proxy:7401
+        ports:
+        - 7405
+
+    pelican-ui:
+        image: kot074/pelican-ui:0.4.0
+        replicas: 1
+        resources:
+            memory: 128MiB
+            cpu: 1
+            cpuFraction: 10
+        ports:
+        - 80
+        configs:
+        -   name: nginx.conf
+            mountPath: /etc/nginx/conf.d/default.conf
+
+network:
+    domains:
+        pelican: ~
+
+    routes:
+        pelican-ui:
+            domain: pelican
+            path: /
+            service: pelican-ui
+            port: 80/TCP
