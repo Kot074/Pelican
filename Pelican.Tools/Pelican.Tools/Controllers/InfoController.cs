@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using System.Reflection;
 using Pelican.Tools.Services.LogService;
 
 namespace Pelican.Tools.Controllers;
@@ -17,10 +18,15 @@ public class InfoController : ControllerBase
     [HttpGet]
     public IActionResult Get()
     {
+        var assembly = Assembly.GetExecutingAssembly();
+        var version = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
+            ?? assembly.GetName().Version?.ToString()
+            ?? "unknown";
+
         return Ok(new
         {
             name = "Tools",
-            version = "0.0.1",
+            version,
             description = "Tools Service for the Pelican ecosystem",
             timestamp = DateTime.UtcNow.ToString("o")
         });

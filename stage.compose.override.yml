@@ -1,0 +1,34 @@
+services:
+  pelican-users:
+    image: pelican-users:0.0.3
+
+  vector-mysql-proxy:
+    image: pelican-vector-mysql-proxy:0.2.4
+
+  pelican-vector-ftp-proxy:
+    image: pelican-vector-ftp-proxy:0.0.1
+
+  pelican-banners:
+    image: pelican-banners:0.1.0
+
+  pelican-events:
+    image: pelican-events:0.6.1
+
+  pelican-tools:
+    image: pelican-tools:0.1.1
+
+  pelican-ui:
+    image: pelican-ui:0.4.1
+    ports:
+      - "0.0.0.0:7475:80"
+
+volumes:
+  pelican-db-data:
+    name: pelican-stage-db-data
+
+  pelican-vector-mysql-proxy-logs:
+    name: pelican-stage-vector-mysql-proxy-logs
+
+networks:
+  pelican-network:
+    name: pelican-stage-network

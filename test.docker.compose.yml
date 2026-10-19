@@ -22,14 +22,14 @@ services:
   # Pelican.Users Service (Test Environment)
   # ============================================
   pelican-users:
-    image: kot074/pelican-users:0.0.3
+    image: test-pelican-users:0.0.3
     build:
       context: Pelican.Users
       dockerfile: Dockerfile
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - JwtSettings__Secret=${TEST_JWTSETTINGS__SECRET:?Set TEST_JWTSETTINGS__SECRET in root .env}
-      - ConnectionStrings__DefaultConnection=${TEST_CONNECTIONSTRINGS__DEFAULTCONNECTION:?Set TEST_CONNECTIONSTRINGS__DEFAULTCONNECTION in root .env}
+      - JwtSettings__Secret=${TEST_JWTSETTINGS__SECRET:?Set TEST_JWTSETTINGS__SECRET in D:/Laboratory/pelican-secrets.env}
+      - ConnectionStrings__DefaultConnection=${TEST_CONNECTIONSTRINGS__DEFAULTCONNECTION:?Set TEST_CONNECTIONSTRINGS__DEFAULTCONNECTION in D:/Laboratory/pelican-secrets.env}
     depends_on:
       pelican-db:
         condition: service_healthy
@@ -41,12 +41,12 @@ services:
   # Pelican.VectorMySQLProxy Service (Test Environment)
   # ============================================
   vector-mysql-proxy:
-    image: kot074/pelican-vector-mysql-proxy:0.2.3
+    image: test-pelican-vector-mysql-proxy:0.2.4
     build:
       context: Pelican.VectorMySQLProxy
       dockerfile: Dockerfile
     environment:
-      - ConnectionStrings__MySQL=${TEST_CONNECTIONSTRINGS__MYSQL:?Set TEST_CONNECTIONSTRINGS__MYSQL in root .env}
+      - ConnectionStrings__MySQL=${TEST_CONNECTIONSTRINGS__MYSQL:?Set TEST_CONNECTIONSTRINGS__MYSQL in D:/Laboratory/pelican-secrets.env}
       - UsersService__BaseUrl=http://pelican-users:7400
       - ASPNETCORE_ENVIRONMENT=Development
     depends_on:
@@ -61,15 +61,15 @@ services:
   # Pelican.VectorFTPProxy Service (Test Environment)
   # ============================================
   pelican-vector-ftp-proxy:
-    image: kot074/pelican-vector-ftp-proxy:0.0.1
+    image: test-pelican-vector-ftp-proxy:0.0.1
     build:
       context: Pelican.VectorFTPProxy
       dockerfile: Dockerfile
     environment:
       - FtpService__Host=host.docker.internal
       - FtpService__Port=21
-      - FtpService__Username=${TEST_FTPSERVICE__USERNAME:?Set TEST_FTPSERVICE__USERNAME in root .env}
-      - FtpService__Password=${TEST_FTPSERVICE__PASSWORD:?Set TEST_FTPSERVICE__PASSWORD in root .env}
+      - FtpService__Username=${TEST_FTPSERVICE__USERNAME:?Set TEST_FTPSERVICE__USERNAME in D:/Laboratory/pelican-secrets.env}
+      - FtpService__Password=${TEST_FTPSERVICE__PASSWORD:?Set TEST_FTPSERVICE__PASSWORD in D:/Laboratory/pelican-secrets.env}
       - FtpService__RootPath=/
       - UsersService__BaseUrl=http://pelican-users:7400
       - ASPNETCORE_ENVIRONMENT=Development
@@ -83,7 +83,7 @@ services:
   # Pelican.Banners Service (Test Environment)
   # ============================================
   pelican-banners:
-    image: kot074/pelican-banners:0.1.0
+    image: test-pelican-banners:0.1.0
     build:
       context: Pelican.Banners
       dockerfile: Dockerfile
@@ -102,7 +102,7 @@ services:
   # Pelican.Events Service (Test Environment)
   # ============================================
   pelican-events:
-    image: kot074/pelican-events:0.6.0
+    image: test-pelican-events:0.6.1
     build:
       context: ./Pelican.Events
       dockerfile: Dockerfile
@@ -132,7 +132,7 @@ services:
   # Pelican.Tools Service (Test Environment)
   # ============================================
   pelican-tools:
-    image: kot074/pelican-tools:0.1.0
+    image: test-pelican-tools:0.1.1
     build:
       context: Pelican.Tools
       dockerfile: Dockerfile
@@ -156,7 +156,7 @@ services:
   # Pelican.UI (Angular Frontend) - Test Entry Point
   # ============================================
   pelican-ui:
-    image: kot074/pelican-ui:0.4.0
+    image: test-pelican-ui:0.4.1
     build:
       context: Pelican.UI
       dockerfile: Dockerfile

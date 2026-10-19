@@ -1,20 +1,20 @@
 # Подтверждённые образы Pelican в Docker Hub
 
-Последняя проверка: 2026-10-17.
+Последняя проверка: 2026-10-19.
 
 Теги ниже подтверждены успешной командой `docker manifest inspect` через Docker CLI. Это фиксирует наличие указанных тегов на момент проверки; документ не является полным перечнем всех тегов репозиториев.
 
 | Сервис | Docker Hub image | Подтверждённая версия |
 |---|---|---|
 | Users | `kot074/pelican-users` | `0.0.3` |
-| VectorMySQLProxy | `kot074/pelican-vector-mysql-proxy` | `0.2.3` |
+| VectorMySQLProxy | `kot074/pelican-vector-mysql-proxy` | `0.2.4` |
 | VectorFTPProxy | `kot074/pelican-vector-ftp-proxy` | `0.0.1` |
 | Banners | `kot074/pelican-banners` | `0.1.0` |
-| Events | `kot074/pelican-events` | `0.6.0` |
-| Tools | `kot074/pelican-tools` | `0.1.0` |
-| UI | `kot074/pelican-ui` | `0.4.0` |
+| Events | `kot074/pelican-events` | `0.6.1` |
+| Tools | `kot074/pelican-tools` | `0.1.1` |
+| UI | `kot074/pelican-ui` | `0.4.1` |
 
-Для каждого перечисленного сервиса также проверялся тег `latest`; он существовал на момент проверки. Проверка не устанавливает, совпадает ли digest `latest` с digest соответствующего версионного тега.
+Для каждого перечисленного сервиса также проверялся тег `latest`; он существовал на момент проверки. Для UI `0.4.1`, VectorMySQLProxy `0.2.4`, Tools `0.1.1` и Events `0.6.1` проверка 2026-10-19 подтвердила, что `latest` имеет тот же manifest, что и соответствующий версионный тег. Для остальных сервисов совпадение digest не проверялось.
 
 ## Использование
 

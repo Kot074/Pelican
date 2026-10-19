@@ -116,7 +116,7 @@ containers:
         - 7400
 
     vector-mysql-proxy:
-        image: kot074/pelican-vector-mysql-proxy:0.2.3
+        image: kot074/pelican-vector-mysql-proxy:0.2.4
         replicas: 1
         resources:
             memory: 256MiB
@@ -166,7 +166,7 @@ containers:
         - 7402
 
     pelican-events:
-        image: kot074/pelican-events:0.6.0
+        image: kot074/pelican-events:0.6.1
         replicas: 1
         resources:
             memory: 512MiB
@@ -183,7 +183,7 @@ containers:
         - 7404
 
     pelican-tools:
-        image: kot074/pelican-tools:0.1.0
+        image: kot074/pelican-tools:0.1.1
         replicas: 1
         resources:
             memory: 256MiB
@@ -199,7 +199,7 @@ containers:
         - 7405
 
     pelican-ui:
-        image: kot074/pelican-ui:0.4.0
+        image: kot074/pelican-ui:0.4.1
         replicas: 1
         resources:
             memory: 128MiB

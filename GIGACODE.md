@@ -62,24 +62,30 @@ docker compose -p pelican -f docker-compose.yml up -d --no-build --remove-orphan
 docker compose -p pelican -f docker-compose.yml ps --all
 
 # Test: выполнить команды строго по порядку; следующий шаг — только после успешного предыдущего
-docker compose -p test-pelican -f test.docker.compose.yml config --quiet
+docker compose --env-file D:\Laboratory\pelican-secrets.env -p test-pelican -f test.docker.compose.yml config --quiet
 cd /d D:\Laboratory\HomeProjects\Pelican
-docker compose --progress plain -p test-pelican -f test.docker.compose.yml build
-docker compose -p test-pelican -f test.docker.compose.yml up -d --no-build --remove-orphans
-docker compose -p test-pelican -f test.docker.compose.yml ps --all
+docker compose --env-file D:\Laboratory\pelican-secrets.env --progress plain -p test-pelican -f test.docker.compose.yml build --no-cache
+docker compose --env-file D:\Laboratory\pelican-secrets.env -p test-pelican -f test.docker.compose.yml up --pull never -d --no-build --remove-orphans
+docker compose --env-file D:\Laboratory\pelican-secrets.env -p test-pelican -f test.docker.compose.yml ps --all
+
+# Stage: use local-only stage image tags; never pull or push Pelican app images
+docker compose --env-file D:\Laboratory\pelican-secrets.env -p stage-pelican -f docker-compose.yml -f stage.compose.override.yml config --quiet
+docker compose --env-file D:\Laboratory\pelican-secrets.env --progress plain -p stage-pelican -f docker-compose.yml -f stage.compose.override.yml build --no-cache
+docker compose --env-file D:\Laboratory\pelican-secrets.env -p stage-pelican -f docker-compose.yml -f stage.compose.override.yml up --pull never -d --no-build --remove-orphans
+docker compose --env-file D:\Laboratory\pelican-secrets.env -p stage-pelican -f docker-compose.yml -f stage.compose.override.yml ps --all
 ```
 
 На Windows запускайте Compose из корня репозитория с заглавной буквой диска в пути (`D:\...`). Buildx `v0.37.2` строго сопоставляет файловые пути при проверке `fs.read`; если буква диска в текущем каталоге и в абсолютном пути Dockerfile имеет разный регистр, сборка Bake падает с `additional privileges requested`. Для другого диска используйте его заглавную букву в `cd /d`.
 
-Оба окружения запускаются напрямую через Docker Compose. Для каждого окружения команды следует выполнять последовательно, переходя дальше только после успешного завершения предыдущей. Test обновляет только проект `test-pelican`, production — только `pelican`; команда `down` не используется и volumes не удаляются. Test и production используют раздельные project names, networks и volumes.
+Все окружения запускаются напрямую через Docker Compose. Для каждого окружения команды следует выполнять последовательно, переходя дальше только после успешного завершения предыдущей. Test и stage используют внешний файл переменных `D:\Laboratory\pelican-secrets.env`, который передаётся каждой команде через `--env-file`; значения файла нельзя выводить в логи или ответы. Test обновляет только проект `test-pelican`, stage — только `stage-pelican`, production — только `pelican`; команда `down` не используется и volumes не удаляются. Test, stage и production используют раздельные project names, networks и volumes. Test app images имеют префикс `test-`; test и stage используют SemVer-теги (без специальных тегов `local`/`stage-local`), stage app images не имеют namespace `kot074/`, production сохраняет опубликованные `kot074/...` ссылки. Test и stage образы не публикуются в Docker Hub.
 
 Для диагностики используйте соответствующие команды `ps --all` и `logs --tail 100` ниже.
 
 При ручной диагностике используйте соответствующую пару команд:
 
 ```cmd
-docker compose -p test-pelican -f test.docker.compose.yml ps --all
-docker compose -p test-pelican -f test.docker.compose.yml logs --tail 100
+docker compose --env-file D:\Laboratory\pelican-secrets.env -p test-pelican -f test.docker.compose.yml ps --all
+docker compose --env-file D:\Laboratory\pelican-secrets.env -p test-pelican -f test.docker.compose.yml logs --tail 100
 docker compose -p pelican -f docker-compose.yml ps --all
 docker compose -p pelican -f docker-compose.yml logs --tail 100
 ```
