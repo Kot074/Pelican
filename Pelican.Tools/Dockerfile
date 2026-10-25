@@ -8,7 +8,6 @@ RUN dotnet restore "Pelican.Tools/Pelican.Tools.csproj"
 
 COPY . .
 WORKDIR "Pelican.Tools"
-RUN dotnet build "Pelican.Tools.csproj" -c Release -o /app/build
 
 FROM build AS publish
 RUN dotnet publish "Pelican.Tools.csproj" -c Release -o /app/publish /p:UseAppHost=false

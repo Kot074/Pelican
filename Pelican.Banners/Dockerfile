@@ -8,7 +8,6 @@ RUN dotnet restore "Pelican.Banners/Pelican.Banners.csproj"
 
 COPY . .
 WORKDIR "Pelican.Banners"
-RUN dotnet build "Pelican.Banners.csproj" -c Release -o /app/build
 
 FROM build AS publish
 RUN dotnet publish "Pelican.Banners.csproj" -c Release -o /app/publish /p:UseAppHost=false

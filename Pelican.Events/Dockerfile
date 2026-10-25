@@ -8,7 +8,6 @@ RUN dotnet restore "Pelican.Events/Pelican.Events.csproj"
 
 COPY . .
 WORKDIR "Pelican.Events"
-RUN dotnet build "Pelican.Events.csproj" -c Release -o /app/build
 
 FROM build AS publish
 RUN dotnet publish "Pelican.Events.csproj" -c Release -o /app/publish /p:UseAppHost=false

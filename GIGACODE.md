@@ -20,34 +20,9 @@ Pelican/
 │   ├── Users_API.md
 │   ├── VectorFTPProxy_API.md
 │   └── VectorMySQLProxy_API.md
-├── Pelican.UI/         # Angular фронтенд
-│   └── tasks/          # Задачи проекта UI
-│       ├── 045.md
-│       ├── 046.md
-│       └── ...
-├── Pelican.Events/     # Сервис мероприятий
-│   └── tasks/          # Задачи проекта Events
-│       ├── 010.md
-│       ├── 015.md
-│       └── ...
-├── Pelican.Users/      # Сервис пользователей
-│   └── tasks/          # Задачи проекта Users
-│       └── 029-fix-user-update-email-translation.md
-├── Pelican.Banners/    # Сервис баннеров
-│   └── tasks/          # Задачи проекта Banners
-│       ├── 022.md
-│       ├── 023.md
-│       └── ...
-├── Pelican.VectorMySQLProxy/  # MySQL прокси
-│   └── tasks/          # Задачи проекта VectorMySQLProxy
-│       ├── 009.md
-│       ├── 011.md
-│       └── ...
-├── Pelican.VectorFTPProxy/    # FTP прокси
-│   └── tasks/          # Задачи проекта VectorFTPProxy
-│       ├── 001.md
-│       ├── 002.md
-│       └── ...
+├── openspec/           # Принятые спеки, активные изменения и архив
+│   ├── specs/
+│   └── changes/
 ├── docker-compose.yml  # Production окружение
 └── test.docker.compose.yml  # Test окружение
 ```
@@ -94,10 +69,12 @@ docker compose -p pelican -f docker-compose.yml logs --tail 100
 
 ## Правила разработки
 
+- OpenSpec — процесс для всех новых изменений: читай `openspec/AGENTS.md`, создавай change в `openspec/changes/` и поддерживай принятые спецификации в `openspec/specs/`.
+- Архив прежних задач находится в `openspec/changes/archive/legacy-tasks/`; новые изменения ведутся только через OpenSpec.
 - Документация: `docs/`
 - Правила: `rules/`
 - Навыки: `skills/`
-- Задачи: `tasks/`
+- Спецификации и изменения: `openspec/specs/`, `openspec/changes/`
 
 ## Обязательные правила
 

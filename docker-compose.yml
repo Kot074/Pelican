@@ -41,7 +41,7 @@ services:
   # Pelican.VectorMySQLProxy Service (Internal only)
   # ============================================
   vector-mysql-proxy:
-    image: kot074/pelican-vector-mysql-proxy:0.2.4
+    image: kot074/pelican-vector-mysql-proxy:0.2.5
     build:
       context: Pelican.VectorMySQLProxy
       dockerfile: Dockerfile
@@ -61,7 +61,7 @@ services:
   # Pelican.VectorFTPProxy Service (Internal only)
   # ============================================
   pelican-vector-ftp-proxy:
-    image: kot074/pelican-vector-ftp-proxy:0.0.1
+    image: kot074/pelican-vector-ftp-proxy:0.0.2
     build:
       context: Pelican.VectorFTPProxy
       dockerfile: Dockerfile
@@ -83,7 +83,7 @@ services:
   # Pelican.Banners Service (Internal only)
   # ============================================
   pelican-banners:
-    image: kot074/pelican-banners:0.1.0
+    image: kot074/pelican-banners:0.1.1
     build:
       context: Pelican.Banners
       dockerfile: Dockerfile
@@ -102,7 +102,7 @@ services:
   # Pelican.Events Service (Internal only)
   # ============================================
   pelican-events:
-    image: kot074/pelican-events:0.6.1
+    image: kot074/pelican-events:0.6.2
     build:
       context: ./Pelican.Events
       dockerfile: Dockerfile
@@ -132,7 +132,7 @@ services:
   # Pelican.Tools Service (Internal only)
   # ============================================
   pelican-tools:
-    image: kot074/pelican-tools:0.1.1
+    image: kot074/pelican-tools:0.1.2
     build:
       context: Pelican.Tools
       dockerfile: Dockerfile

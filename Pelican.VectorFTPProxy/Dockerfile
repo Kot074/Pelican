@@ -8,7 +8,6 @@ RUN dotnet restore "Pelican.VectorFTPProxy/Pelican.VectorFTPProxy.csproj"
 
 COPY . .
 WORKDIR "Pelican.VectorFTPProxy"
-RUN dotnet build "Pelican.VectorFTPProxy.csproj" -c Release -o /app/build
 
 FROM build AS publish
 RUN dotnet publish "Pelican.VectorFTPProxy.csproj" -c Release -o /app/publish /p:UseAppHost=false

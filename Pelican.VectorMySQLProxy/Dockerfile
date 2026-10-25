@@ -8,7 +8,6 @@ RUN dotnet restore "Pelican.VectorMySQLProxy/Pelican.VectorMySQLProxy.csproj"
 
 COPY . .
 WORKDIR "Pelican.VectorMySQLProxy"
-RUN dotnet build "Pelican.VectorMySQLProxy.csproj" -c Release -o /app/build
 
 FROM build AS publish
 RUN dotnet publish "Pelican.VectorMySQLProxy.csproj" -c Release -o /app/publish /p:UseAppHost=false
