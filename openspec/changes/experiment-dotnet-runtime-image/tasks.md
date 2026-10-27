@@ -1,0 +1,11 @@
+# Задачи
+
+- [x] 1. Проверить официальные .NET 10 ASP.NET runtime candidate tags и target architecture через `docker manifest inspect`; `10.0-noble-chiseled-extra` имеет linux/amd64 manifest. Подтверждено по документации Microsoft: chiseled extra включает ICU/tzdata/stdc++; в runtime-образе нет curl/wget.
+- [x] 2. Добавить `Pelican.Tools/Dockerfile.runtime-experiment` с отдельным candidate runtime и BusyBox wget healthcheck; стандартный Dockerfile и deployment references не менялись.
+- [x] 3. Собрать `test-pelican-tools-runtime-experiment:0.1.2-exp1` через Docker CLI; Compose deployment и публикация не выполнялись.
+- [x] 4. Записать image IDs/размеры: baseline `sha256:2a18e48340c2e843975299f4cd9af4d5b73b828a0392ee99c6a16d8b06a8153d`, 352085870 bytes; candidate `sha256:8adcdf3048f3d0d9bcb515edf5ccdd98b744e024bc788ac916e27ad8c0fe18f2`, 242270046 bytes. Один Docker daemon, linux/amd64, `docker image inspect .Size`; базовые image digests записаны в design.
+- [x] 5. Изолированный контейнер на 127.0.0.1:17405 стартовал, `/api/info` вернул HTTP 200, HEALTHCHECK стал healthy. Контейнер удалён; существующие test/prod `pelican-tools` остались healthy.
+- [x] 6. Не выполнялось: проверку TLS/HTTPS, ICU/globalization и нативных зависимостей отменили вместе с экспериментом по решению разработчика. Совместимость по этим критериям не подтверждена.
+- [x] 6a. Проверить фактический runtime candidate: `dotnet --info` и `--list-runtimes` подтверждают .NET/ASP.NET Core 10.0.14, linux-x64; HTTP endpoint и HEALTHCHECK прошли. Это не подтверждает HTTPS certificate validation, ICU поведение приложения или native dependencies.
+- [x] 7. Не выполнялось: анализ уникальных runtime layers и вклада healthcheck dependency отменён вместе с экспериментом. Зафиксированные `.Size` — размеры полных образов и не доказывают экономию runtime-layer.
+- [x] 8. Итоговое решение зафиксировано: эксперимент прекращён, кандидат не принят; дальнейшую оптимизацию планируется вести другим способом. Deployment tag и основные Dockerfile/deployment references не менялись.

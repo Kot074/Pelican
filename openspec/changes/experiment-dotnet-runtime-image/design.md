@@ -1,0 +1,19 @@
+# Дизайн эксперимента
+
+## Изоляция
+
+Сохранить штатный `Pelican.Tools/Dockerfile` и его production/test/stage references. Создать отдельную конфигурацию Dockerfile для эксперимента с тем же SDK, `dotnet publish -c Release`, output, портом, URL и entrypoint. Различия ограничить ASP.NET runtime base image, совместимыми runtime dependencies и healthcheck-инструментом. Назначить отдельный `test-pelican-tools-runtime-experiment:<SemVer>` тег; не переиспользовать Compose tag работающего сервиса.
+
+Первичный кандидат для проверки — `mcr.microsoft.com/dotnet/aspnet:10.0-noble-chiseled-extra`; manifest подтверждён для linux/amd64. Документация Microsoft указывает, что chiseled `extra` содержит ICU, tzdata и stdc++. В нём отсутствуют curl и wget. Экспериментальный Dockerfile копирует `/bin/busybox` из `busybox:1.37-glibc` как `/usr/local/bin/wget`; BusyBox glibc build подтвердил applet wget. Учитывать, что это добавляет отдельную внешнюю build dependency и измеряется в итоговом размере candidate. Фактический TLS, globalization и native compatibility приложения ещё нужно проверить.
+
+## Измерения и проверки
+
+1. Зафиксировать commit, Docker/Buildx версии, architecture, точный source и candidate runtime image reference/digest. Baseline runtime manifest amd64 digest: `sha256:28d144d231a742ab50beee85d901446b03f67819f596c5f6e2084fb1983750e5`; candidate tag digest: `sha256:9b755ea799ae649141a073e30d8b62d8095a5465af2b7694d17866e8c05131d8`; BusyBox source digest: `sha256:42a9ff19af33811ee466b24c66384461d37c32dcc28d1d27d49b8aca816bd5ee`.
+2. Снять исходный и экспериментальный image ID и `.Size` через `docker image inspect` (bytes; в отчёте MiB = bytes / 1,048,576). Baseline: `test-pelican-tools:0.1.2`, ID `sha256:2a18e48340c2e843975299f4cd9af4d5b73b828a0392ee99c6a16d8b06a8153d`, 352085870 bytes. Candidate: ID `sha256:8adcdf3048f3d0d9bcb515edf5ccdd98b744e024bc788ac916e27ad8c0fe18f2`, 242270046 bytes. Разница полных image `.Size`: -109815824 bytes (31.19%). Это не изолированная экономия runtime: образы имеют общие SDK/publish layers, а candidate дополнительно включает BusyBox; для атрибуции эффекта нужно сравнить уникальные layers. Не смешивать image size со всем занятым дисковым пространством.
+3. Запустить только экспериментальный тег изолированно, не затрагивая существующий `test-pelican-tools` контейнер или Compose project. Проверить старт и `/api/info` HTTP 200, затем Docker health status = healthy.
+4. Проверить HTTPS/TLS исходящий запрос, форматирование и распознавание культур/Unicode через ICU, наличие/загрузку нативных зависимостей приложением. Записывать команды и результат без секретов; при неподходящих для общего healthcheck тестах указать конкретный сервисный smoke test.
+5. Сравнить результаты с исходным образом. Candidate container был удалён после smoke test; запущенные test/prod Tools containers на момент проверки остались healthy. При несовместимости или несущественном выигрыше экспериментальный Dockerfile/образ не продвигать; оставить обычный Dockerfile и deployment references неизменными.
+
+На текущем этапе HTTP smoke test и healthcheck пройдены; `dotnet --info`/`--list-runtimes` подтверждают .NET и ASP.NET Core 10.0.14 на linux-x64. Поиск в исходниках не выявил исходящих HTTPS вызовов, culture-specific операций, P/Invoke/LibraryImport или явных native-interoperability packages. Это отсутствие сценария, а не доказательство совместимости. Попытка HTTPS через BusyBox wget не подтверждает TLS: applet явно не валидирует сертификаты, поэтому его результат нельзя учитывать как TLS pass. Для дальнейшей TLS/globalization/native проверки нужен отдельный тестовый harness на .NET, исполняемый именно candidate runtime; не менять production application ради такого harness. Тегируемый размер базового эксперимента не включает этот harness.
+
+Сборка с `--no-cache` обходит кеш инструкций, но не означает пустой кеш базовых слоёв. Не заявлять ускорение без отдельного wall-clock замера при контролируемых условиях.
