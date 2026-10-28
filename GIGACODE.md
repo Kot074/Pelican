@@ -18,8 +18,7 @@ Pelican/
 │   ├── Banners_API.md
 │   ├── Events_API.md
 │   ├── Users_API.md
-│   ├── VectorFTPProxy_API.md
-│   └── VectorMySQLProxy_API.md
+│   └── PelicanProxy_API.md
 ├── openspec/           # Принятые спеки, активные изменения и архив
 │   ├── specs/
 │   └── changes/
@@ -89,8 +88,7 @@ docker compose -p pelican -f docker-compose.yml logs --tail 100
 - `docs/Banners_API.md` — API Banners-сервиса
 - `docs/Events_API.md` — API Events-сервиса
 - `docs/Users_API.md` — API Users-сервиса
-- `docs/VectorMySQLProxy_API.md` — API MySQLProxy-сервиса
-- `docs/VectorFTPProxy_API.md` — API FTPProxy-сервиса
+- `docs/PelicanProxy_API.md` — объединённый API MySQL и FTP proxy-сервиса
 
 Если изменения не затрагивают API — документацию обновлять не нужно.
 

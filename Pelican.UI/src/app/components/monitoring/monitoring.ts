@@ -81,8 +81,25 @@ export class Monitoring implements OnInit {
     const prefix = SERVICE_PREFIXES[serviceName] || '';
     const baseUrl = `${window.location.origin}${prefix}`;
     const logsUrl = `${baseUrl}/Info/logs/${date}`;
+    const token = this.loginService.getToken();
 
-    window.open(logsUrl, '_blank');
+    if (!token) return;
+
+    const request = new XMLHttpRequest();
+    request.open('GET', logsUrl);
+    request.setRequestHeader('Authorization', `Bearer ${token}`);
+    request.responseType = 'blob';
+    request.onload = () => {
+      if (request.status < 200 || request.status >= 300) return;
+
+      const downloadUrl = URL.createObjectURL(request.response);
+      const link = document.createElement('a');
+      link.href = downloadUrl;
+      link.download = `log_${date.replaceAll('-', '')}.txt`;
+      link.click();
+      URL.revokeObjectURL(downloadUrl);
+    };
+    request.send();
   }
 
   protected onDateChange(serviceName: string, value: string): void {

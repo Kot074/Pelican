@@ -3,6 +3,9 @@ FROM node:22-alpine AS builder
 
 WORKDIR /app
 
+# Use the npm version declared by package.json's packageManager field.
+RUN npm install --global npm@11.16.0
+
 # Copy package files
 COPY package*.json ./
 

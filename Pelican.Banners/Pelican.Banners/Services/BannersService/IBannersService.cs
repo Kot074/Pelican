@@ -4,7 +4,7 @@ using Pelican.Banners.DTOs;
 namespace Pelican.Banners.Services.BannersService;
 
 /// <summary>
-/// Сервис для работы с афишами через VectorMySQLProxy
+/// Сервис для работы с афишами через Pelican.Proxy
 /// </summary>
 public interface IBannersService
 {

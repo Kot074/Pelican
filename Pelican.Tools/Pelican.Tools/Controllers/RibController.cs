@@ -13,7 +13,7 @@ public class RibController : ControllerBase
 
     public RibController(IHttpClientFactory httpClientFactory, ILogger<RibController> logger)
     {
-        _ftpClient = httpClientFactory.CreateClient("VectorFTPProxy");
+        _ftpClient = httpClientFactory.CreateClient("ProxyService");
         _logger = logger;
     }
 
@@ -44,7 +44,7 @@ public class RibController : ControllerBase
         var backupResult = await BackupCurrentRibAsync(cancellationToken);
         if (!backupResult.Success)
         {
-            _logger.LogWarning("VectorFTPProxy failed to back up the current RIB");
+            _logger.LogWarning("Pelican.Proxy failed to back up the current RIB");
             return StatusCode(StatusCodes.Status502BadGateway, new { error = backupResult.Error });
         }
 
@@ -62,7 +62,7 @@ public class RibController : ControllerBase
         if (!response.IsSuccessStatusCode)
         {
             var error = await response.Content.ReadAsStringAsync(cancellationToken);
-            _logger.LogWarning("VectorFTPProxy upload of RIB failed with HTTP {StatusCode}", (int)response.StatusCode);
+            _logger.LogWarning("Pelican.Proxy upload of RIB failed with HTTP {StatusCode}", (int)response.StatusCode);
             return StatusCode((int)response.StatusCode, new { error });
         }
 
@@ -91,7 +91,7 @@ public class RibController : ControllerBase
 
             if (!downloadResponse.IsSuccessStatusCode)
             {
-                _logger.LogWarning("VectorFTPProxy download of the current RIB failed with HTTP {StatusCode}", (int)downloadResponse.StatusCode);
+                _logger.LogWarning("Pelican.Proxy download of the current RIB failed with HTTP {StatusCode}", (int)downloadResponse.StatusCode);
                 return (false, await GetFtpErrorAsync(downloadResponse, cancellationToken));
             }
 
@@ -107,7 +107,7 @@ public class RibController : ControllerBase
             using var backupResponse = await _ftpClient.SendAsync(backupRequest, cancellationToken);
             if (!backupResponse.IsSuccessStatusCode)
             {
-                _logger.LogWarning("VectorFTPProxy backup upload of the current RIB failed with HTTP {StatusCode}", (int)backupResponse.StatusCode);
+                _logger.LogWarning("Pelican.Proxy backup upload of the current RIB failed with HTTP {StatusCode}", (int)backupResponse.StatusCode);
                 return (false, await GetFtpErrorAsync(backupResponse, cancellationToken));
             }
 
@@ -115,7 +115,7 @@ public class RibController : ControllerBase
         }
         catch (HttpRequestException exception)
         {
-            _logger.LogError(exception, "VectorFTPProxy request failed while backing up the current RIB");
+            _logger.LogError(exception, "Pelican.Proxy request failed while backing up the current RIB");
             return (false, exception.Message);
         }
     }

@@ -39,17 +39,10 @@ try
     builder.Services.AddSingleton<ILogService, LogService>();
     builder.Services.AddOpenApi();
     builder.Services.AddHttpContextAccessor();
-    builder.Services.AddHttpClient("VectorFTPProxy", client =>
+    builder.Services.AddHttpClient("ProxyService", client =>
     {
-        var baseUrl = builder.Configuration["VectorFTPProxyService:BaseUrl"]
-            ?? "http://pelican-vector-ftp-proxy:7403";
-        client.BaseAddress = new Uri(baseUrl);
-        client.Timeout = TimeSpan.FromSeconds(300);
-    });
-    builder.Services.AddHttpClient("VectorMySQLProxy", client =>
-    {
-        var baseUrl = builder.Configuration["VectorMySQLProxyService:BaseUrl"]
-            ?? "http://vector-mysql-proxy:7401";
+        var baseUrl = builder.Configuration["ProxyService:BaseUrl"]
+            ?? "http://pelican-proxy:7401";
         client.BaseAddress = new Uri(baseUrl);
         client.Timeout = TimeSpan.FromSeconds(300);
     });

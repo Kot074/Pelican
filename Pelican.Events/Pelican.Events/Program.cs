@@ -48,12 +48,12 @@ public class Program
             // JWT Bearer Authentication — not used, we use custom middleware
             builder.Services.AddAuthentication("Bearer");
 
-            // HttpClient для VectorMySQLProxy
-            builder.Services.AddHttpClient("VectorMySQLProxy", client =>
+            // Shared HttpClient for the MySQL and FTP APIs exposed by Pelican.Proxy
+            builder.Services.AddHttpClient("ProxyService", client =>
             {
-                var baseUrl = builder.Configuration["VectorMySQLProxyService:BaseUrl"];
+                var baseUrl = builder.Configuration["ProxyService:BaseUrl"];
                 if (string.IsNullOrEmpty(baseUrl))
-                    baseUrl = "http://vector-mysql-proxy:7401";
+                    baseUrl = "http://pelican-proxy:7401";
                 client.BaseAddress = new Uri(baseUrl);
                 client.Timeout = TimeSpan.FromSeconds(300);
             });
@@ -64,16 +64,6 @@ public class Program
                 var baseUrl = builder.Configuration["UsersService:BaseUrl"];
                 if (string.IsNullOrEmpty(baseUrl))
                     baseUrl = "http://pelican-users:7400";
-                client.BaseAddress = new Uri(baseUrl);
-                client.Timeout = TimeSpan.FromSeconds(300);
-            });
-
-            // HttpClient для VectorFTPProxy
-            builder.Services.AddHttpClient("VectorFTPProxy", client =>
-            {
-                var baseUrl = builder.Configuration["VectorFTPProxyService:BaseUrl"];
-                if (string.IsNullOrEmpty(baseUrl))
-                    baseUrl = "http://pelican-vector-ftp-proxy:7403";
                 client.BaseAddress = new Uri(baseUrl);
                 client.Timeout = TimeSpan.FromSeconds(300);
             });

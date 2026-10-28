@@ -1,7 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Pelican.Banners.DTOs;
-using Pelican.Banners.Services.FTPVectorProxyService;
+using Pelican.Banners.Services.ProxyService;
 using Pelican.Banners.Services.FileNameService;
 using Serilog;
 
@@ -12,12 +12,12 @@ namespace Pelican.Banners.Controllers.FilesController;
 [Authorize]
 public class FilesController : ControllerBase
 {
-    private readonly IFTPVectorProxyService _ftpService;
+    private readonly IProxyFileService _ftpService;
     private readonly IFileNameService _fileNameService;
     private readonly Serilog.ILogger _logger;
 
     public FilesController(
-        IFTPVectorProxyService ftpService,
+        IProxyFileService ftpService,
         IFileNameService fileNameService,
         Serilog.ILogger logger)
     {
@@ -49,7 +49,7 @@ public class FilesController : ControllerBase
             var remotePath = _fileNameService.GetRemotePath(request.File, fileName);
             _logger.Information("[{CorrelationId}] Normalized path: {RemotePath}", correlationId, remotePath);
             
-            // 4. Загрузка через FTPVectorProxyService
+            // 4. Загрузка через Pelican.Proxy
             using var stream = request.File.OpenReadStream();
             var resultPath = await _ftpService.UploadFileAsync(stream, remotePath);
             

@@ -12,7 +12,7 @@ public class SectionsController : ProxyControllerBase
         IHttpClientFactory httpClientFactory,
         IProxyExceptionHandler exceptionHandler,
         ILogger<SectionsController> logger)
-        : base(httpClientFactory, exceptionHandler, logger, "VectorMySQLProxy")
+        : base(httpClientFactory, exceptionHandler, logger, "Pelican.Proxy")
     {
     }
 

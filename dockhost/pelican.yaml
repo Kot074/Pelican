@@ -42,13 +42,13 @@ environment:
                 }
 
                 location /mysqlApi/ {
-                    proxy_pass http://vector-mysql-proxy:7401/api/;
+                    proxy_pass http://pelican-proxy:7401/api/;
                     proxy_http_version 1.1;
                     proxy_set_header Connection "";
                 }
 
                 location /ftpApi/ {
-                    proxy_pass http://pelican-vector-ftp-proxy:7403/api/;
+                    proxy_pass http://pelican-proxy:7401/api/;
                     proxy_http_version 1.1;
                     proxy_set_header Connection "";
                 }
@@ -115,33 +115,17 @@ containers:
         ports:
         - 7400
 
-    vector-mysql-proxy:
-        image: kot074/pelican-vector-mysql-proxy:0.2.5
+    pelican-proxy:
+        image: kot074/pelican-proxy:0.0.1
         replicas: 1
         resources:
             memory: 256MiB
             cpu: 1
             cpuFraction: 10
         variables:
+            ASPNETCORE_ENVIRONMENT: Production
             ASPNETCORE_ENVIRONMENT: Production
             ConnectionStrings__MySQL: $MYSQL_CONNECTION_STRING
-            UsersService__BaseUrl: http://pelican-users:7400
-        ports:
-        - 7401
-        volumes:
-        -   name: pelican-data
-            mountPath: /app/Logs
-            subPath: mysql-proxy-logs
-
-    pelican-vector-ftp-proxy:
-        image: kot074/pelican-vector-ftp-proxy:0.0.2
-        replicas: 1
-        resources:
-            memory: 256MiB
-            cpu: 1
-            cpuFraction: 10
-        variables:
-            ASPNETCORE_ENVIRONMENT: Production
             FtpService__Host: ftp.soft123.nichost.ru
             FtpService__Port: "21"
             FtpService__Username: $FTP_USERNAME
@@ -149,10 +133,14 @@ containers:
             FtpService__RootPath: /xn--80adjnibthssp.xn--p1ai/docs/
             UsersService__BaseUrl: http://pelican-users:7400
         ports:
-        - 7403
+        - 7401
+        volumes:
+        -   name: pelican-data
+            mountPath: /app/Logs
+            subPath: proxy-logs
 
     pelican-banners:
-        image: kot074/pelican-banners:0.1.1
+        image: kot074/pelican-banners:0.1.2
         replicas: 1
         resources:
             memory: 256MiB
@@ -160,13 +148,13 @@ containers:
             cpuFraction: 10
         variables:
             ASPNETCORE_ENVIRONMENT: Production
-            VectorMySQLProxyService__BaseUrl: http://vector-mysql-proxy:7401
+            ProxyService__BaseUrl: http://pelican-proxy:7401
             UsersService__BaseUrl: http://pelican-users:7400
         ports:
         - 7402
 
     pelican-events:
-        image: kot074/pelican-events:0.6.2
+        image: kot074/pelican-events:0.6.3
         replicas: 1
         resources:
             memory: 512MiB
@@ -176,14 +164,13 @@ containers:
             ASPNETCORE_ENVIRONMENT: Production
             ASPNETCORE_URLS: http://+:7404
             POSTGRESQL_CONNECTION_STRING: Host=pelican-db;Port=5432;Database=Pelican_Events;Username=$POSTGRES_USER;Password=$POSTGRES_PASSWORD
-            VectorMySQLProxyService__BaseUrl: http://vector-mysql-proxy:7401
-            VectorFTPProxyService__BaseUrl: http://pelican-vector-ftp-proxy:7403
+            ProxyService__BaseUrl: http://pelican-proxy:7401
             UsersService__BaseUrl: http://pelican-users:7400
         ports:
         - 7404
 
     pelican-tools:
-        image: kot074/pelican-tools:0.1.2
+        image: kot074/pelican-tools:0.1.3
         replicas: 1
         resources:
             memory: 256MiB
@@ -193,13 +180,12 @@ containers:
             ASPNETCORE_ENVIRONMENT: Production
             ASPNETCORE_URLS: http://+:7405
             UsersService__BaseUrl: http://pelican-users:7400
-            VectorFTPProxyService__BaseUrl: http://pelican-vector-ftp-proxy:7403
-            VectorMySQLProxyService__BaseUrl: http://vector-mysql-proxy:7401
+            ProxyService__BaseUrl: http://pelican-proxy:7401
         ports:
         - 7405
 
     pelican-ui:
-        image: kot074/pelican-ui:0.4.1
+        image: kot074/pelican-ui:0.4.2
         replicas: 1
         resources:
             memory: 128MiB

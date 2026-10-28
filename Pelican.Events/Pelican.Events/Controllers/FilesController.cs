@@ -46,7 +46,7 @@ public class FilesController : ControllerBase
         }
         catch (Exception ex)
         {
-            var (statusCode, message) = _exceptionHandler.HandleException("VectorFTPProxy", ex);
+            var (statusCode, message) = _exceptionHandler.HandleException("Pelican.Proxy", ex);
             return StatusCode(statusCode, message);
         }
     }

@@ -33,8 +33,7 @@ description: Подготовка версий и документации, пр
    - `docs/Banners_API.md`
    - `docs/Events_API.md`
    - `docs/Users_API.md`
-   - `docs/VectorMySQLProxy_API.md`
-   - `docs/VectorFTPProxy_API.md`
+   - `docs/PelicanProxy_API.md`
    - `docs/README.md`, если файл существует и требует изменений.
    Не меняй документацию, если изменения не затрагивают описываемые API или поведение.
 6. До создания коммита выполни сборку:

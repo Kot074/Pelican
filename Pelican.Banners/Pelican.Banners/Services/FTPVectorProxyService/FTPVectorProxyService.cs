@@ -3,20 +3,20 @@ using Serilog;
 using System.Net;
 using System.Net.Http.Headers;
 
-namespace Pelican.Banners.Services.FTPVectorProxyService;
+namespace Pelican.Banners.Services.ProxyService;
 
 /// <summary>
 /// Опции конфигурации FTP VectorProxy-сервиса
 /// </summary>
-public class FTPVectorProxyOptions
+public class ProxyFileServiceOptions
 {
     public string BaseUrl { get; set; } = string.Empty;
 }
 
 /// <summary>
-/// Сервис для работы с FTP через VectorFTPProxy
+/// Сервис для работы с файлами сайта через Pelican.Proxy
 /// </summary>
-public interface IFTPVectorProxyService
+public interface IProxyFileService
 {
     Task<string> UploadFileAsync(Stream fileStream, string remotePath);
 }
@@ -24,19 +24,19 @@ public interface IFTPVectorProxyService
 /// <summary>
 /// Реализация сервиса загрузки файлов на FTP
 /// </summary>
-public class FTPVectorProxyService : IFTPVectorProxyService
+public class ProxyFileService : IProxyFileService
 {
     private readonly HttpClient _httpClient;
     private readonly IHttpContextAccessor _httpContextAccessor;
     private readonly Serilog.ILogger _logger;
 
-    public FTPVectorProxyService(
+    public ProxyFileService(
         IHttpClientFactory httpClientFactory,
-        IOptionsMonitor<FTPVectorProxyOptions> options,
+        IOptionsMonitor<ProxyFileServiceOptions> options,
         IHttpContextAccessor httpContextAccessor,
         Serilog.ILogger logger)
     {
-        _httpClient = httpClientFactory.CreateClient("FTPVectorProxy");
+        _httpClient = httpClientFactory.CreateClient("ProxyService");
         _httpContextAccessor = httpContextAccessor;
         _logger = logger;
     }

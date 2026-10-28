@@ -91,7 +91,7 @@ public abstract class ProxyControllerBase : ControllerBase
     /// </summary>
     protected HttpClient CreateProxyClient()
     {
-        return _httpClientFactory.CreateClient(_proxyServiceName);
+        return _httpClientFactory.CreateClient("ProxyService");
     }
 
     /// <summary>

@@ -38,61 +38,44 @@ services:
     restart: unless-stopped
 
   # ============================================
-  # Pelican.VectorMySQLProxy Service (Internal only)
+  # Pelican.Proxy: combined MySQL and FTP APIs
   # ============================================
-  vector-mysql-proxy:
-    image: kot074/pelican-vector-mysql-proxy:0.2.5
+  pelican-proxy:
+    image: kot074/pelican-proxy:0.0.1
     build:
-      context: Pelican.VectorMySQLProxy
+      context: Pelican.Proxy
       dockerfile: Dockerfile
     environment:
       - ConnectionStrings__MySQL=${PROD_CONNECTIONSTRINGS__MYSQL:?Set PROD_CONNECTIONSTRINGS__MYSQL in root .env}
-      - UsersService__BaseUrl=http://pelican-users:7400
-      - ASPNETCORE_ENVIRONMENT=Development
-    depends_on:
-      - pelican-users
-    volumes:
-      - pelican-vector-mysql-proxy-logs:/app/Logs
-    networks:
-      - pelican-network
-    restart: unless-stopped
-
-  # ============================================
-  # Pelican.VectorFTPProxy Service (Internal only)
-  # ============================================
-  pelican-vector-ftp-proxy:
-    image: kot074/pelican-vector-ftp-proxy:0.0.2
-    build:
-      context: Pelican.VectorFTPProxy
-      dockerfile: Dockerfile
-    environment:
       - FtpService__Host=ftp.soft123.nichost.ru
       - FtpService__Port=21
       - FtpService__Username=${PROD_FTPSERVICE__USERNAME:?Set PROD_FTPSERVICE__USERNAME in root .env}
       - FtpService__Password=${PROD_FTPSERVICE__PASSWORD:?Set PROD_FTPSERVICE__PASSWORD in root .env}
       - FtpService__RootPath=/xn--80adjnibthssp.xn--p1ai/docs/
       - UsersService__BaseUrl=http://pelican-users:7400
-      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_ENVIRONMENT=Production
     depends_on:
       - pelican-users
+      - pelican-db
+    volumes:
+      - pelican-proxy-logs:/app/Logs
     networks:
       - pelican-network
     restart: unless-stopped
 
-  # ============================================
   # Pelican.Banners Service (Internal only)
   # ============================================
   pelican-banners:
-    image: kot074/pelican-banners:0.1.1
+    image: kot074/pelican-banners:0.1.2
     build:
       context: Pelican.Banners
       dockerfile: Dockerfile
     environment:
-      - VectorMySQLProxyService__BaseUrl=http://vector-mysql-proxy:7401
+      - ProxyService__BaseUrl=http://pelican-proxy:7401
       - UsersService__BaseUrl=http://pelican-users:7400
-      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_ENVIRONMENT=Production
     depends_on:
-      - vector-mysql-proxy
+      - pelican-proxy
       - pelican-users
     networks:
       - pelican-network
@@ -102,7 +85,7 @@ services:
   # Pelican.Events Service (Internal only)
   # ============================================
   pelican-events:
-    image: kot074/pelican-events:0.6.2
+    image: kot074/pelican-events:0.6.3
     build:
       context: ./Pelican.Events
       dockerfile: Dockerfile
@@ -110,17 +93,14 @@ services:
       - "7404"
     environment:
       - ASPNETCORE_URLS=http://+:7404
-      - ASPNETCORE_ENVIRONMENT=Development
+      - ASPNETCORE_ENVIRONMENT=Production
       - POSTGRESQL_CONNECTION_STRING=Host=pelican-db;Port=5432;Database=Pelican_Events;Username=postgres;Password=${PROD_POSTGRES_PASSWORD:?Set PROD_POSTGRES_PASSWORD in D:/Laboratory/pelican-secrets.env}
-      - VectorMySQLProxyService__BaseUrl=http://vector-mysql-proxy:7401
-      - VectorFTPProxyService__BaseUrl=http://pelican-vector-ftp-proxy:7403
+      - ProxyService__BaseUrl=http://pelican-proxy:7401
       - UsersService__BaseUrl=http://pelican-users:7400
     depends_on:
       pelican-db:
         condition: service_healthy
-      vector-mysql-proxy:
-        condition: service_started
-      pelican-vector-ftp-proxy:
+      pelican-proxy:
         condition: service_started
       pelican-users:
         condition: service_started
@@ -132,22 +112,18 @@ services:
   # Pelican.Tools Service (Internal only)
   # ============================================
   pelican-tools:
-    image: kot074/pelican-tools:0.1.2
+    image: kot074/pelican-tools:0.1.3
     build:
       context: Pelican.Tools
       dockerfile: Dockerfile
-    expose:
-      - "7405"
     environment:
+      - ASPNETCORE_ENVIRONMENT=Production
       - ASPNETCORE_URLS=http://+:7405
-      - ASPNETCORE_ENVIRONMENT=Development
       - UsersService__BaseUrl=http://pelican-users:7400
-      - VectorFTPProxyService__BaseUrl=http://pelican-vector-ftp-proxy:7403
-      - VectorMySQLProxyService__BaseUrl=http://vector-mysql-proxy:7401
+      - ProxyService__BaseUrl=http://pelican-proxy:7401
     depends_on:
       - pelican-users
-      - pelican-vector-ftp-proxy
-      - vector-mysql-proxy
+      - pelican-proxy
     networks:
       - pelican-network
     restart: unless-stopped
@@ -156,7 +132,7 @@ services:
   # Pelican.UI (Angular Frontend) - Single Entry Point
   # ============================================
   pelican-ui:
-    image: kot074/pelican-ui:0.4.1
+    image: kot074/pelican-ui:0.4.2
     build:
       context: Pelican.UI
       dockerfile: Dockerfile
@@ -180,9 +156,9 @@ volumes:
   pelican-db-data:
     driver: local
     name: pelican-prod-db-data
-  pelican-vector-mysql-proxy-logs:
+  pelican-proxy-logs:
     driver: local
-    name: pelican-prod-vector-mysql-proxy-logs
+    name: pelican-prod-proxy-logs
 
 # ============================================
 # Networks

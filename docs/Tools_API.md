@@ -28,7 +28,7 @@
 
 - `400 Bad Request` — файл отсутствует, пустой или имеет расширение, отличное от `.pdf`.
 - `502 Bad Gateway` — не удалось получить текущий файл или сохранить его в `/images/rib_old.pdf`; новый файл при этом не публикуется.
-- HTTP-статус ошибки VectorFTPProxy — если загрузка нового файла завершилась ошибкой.
+- HTTP-статус ошибки Pelican.Proxy — если загрузка нового файла завершилась ошибкой.
 
 Если текущий `/images/rib.pdf` отсутствует, резервирование пропускается и новый файл загружается как первая версия.
 
@@ -75,7 +75,7 @@ GET /api/info/logs/2026-10-12
 
 ## RisController
 
-Маршруты РИС требуют заголовок `Authorization: Bearer <JWT>`. Tools проверяет токен через Pelican.Users и передаёт исходный заголовок в VectorMySQLProxy и VectorFTPProxy для проверки на стороне прокси при выполнении операций.
+Маршруты РИС требуют заголовок `Authorization: Bearer <JWT>`. Tools проверяет токен через Pelican.Users и передаёт исходный заголовок в Pelican.Proxy для проверки при выполнении операций.
 
 Бизнес-константы: раздел `39`, категория `71`. Перед созданием/изменением года Tools проверяет, что категория `71` относится к разделу `39` (поле категории может содержать ID раздела или его имя).
 
@@ -106,7 +106,7 @@ GET /api/info/logs/2026-10-12
 
 - `POST /api/Ris/protocol-file` — multipart-загрузка с полями `file` и `year`.
 - Поддерживается непустой PDF до 25 MiB.
-- Имя очищается от пути и небезопасных символов, файл передаётся в VectorFTPProxy по пути `/images/pelican/ris-<год>/<имя>.pdf`.
+- Имя очищается от пути и небезопасных символов, файл передаётся в Pelican.Proxy по пути `/images/pelican/ris-<год>/<имя>.pdf`.
 
 Ответ `200 OK`:
 
@@ -118,7 +118,7 @@ GET /api/info/logs/2026-10-12
 
 ## ScientificCouncilController
 
-Маршруты Научного совета доступны по `/api/ScientificCouncil` и требуют заголовок `Authorization: Bearer <JWT>`. Tools передаёт исходный заголовок в VectorMySQLProxy и VectorFTPProxy. Используется раздел `159` и категория `200`.
+Маршруты Научного совета доступны по `/api/ScientificCouncil` и требуют заголовок `Authorization: Bearer <JWT>`. Tools передаёт исходный заголовок в Pelican.Proxy. Используется раздел `159` и категория `200`.
 
 ### Годы
 
@@ -143,7 +143,7 @@ GET /api/info/logs/2026-10-12
 
 ## OrganizingCommitteeController
 
-Маршруты управления документами организационного комитета доступны по `/api/OrganizingCommittee` и требуют заголовок `Authorization: Bearer <JWT>`. Tools передаёт исходный заголовок в VectorMySQLProxy и VectorFTPProxy. Документы хранятся как контент категории `308`.
+Маршруты управления документами организационного комитета доступны по `/api/OrganizingCommittee` и требуют заголовок `Authorization: Bearer <JWT>`. Tools передаёт исходный заголовок в Pelican.Proxy. Документы хранятся как контент категории `308`.
 
 ### Документы
 
@@ -156,7 +156,7 @@ GET /api/info/logs/2026-10-12
 
 ### Загрузка файла
 
-- `POST /api/OrganizingCommittee/document-file` — загрузить файл через VectorFTPProxy в `/images/pelican/organizing_commitee/`.
+- `POST /api/OrganizingCommittee/document-file` — загрузить файл через Pelican.Proxy в `/images/pelican/organizing_commitee/`.
 - Тело: `multipart/form-data`, поле `file`; максимальный размер — 25 MiB. Имя файла очищается перед сохранением.
 - Ответ `200 OK`: `{ "path": "/images/pelican/organizing_commitee/program.pdf" }`.
 

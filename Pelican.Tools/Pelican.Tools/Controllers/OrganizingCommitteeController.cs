@@ -19,8 +19,8 @@ public sealed class OrganizingCommitteeController(IHttpClientFactory httpClientF
         ".apng", ".avif", ".bmp", ".gif", ".ico", ".jpeg", ".jpg", ".png", ".svg", ".tif", ".tiff", ".webp"
     };
 
-    private readonly HttpClient _mysqlClient = httpClientFactory.CreateClient("VectorMySQLProxy");
-    private readonly HttpClient _ftpClient = httpClientFactory.CreateClient("VectorFTPProxy");
+    private readonly HttpClient _mysqlClient = httpClientFactory.CreateClient("ProxyService");
+    private readonly HttpClient _ftpClient = httpClientFactory.CreateClient("ProxyService");
 
     [HttpGet("documents")]
     public async Task<IActionResult> GetDocuments(CancellationToken cancellationToken)
@@ -185,7 +185,7 @@ public sealed class OrganizingCommitteeController(IHttpClientFactory httpClientF
     private async Task<IActionResult> MapProxyErrorAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         var details = await response.Content.ReadAsStringAsync(cancellationToken);
-        logger.LogWarning("VectorMySQLProxy or VectorFTPProxy request failed with HTTP {StatusCode}", (int)response.StatusCode);
+            logger.LogWarning("Pelican.Proxy request failed with HTTP {StatusCode}", (int)response.StatusCode);
         return StatusCode((int)response.StatusCode, new { error = "Ошибка при обращении к прокси-сервису" });
     }
 

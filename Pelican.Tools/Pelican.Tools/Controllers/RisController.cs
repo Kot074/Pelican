@@ -18,8 +18,8 @@ public sealed class RisController(IHttpClientFactory httpClientFactory, ILogger<
     private const int MaximumFileSize = 25 * 1024 * 1024;
     private const string ProtocolsBasePath = "/images/pelican";
 
-    private readonly HttpClient _mysqlClient = httpClientFactory.CreateClient("VectorMySQLProxy");
-    private readonly HttpClient _ftpClient = httpClientFactory.CreateClient("VectorFTPProxy");
+    private readonly HttpClient _mysqlClient = httpClientFactory.CreateClient("ProxyService");
+    private readonly HttpClient _ftpClient = httpClientFactory.CreateClient("ProxyService");
 
     [HttpGet("years")]
     public async Task<IActionResult> GetYears(CancellationToken cancellationToken)
@@ -96,7 +96,7 @@ public sealed class RisController(IHttpClientFactory httpClientFactory, ILogger<
                 using var rollback = await SendMysqlAsync(HttpMethod.Delete, $"/api/content/{created.Id}", cancellationToken);
             }
 
-            return StatusCode(StatusCodes.Status502BadGateway, new { error = "VectorMySQLProxy returned an invalid year record" });
+            return StatusCode(StatusCodes.Status502BadGateway, new { error = "Pelican.Proxy returned an invalid year record" });
         }
 
         return Created($"/api/Ris/years/{created.Id}/protocols", new RisYearDto(created.Id, created.Title));
@@ -444,7 +444,7 @@ public sealed class RisController(IHttpClientFactory httpClientFactory, ILogger<
     private async Task<IActionResult> MapProxyErrorAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
         var details = await response.Content.ReadAsStringAsync(cancellationToken);
-        logger.LogWarning("VectorMySQLProxy request failed with HTTP {StatusCode}", (int)response.StatusCode);
+                logger.LogWarning("Pelican.Proxy request failed with HTTP {StatusCode}", (int)response.StatusCode);
         return StatusCode((int)response.StatusCode, new { error = string.IsNullOrWhiteSpace(details) ? "Upstream service request failed" : details });
     }
 

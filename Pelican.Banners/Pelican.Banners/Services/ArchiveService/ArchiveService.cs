@@ -8,7 +8,7 @@ using System.Net.Http.Json;
 namespace Pelican.Banners.Services.ArchiveService;
 
 /// <summary>
-/// Реализация сервиса архива через VectorMySQLProxy HTTP API
+/// Реализация сервиса архива через Pelican.Proxy HTTP API
 /// </summary>
 public class ArchiveService : IArchiveService
 {
@@ -19,12 +19,12 @@ public class ArchiveService : IArchiveService
 
     public ArchiveService(
         IHttpClientFactory httpClientFactory,
-        IOptionsMonitor<BannersService.VectorMySQLProxyOptions> options,
+        IOptionsMonitor<BannersService.ProxyServiceOptions> options,
         IHttpContextAccessor httpContextAccessor,
         Serilog.ILogger logger,
         IBannersService bannersService)
     {
-        _httpClient = httpClientFactory.CreateClient("VectorMySQLProxy");
+        _httpClient = httpClientFactory.CreateClient("ProxyService");
         _httpContextAccessor = httpContextAccessor;
         _logger = logger;
         _bannersService = bannersService;

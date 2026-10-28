@@ -9,8 +9,7 @@ export const SERVICE_PREFIXES: Record<string, string> = {
   'Users': '/usersApi',
   'Banners': '/bannersApi',
   'Events': '/eventsApi',
-  'FTP Proxy': '/ftpApi',
-  'MySQL Proxy': '/mysqlApi',
+  'Pelican.Proxy': '/mysqlApi',
   'Tools': '/toolsApi'
 };
 
@@ -35,12 +34,7 @@ export class MonitoringService {
       version: undefined
     },
     {
-      name: 'FTP Proxy',
-      status: 'checking',
-      version: undefined
-    },
-    {
-      name: 'MySQL Proxy',
+      name: 'Pelican.Proxy',
       status: 'checking',
       version: undefined
     },

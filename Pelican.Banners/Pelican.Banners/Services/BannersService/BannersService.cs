@@ -7,15 +7,15 @@ using System.Net.Http.Json;
 namespace Pelican.Banners.Services.BannersService;
 
 /// <summary>
-/// Опции конфигурации VectorMySQLProxy-сервиса
+/// Опции конфигурации объединённого proxy-сервиса
 /// </summary>
-public class VectorMySQLProxyOptions
+public class ProxyServiceOptions
 {
     public string BaseUrl { get; set; } = string.Empty;
 }
 
 /// <summary>
-/// Реализация сервиса работы с афишами через VectorMySQLProxy HTTP API
+/// Реализация сервиса работы с афишами через Pelican.Proxy HTTP API
 /// </summary>
 public class BannersService : IBannersService
 {
@@ -25,11 +25,11 @@ public class BannersService : IBannersService
 
     public BannersService(
         IHttpClientFactory httpClientFactory,
-        IOptionsMonitor<VectorMySQLProxyOptions> options,
+        IOptionsMonitor<ProxyServiceOptions> options,
         IHttpContextAccessor httpContextAccessor,
         Serilog.ILogger logger)
     {
-        _httpClient = httpClientFactory.CreateClient("VectorMySQLProxy");
+        _httpClient = httpClientFactory.CreateClient("ProxyService");
         _httpContextAccessor = httpContextAccessor;
         _logger = logger;
     }

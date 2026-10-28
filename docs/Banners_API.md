@@ -98,7 +98,7 @@ GET /api/info/logs/2026-09-25
 
 ### Описание
 
-Афиши хранятся в HTML-коде поля `content` таблицы `jos_modules` через VectorMySQLProxy:
+Афиши хранятся в HTML-коде поля `content` таблицы `jos_modules` через Pelican.Proxy:
 - **Модуль 80** — левая сторона (side=80)
 - **Модуль 74** — правая сторона (side=74)
 
@@ -277,7 +277,7 @@ GET /api/info/logs/2026-09-25
 
 ### POST /api/files
 
-Загрузка файла на FTP-сервер через VectorFTPProxy.
+Загрузка файла на FTP-сервер через Pelican.Proxy.
 
 **Тело запроса:** `multipart/form-data`
 
@@ -306,7 +306,7 @@ Content-Disposition: form-data; name="FileName"
 **Поведение:**
 1. Файл нормализуется (транслитерация кириллицы, замена пробелов на `-`)
 2. Путь сохранения: `/images/pelican/<yyyy-MM-dd>/<нормализованное_имя>`
-3. Файл загружается на FTP через VectorFTPProxy
+3. Файл загружается на FTP через Pelican.Proxy
 
 **Примеры нормализации:**
 - `Мой файл.jpg` → `moy-fail.jpg`

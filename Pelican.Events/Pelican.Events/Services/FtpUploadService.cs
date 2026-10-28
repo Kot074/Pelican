@@ -56,7 +56,7 @@ public class FtpUploadService : IFtpUploadService
         IProxyExceptionHandler exceptionHandler,
         IOptions<FtpSettings> settings)
     {
-        _httpClient = httpClientFactory.CreateClient("VectorFTPProxy");
+        _httpClient = httpClientFactory.CreateClient("ProxyService");
         _logger = logger;
         _exceptionHandler = exceptionHandler;
         _settings = settings.Value;
@@ -94,12 +94,12 @@ public class FtpUploadService : IFtpUploadService
             }
 
             var errorContent = await response.Content.ReadAsStringAsync();
-            var (statusCode, message) = _exceptionHandler.HandleProxyError("VectorFTPProxy", response);
+            var (statusCode, message) = _exceptionHandler.HandleProxyError("Pelican.Proxy", response);
             throw new InvalidOperationException(message);
         }
         catch (Exception ex)
         {
-            var (statusCode, message) = _exceptionHandler.HandleException("VectorFTPProxy", ex);
+            var (statusCode, message) = _exceptionHandler.HandleException("Pelican.Proxy", ex);
             throw new InvalidOperationException(message);
         }
     }

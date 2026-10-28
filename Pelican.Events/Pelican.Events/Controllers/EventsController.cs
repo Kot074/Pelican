@@ -14,7 +14,7 @@ public class EventsController : ProxyControllerBase
         IHttpClientFactory httpClientFactory,
         IProxyExceptionHandler exceptionHandler,
         ILogger<EventsController> logger)
-        : base(httpClientFactory, exceptionHandler, logger, "VectorMySQLProxy")
+        : base(httpClientFactory, exceptionHandler, logger, "Pelican.Proxy")
     {
     }
 

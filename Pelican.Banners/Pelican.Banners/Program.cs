@@ -2,7 +2,7 @@ using Pelican.Banners.Common;
 using Pelican.Banners.Services.ArchiveService;
 using Pelican.Banners.Services.AuthService;
 using Pelican.Banners.Services.BannersService;
-using Pelican.Banners.Services.FTPVectorProxyService;
+using Pelican.Banners.Services.ProxyService;
 using Pelican.Banners.Services.FileNameService;
 using Pelican.Banners.Services.LogService;
 using Serilog;
@@ -38,17 +38,17 @@ try
     builder.Host.UseSerilog();
     builder.Services.AddSingleton(Serilog.Log.Logger);
 
-    builder.Services.Configure<VectorMySQLProxyOptions>(
-        builder.Configuration.GetSection("VectorMySQLProxyService"));
+    builder.Services.Configure<ProxyServiceOptions>(
+        builder.Configuration.GetSection("ProxyService"));
 
     builder.Services.Configure<UsersServiceOptions>(
         builder.Configuration.GetSection("UsersService"));
 
-    builder.Services.AddHttpClient("VectorMySQLProxy", client =>
+    builder.Services.AddHttpClient("ProxyService", client =>
     {
-        var baseUrl = builder.Configuration["VectorMySQLProxyService:BaseUrl"];
+        var baseUrl = builder.Configuration["ProxyService:BaseUrl"];
         if (string.IsNullOrEmpty(baseUrl))
-            baseUrl = "http://vector-mysql-proxy:7401";
+            baseUrl = "http://pelican-proxy:7401";
         client.BaseAddress = new Uri(baseUrl);
         client.Timeout = TimeSpan.FromSeconds(300);
     });
@@ -62,23 +62,14 @@ try
         client.Timeout = TimeSpan.FromSeconds(300);
     });
 
-    builder.Services.AddHttpClient("FTPVectorProxy", client =>
-    {
-        var baseUrl = builder.Configuration["FTPVectorProxyService:BaseUrl"];
-        if (string.IsNullOrEmpty(baseUrl))
-            baseUrl = "http://vector-ftp-proxy:7403";
-        client.BaseAddress = new Uri(baseUrl);
-        client.Timeout = TimeSpan.FromSeconds(300);
-    });
-
     builder.Services.AddSingleton<IJwtValidationService, JwtValidationService>();
     builder.Services.Configure<AppSettings>(builder.Configuration.GetSection("AppSettings"));
-    builder.Services.Configure<FTPVectorProxyOptions>(
-        builder.Configuration.GetSection("FTPVectorProxyService"));
+    builder.Services.Configure<ProxyFileServiceOptions>(
+        builder.Configuration.GetSection("ProxyService"));
     builder.Services.AddSingleton<ILogService, LogService>();
     builder.Services.AddScoped<IBannersService, BannersService>();
     builder.Services.AddSingleton<IFileNameService, FileNameService>();
-    builder.Services.AddSingleton<IFTPVectorProxyService, FTPVectorProxyService>();
+    builder.Services.AddSingleton<IProxyFileService, ProxyFileService>();
     builder.Services.AddScoped<IArchiveService, ArchiveService>();
     builder.Services.AddSingleton<IHttpContextAccessor, HttpContextAccessor>();
     builder.Services.AddAuthentication();
