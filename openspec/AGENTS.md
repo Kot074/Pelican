@@ -1,12 +1,12 @@
 # OpenSpec workflow for Pelican
 
-OpenSpec is the source of truth for all new feature, behavior, and infrastructure changes.
+OpenSpec is the source of truth for every planned change to project files. Follow `rules/openspec-required.md`; create a change before editing, including for documentation, rules, skills, configuration, tests, and code.
 
 ## Starting work
 
 1. Read the repository's `AGENTS.md`, applicable `rules/*.md`, and applicable `skills/*.md` before analyzing implementation.
 2. Read relevant current specs under `openspec/specs/`, project documentation, and code.
-3. For every new change, create an OpenSpec change under `openspec/changes/<kebab-case-name>/` using the `spec-driven` workflow: `proposal.md`, relevant `specs/<capability>/spec.md` deltas, `design.md` when there are meaningful design decisions, and `tasks.md`.
+3. For every requested project-file change, create an OpenSpec change under `openspec/changes/<kebab-case-name>/` before editing files, using the `spec-driven` workflow: `proposal.md`, relevant `specs/<capability>/spec.md` deltas, `design.md` when there are meaningful design decisions, and `tasks.md`. A single change may cover related files in one initiative; routine commits of work already tracked by an active change do not require a new change.
 4. Discuss/confirm material ambiguities before implementation. Do not treat proposal as authorization for production deploy, external publication, destructive actions, or other actions requiring explicit permission under project rules.
 5. Implement against the change artifacts and mark tasks complete only when verified. Keep code changes within the change's scope and applicable service/DevOps boundaries.
 6. Run applicable builds/tests and report actual results. Do not claim success for checks not run.
