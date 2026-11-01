@@ -11,7 +11,7 @@ import { Observable, tap, forkJoin, map } from 'rxjs';
 export class BannersService {
   private banners = signal<BannerModel[]>([]);
   private http = inject(HttpClient);
-  private apiUrl = getServiceUrl(API_CONFIG.PORTS.Banners);
+  private apiUrl = getServiceUrl(API_CONFIG.PORTS.EventEditor);
 
   loadBanners(): Observable<BannerModel[]> {
     const left$ = this.http.get<BannerModel[]>(`${this.apiUrl}/banners?side=80`);

@@ -5,14 +5,8 @@ services:
   pelican-proxy:
     image: pelican-proxy:0.0.1
 
-  pelican-banners:
-    image: pelican-banners:0.1.2
-
-  pelican-events:
-    image: pelican-events:0.6.3
-
-  pelican-tools:
-    image: pelican-tools:0.1.3
+  pelican-event-editor:
+    image: pelican-event-editor:0.1.0
 
   pelican-ui:
     image: pelican-ui:0.4.2

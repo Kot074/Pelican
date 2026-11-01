@@ -71,7 +71,13 @@ export class Monitoring implements OnInit {
     this.checkAllServices();
   }
 
+  protected supportsLogDownload(serviceName: string): boolean {
+    return ['Users', 'Pelican.Proxy', 'Pelican.EventEditor'].includes(serviceName);
+  }
+
   protected downloadLogs(serviceName: string): void {
+    if (!this.supportsLogDownload(serviceName)) return;
+
     const date = this.selectedDates.get(serviceName);
     if (!date) return;
 
@@ -80,14 +86,14 @@ export class Monitoring implements OnInit {
 
     const prefix = SERVICE_PREFIXES[serviceName] || '';
     const baseUrl = `${window.location.origin}${prefix}`;
-    const logsUrl = `${baseUrl}/Info/logs/${date}`;
+    const logsUrl = `${baseUrl}/info/logs/${date}`;
     const token = this.loginService.getToken();
-
-    if (!token) return;
 
     const request = new XMLHttpRequest();
     request.open('GET', logsUrl);
-    request.setRequestHeader('Authorization', `Bearer ${token}`);
+    if (token) {
+      request.setRequestHeader('Authorization', `Bearer ${token}`);
+    }
     request.responseType = 'blob';
     request.onload = () => {
       if (request.status < 200 || request.status >= 300) return;
@@ -95,11 +101,19 @@ export class Monitoring implements OnInit {
       const downloadUrl = URL.createObjectURL(request.response);
       const link = document.createElement('a');
       link.href = downloadUrl;
-      link.download = `log_${date.replaceAll('-', '')}.txt`;
+      link.download = this.getLogFileName(request, date);
       link.click();
-      URL.revokeObjectURL(downloadUrl);
+      setTimeout(() => URL.revokeObjectURL(downloadUrl), 0);
     };
     request.send();
+  }
+
+  private getLogFileName(request: XMLHttpRequest, date: string): string {
+    const contentDisposition = request.getResponseHeader('Content-Disposition');
+    const fileNameMatch = contentDisposition?.match(/filename\*?=(?:UTF-8''|\")?([^;\"]+)/i);
+    const fileName = fileNameMatch?.[1]?.trim();
+
+    return fileName ? decodeURIComponent(fileName) : `log-${date.replaceAll('-', '')}.txt`;
   }
 
   protected onDateChange(serviceName: string, value: string): void {

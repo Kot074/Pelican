@@ -1,17 +1,14 @@
 /**
  * Конфигурация API-сервисов
- * UI обращается ко всем сервисам через nginx прокси на порту 7474
- * Nginx маршрутизирует запросы к разным сервисам на основе URL префикса
+ * UI обращается к сервисам через nginx reverse proxy по URL-префиксам
  */
 export const API_CONFIG = {
   BASE_URL: `${window.location.protocol}//${window.location.host}`,
   PORTS: {
     Users: '/usersApi',
     MySQL_Proxy: '/mysqlApi',
-    Banners: '/bannersApi',
+    EventEditor: '/eventEditorApi',
     FTP_Proxy: '/ftpApi',
-    Events: '/eventsApi',
-    Tools: '/toolsApi',
     UI: 7474
   }
 };

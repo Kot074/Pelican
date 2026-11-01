@@ -63,36 +63,18 @@ services:
       - pelican-network
     restart: unless-stopped
 
-  # Pelican.Banners Service (Test Environment)
   # ============================================
-  pelican-banners:
-    image: test-pelican-banners:0.1.2
+  # Pelican.EventEditor
+  # ============================================
+  pelican-event-editor:
+    image: test-pelican-event-editor:0.1.0
     build:
-      context: Pelican.Banners
-      dockerfile: Dockerfile
-    environment:
-      - ProxyService__BaseUrl=http://pelican-proxy:7401
-      - UsersService__BaseUrl=http://pelican-users:7400
-      - ASPNETCORE_ENVIRONMENT=Development
-    depends_on:
-      - pelican-proxy
-      - pelican-users
-    networks:
-      - pelican-network
-    restart: unless-stopped
-
-  # ============================================
-  # Pelican.Events Service (Test Environment)
-  # ============================================
-  pelican-events:
-    image: test-pelican-events:0.6.3
-    build:
-      context: ./Pelican.Events
+      context: Pelican.EventEditor
       dockerfile: Dockerfile
     expose:
-      - "7404"
+      - "7406"
     environment:
-      - ASPNETCORE_URLS=http://+:7404
+      - ASPNETCORE_URLS=http://+:7406
       - ASPNETCORE_ENVIRONMENT=Development
       - POSTGRESQL_CONNECTION_STRING=Host=pelican-db;Port=5432;Database=Pelican_Events;Username=postgres;Password=${TEST_POSTGRES_PASSWORD:?Set TEST_POSTGRES_PASSWORD in D:/Laboratory/pelican-secrets.env}
       - ProxyService__BaseUrl=http://pelican-proxy:7401
@@ -104,26 +86,6 @@ services:
         condition: service_started
       pelican-users:
         condition: service_started
-    networks:
-      - pelican-network
-    restart: unless-stopped
-
-  # ============================================
-  # Pelican.Tools Service (Test Environment)
-  # ============================================
-  pelican-tools:
-    image: test-pelican-tools:0.1.3
-    build:
-      context: Pelican.Tools
-      dockerfile: Dockerfile
-    environment:
-      - ASPNETCORE_URLS=http://+:7405
-      - ASPNETCORE_ENVIRONMENT=Development
-      - UsersService__BaseUrl=http://pelican-users:7400
-      - ProxyService__BaseUrl=http://pelican-proxy:7401
-    depends_on:
-      - pelican-users
-      - pelican-proxy
     networks:
       - pelican-network
     restart: unless-stopped

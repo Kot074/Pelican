@@ -39,7 +39,7 @@
           <td>{{ service.version || '-' }}</td>
           <td>
             <div class="logs-cell">
-              @if(service.status === 'online' && service.name !== 'UI') {
+              @if(service.status === 'online' && supportsLogDownload(service.name)) {
                 <div class="logs-section">
                   <input
                     type="date"

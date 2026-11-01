@@ -1,6 +1,0 @@
-@Pelican.Events_HostAddress = http://localhost:5072
-
-GET {{Pelican.Events_HostAddress}}/weatherforecast/
-Accept: application/json
-
-###

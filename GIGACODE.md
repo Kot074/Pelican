@@ -15,8 +15,7 @@ Pelican/
 │   ├── stage-deploy-skill.md
 │   └── test-deploy-skill.md
 ├── docs/               # Документация (API, спецификации)
-│   ├── Banners_API.md
-│   ├── Events_API.md
+│   ├── EventEditor_API.md
 │   ├── Users_API.md
 │   └── PelicanProxy_API.md
 ├── openspec/           # Принятые спеки, активные изменения и архив
@@ -85,8 +84,7 @@ docker compose -p pelican -f docker-compose.yml logs --tail 100
 - Поведение сервисов (изменённая логика)
 
 Проверяемые файлы:
-- `docs/Banners_API.md` — API Banners-сервиса
-- `docs/Events_API.md` — API Events-сервиса
+- `docs/EventEditor_API.md` — единый API Events/Banners/Tools
 - `docs/Users_API.md` — API Users-сервиса
 - `docs/PelicanProxy_API.md` — объединённый API MySQL и FTP proxy-сервиса
 

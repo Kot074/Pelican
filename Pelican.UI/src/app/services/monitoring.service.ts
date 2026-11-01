@@ -7,10 +7,12 @@ import { ServiceInfo } from '../models/service-info.model';
 // Префиксы сервисов для nginx проксирования
 export const SERVICE_PREFIXES: Record<string, string> = {
   'Users': '/usersApi',
-  'Banners': '/bannersApi',
-  'Events': '/eventsApi',
   'Pelican.Proxy': '/mysqlApi',
-  'Tools': '/toolsApi'
+  'Pelican.EventEditor': '/eventEditorApi'
+};
+
+const SERVICE_INFO_PATHS: Record<string, string> = {
+  'Pelican.EventEditor': '/info'
 };
 
 @Injectable({ providedIn: 'root' })
@@ -24,22 +26,12 @@ export class MonitoringService {
       version: undefined
     },
     {
-      name: 'Banners',
-      status: 'checking',
-      version: undefined
-    },
-    {
-      name: 'Events',
-      status: 'checking',
-      version: undefined
-    },
-    {
       name: 'Pelican.Proxy',
       status: 'checking',
       version: undefined
     },
     {
-      name: 'Tools',
+      name: 'Pelican.EventEditor',
       status: 'checking',
       version: undefined
     },
@@ -80,9 +72,10 @@ export class MonitoringService {
   private checkService(service: ServiceInfo) {
     const prefix = SERVICE_PREFIXES[service.name] || '';
     const baseUrl = `${window.location.protocol}//${window.location.host}${prefix}`;
-    console.log(`Checking service: ${service.name} at ${baseUrl}/Info`);
+    const infoUrl = SERVICE_INFO_PATHS[service.name] ?? '/Info';
+    console.log(`Checking service: ${service.name} at ${baseUrl}${infoUrl}`);
 
-    return this.http.get(`${baseUrl}/Info`, {
+    return this.http.get(`${baseUrl}${infoUrl}`, {
       responseType: 'json',
       timeout: 5000
     }).pipe(

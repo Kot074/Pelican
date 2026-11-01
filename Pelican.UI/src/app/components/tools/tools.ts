@@ -18,7 +18,7 @@ export class Tools {
   private readonly http = inject(HttpClient);
   private readonly toast = inject(ToastService);
   private readonly confirm = inject(ConfirmService);
-  private readonly toolsApiUrl = getServiceUrl(API_CONFIG.PORTS.Tools);
+  private readonly toolsApiUrl = getServiceUrl(API_CONFIG.PORTS.EventEditor);
 
   isUploading = signal(false);
   isRisOpen = signal(false);

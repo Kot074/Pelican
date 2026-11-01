@@ -1,5 +1,0 @@
-<Project>
-    <ItemGroup>
-        <Using Include="Microsoft.Extensions.Logging" />
-    </ItemGroup>
-</Project>

@@ -29,18 +29,6 @@ environment:
                     proxy_set_header Connection "";
                 }
 
-                location /bannersApi/ {
-                    proxy_pass http://pelican-banners:7402/api/;
-                    proxy_http_version 1.1;
-                    proxy_set_header Connection "";
-                }
-
-                location /eventsApi/ {
-                    proxy_pass http://pelican-events:7404/api/;
-                    proxy_http_version 1.1;
-                    proxy_set_header Connection "";
-                }
-
                 location /mysqlApi/ {
                     proxy_pass http://pelican-proxy:7401/api/;
                     proxy_http_version 1.1;
@@ -53,8 +41,8 @@ environment:
                     proxy_set_header Connection "";
                 }
 
-                location /toolsApi/ {
-                    proxy_pass http://pelican-tools:7405/api/;
+                location /eventEditorApi/ {
+                    proxy_pass http://pelican-event-editor:7406/api/;
                     proxy_http_version 1.1;
                     proxy_set_header Connection "";
                 }
@@ -139,22 +127,8 @@ containers:
             mountPath: /app/Logs
             subPath: proxy-logs
 
-    pelican-banners:
-        image: kot074/pelican-banners:0.1.2
-        replicas: 1
-        resources:
-            memory: 256MiB
-            cpu: 1
-            cpuFraction: 10
-        variables:
-            ASPNETCORE_ENVIRONMENT: Production
-            ProxyService__BaseUrl: http://pelican-proxy:7401
-            UsersService__BaseUrl: http://pelican-users:7400
-        ports:
-        - 7402
-
-    pelican-events:
-        image: kot074/pelican-events:0.6.3
+    pelican-event-editor:
+        image: kot074/pelican-event-editor:0.1.0
         replicas: 1
         resources:
             memory: 512MiB
@@ -162,27 +136,12 @@ containers:
             cpuFraction: 20
         variables:
             ASPNETCORE_ENVIRONMENT: Production
-            ASPNETCORE_URLS: http://+:7404
+            ASPNETCORE_URLS: http://+:7406
             POSTGRESQL_CONNECTION_STRING: Host=pelican-db;Port=5432;Database=Pelican_Events;Username=$POSTGRES_USER;Password=$POSTGRES_PASSWORD
             ProxyService__BaseUrl: http://pelican-proxy:7401
             UsersService__BaseUrl: http://pelican-users:7400
         ports:
-        - 7404
-
-    pelican-tools:
-        image: kot074/pelican-tools:0.1.3
-        replicas: 1
-        resources:
-            memory: 256MiB
-            cpu: 1
-            cpuFraction: 10
-        variables:
-            ASPNETCORE_ENVIRONMENT: Production
-            ASPNETCORE_URLS: http://+:7405
-            UsersService__BaseUrl: http://pelican-users:7400
-            ProxyService__BaseUrl: http://pelican-proxy:7401
-        ports:
-        - 7405
+        - 7406
 
     pelican-ui:
         image: kot074/pelican-ui:0.4.2

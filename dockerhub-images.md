@@ -9,12 +9,9 @@
 | Users | `kot074/pelican-users` | `0.0.3` |
 | VectorMySQLProxy | `kot074/pelican-vector-mysql-proxy` | `0.2.4` |
 | VectorFTPProxy | `kot074/pelican-vector-ftp-proxy` | `0.0.1` |
-| Banners | `kot074/pelican-banners` | `0.1.0` |
-| Events | `kot074/pelican-events` | `0.6.1` |
-| Tools | `kot074/pelican-tools` | `0.1.1` |
 | UI | `kot074/pelican-ui` | `0.4.1` |
 
-Для каждого перечисленного сервиса также проверялся тег `latest`; он существовал на момент проверки. Для UI `0.4.1`, VectorMySQLProxy `0.2.4`, Tools `0.1.1` и Events `0.6.1` проверка 2026-10-19 подтвердила, что `latest` имеет тот же manifest, что и соответствующий версионный тег. Для остальных сервисов совпадение digest не проверялось.
+Для перечисленных сервисов также проверялся тег `latest`; это историческая проверка на 2026-10-19. Образ EventEditor будет добавлен в реестр только после подтверждённой публикации в Docker Hub; локальная/test сборка не является подтверждением Docker Hub.
 
 ## Использование
 

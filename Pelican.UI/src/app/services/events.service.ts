@@ -14,7 +14,7 @@ export class EventsService {
   private sectionsLoading = signal(false);
   private sectionsCached = signal(false);
   private http = inject(HttpClient);
-  private apiUrl = getServiceUrl(API_CONFIG.PORTS.Events);
+  private apiUrl = getServiceUrl(API_CONFIG.PORTS.EventEditor);
 
   loadEvents(): Observable<EventModel[]> {
     return this.http.get<EventModel[]>(`${this.apiUrl}/events`).pipe(
@@ -109,7 +109,7 @@ export class EventsService {
   }
 
   loadFileNames(): Observable<FileDto[]> {
-    return this.http.get<FileDto[]>(`${this.apiUrl}/FileNames`).pipe(
+    return this.http.get<FileDto[]>(`${this.apiUrl}/file-names`).pipe(
       map(files => {
         this.files.set(files);
         return files;
@@ -122,7 +122,7 @@ export class EventsService {
   }
 
   createFileName(name: string): Observable<FileDto> {
-    return this.http.post<FileDto>(`${this.apiUrl}/FileNames`, { name }).pipe(
+    return this.http.post<FileDto>(`${this.apiUrl}/file-names`, { name }).pipe(
       tap((file) => {
         this.files.update(files => [...files, file]);
       })
@@ -130,7 +130,7 @@ export class EventsService {
   }
 
   deleteFileName(fileId: number): Observable<void> {
-    return this.http.delete<void>(`${this.apiUrl}/FileNames/${fileId}`).pipe(
+    return this.http.delete<void>(`${this.apiUrl}/file-names/${fileId}`).pipe(
       tap(() => {
         this.files.update(files => files.filter(f => f.id !== fileId));
       })
@@ -207,7 +207,7 @@ export class EventsService {
 
   uploadFile(file: File): Observable<{ filePath: string; fileName: string }> {
     return this.http.post<{ filePath: string; fileName: string }>(
-      `${this.apiUrl}/files/upload`,
+      `${this.apiUrl}/events-files/upload`,
       file,
       { params: { fileName: file.name } }
     );
