@@ -11,16 +11,19 @@
 
     <ItemGroup>
         <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
-        <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="10.0.0" />
-        <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="10.0.0">
-            <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-            <PrivateAssets>all</PrivateAssets>
-        </PackageReference>
         <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.0" />
         <PackageReference Include="Serilog.AspNetCore" Version="9.0.0" />
         <PackageReference Include="Serilog.Sinks.File" Version="6.0.0" />
         <PackageReference Include="Swashbuckle.AspNetCore" Version="9.0.0" />
 
+    </ItemGroup>
+
+    <ItemGroup>
+      <Compile Remove="Data\ApplicationDbContext.cs" />
+      <Compile Remove="Data\SeedService.cs" />
+      <Compile Remove="Migrations\**\*.cs" />
+      <Compile Remove="Models\RefreshToken.cs" />
+      <Compile Remove="**\Migrations\**\*.cs" />
     </ItemGroup>
 
     <ItemGroup>

@@ -58,8 +58,6 @@ public class UsersController : ControllerBase
     public async Task<IActionResult> Delete(Guid id)
     {
         var actorId = Guid.Parse(User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? Guid.Empty.ToString());
-        var user = await _userService.GetByIdAsync(id);
-        if (user == null) return NotFound();
         var deleted = await _userService.DeleteAsync(id, actorId);
         if (!deleted) return NotFound();
         _auditLogger.LogUserAction(actorId, "DELETED", id);

@@ -1,265 +1,105 @@
-using Microsoft.EntityFrameworkCore;
-using Pelican.Users.Data;
+using Moq;
+using Pelican.Users.Common;
 using Pelican.Users.DTOs;
+using Pelican.Users.Services.ProxyDataService;
 using Xunit;
 
 namespace Pelican.Users.Tests.Services.UserService;
 
-public class UserServiceTests
+public sealed class UserServiceTests
 {
-    private ApplicationDbContext GetInMemoryContext(string dbName)
+    private readonly Mock<IProxyDataService> _proxy = new(MockBehavior.Strict);
+    private Pelican.Users.Services.UserService.UserService CreateService() => new(_proxy.Object);
+
+    private static ProxyUserDto User(Guid? id = null, string phone = "9991234501", string email = "test@mail.ru", string role = "User") =>
+        new(id ?? Guid.NewGuid(), "Test", "User", string.Empty, email, phone, null, role, DateTime.UtcNow, null);
+
+    [Fact]
+    public async Task GetAllAsync_ReturnsUsersOrderedByPhone()
     {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase($"TestDb_{dbName}_{Guid.NewGuid()}")
-            .Options;
-        return new ApplicationDbContext(options);
+        _proxy.Setup(proxy => proxy.GetUsersAsync(default)).ReturnsAsync(new[] { User(phone: "2"), User(phone: "1") });
+        var result = (await CreateService().GetAllAsync()).ToArray();
+        Assert.Equal("1", result[0].Phone);
     }
 
     [Fact]
-    public async Task GetAllAsync_ReturnsAllUsers()
+    public async Task GetByIdAsync_ReturnsNullWhenMissing()
     {
-        var context = GetInMemoryContext("GetAll");
-        context.Users.Add(new Models.User
-        {
-            Id = Guid.NewGuid(),
-            Name = "Test",
-            LastName = "User",
-            Email = "test@mail.ru",
-            Phone = "9991234501",
-            PasswordHash = "hash",
-            Role = "User"
-        });
-        await context.SaveChangesAsync();
-
-        var service = new Pelican.Users.Services.UserService.UserService(context);
-        var result = await service.GetAllAsync();
-
-        Assert.Single(result);
+        var id = Guid.NewGuid();
+        _proxy.Setup(proxy => proxy.GetUserAsync(id, default)).ReturnsAsync((ProxyUserDto?)null);
+        Assert.Null(await CreateService().GetByIdAsync(id));
     }
 
     [Fact]
-    public async Task GetByIdAsync_ReturnsUser_WhenExists()
+    public async Task CreateAsync_HashesPasswordAndNormalizesPhone()
     {
-        var context = GetInMemoryContext("GetById_Exists");
-        var userId = Guid.NewGuid();
-        context.Users.Add(new Models.User
-        {
-            Id = userId,
-            Name = "Test",
-            LastName = "User",
-            Email = "test@mail.ru",
-            Phone = "9991234502",
-            PasswordHash = "hash",
-            Role = "User"
-        });
-        await context.SaveChangesAsync();
-
-        var service = new Pelican.Users.Services.UserService.UserService(context);
-        var result = await service.GetByIdAsync(userId);
-
-        Assert.NotNull(result);
-        Assert.Equal(userId, result!.Id);
+        var request = new CreateUserRequest { Name = "Test", LastName = "User", Email = "test@mail.ru", Phone = "9991234503", Password = "secret" };
+        _proxy.Setup(proxy => proxy.CreateUserAsync(It.Is<ProxyCreateUserRequest>(item =>
+            item.Phone == request.Phone && item.PasswordHash == PasswordHasher.Hash(request.Password)), default))
+            .ReturnsAsync((ProxyCreateUserRequest item, CancellationToken _) => User(phone: item.Phone, email: item.Email));
+        var result = await CreateService().CreateAsync(request);
+        Assert.Equal(request.Phone, result.Phone);
     }
 
     [Fact]
-    public async Task GetByIdAsync_ReturnsNull_WhenNotFound()
+    public async Task UpdateAsync_SendsOnlyChangedFieldsToProxy()
     {
-        var context = GetInMemoryContext("GetById_Null");
-        var service = new Pelican.Users.Services.UserService.UserService(context);
-        var result = await service.GetByIdAsync(Guid.NewGuid());
+        var user = User();
+        _proxy.Setup(proxy => proxy.GetUserAsync(user.Id, default)).ReturnsAsync(user);
+        _proxy.Setup(proxy => proxy.UpdateUserAsync(user.Id,
+            It.Is<ProxyUpdateUserRequest>(update => update.Name == "Changed" && update.Email == null && update.Phone == null && update.PasswordHash == null), default))
+            .ReturnsAsync(user with { Name = "Changed" });
 
-        Assert.Null(result);
+        var result = await CreateService().UpdateAsync(user.Id, new UpdateUserRequest { Name = "Changed" });
+
+        Assert.Equal("Changed", result!.Name);
     }
 
     [Fact]
-    public async Task CreateAsync_CreatesUser_WithCorrectHash()
+    public async Task GetByEmailAsync_UsesProxyEmailQuery()
     {
-        var context = GetInMemoryContext("Create");
-        var service = new Pelican.Users.Services.UserService.UserService(context);
+        var user = User();
+        _proxy.Setup(proxy => proxy.GetUserByEmailAsync(user.Email, default)).ReturnsAsync(user);
 
-        var request = new CreateUserRequest
-        {
-            Name = "Test",
-            LastName = "User",
-            Email = "test@mail.ru",
-            Phone = "9991234503",
-            Password = "testpass"
-        };
-        var result = await service.CreateAsync(request);
+        var result = await CreateService().GetByEmailAsync(user.Email);
 
-        Assert.NotNull(result);
-        Assert.Equal("9991234503", result.Phone);
-        Assert.Equal("User", result.Role);
+        Assert.Equal(user.Id, result!.Id);
     }
 
     [Fact]
-    public async Task CreateAsync_Throws_WhenPhoneDuplicate()
+    public async Task UpdateAsync_RejectsSelfRoleChange()
     {
-        var context = GetInMemoryContext("Create_PhoneDup");
-        context.Users.Add(new Models.User
-        {
-            Id = Guid.NewGuid(),
-            Name = "Existing",
-            LastName = "User",
-            Email = "ex@mail.ru",
-            Phone = "9991234504",
-            PasswordHash = "hash",
-            Role = "User"
-        });
-        await context.SaveChangesAsync();
-
-        var service = new Pelican.Users.Services.UserService.UserService(context);
-        var request = new CreateUserRequest
-        {
-            Name = "New",
-            LastName = "User",
-            Email = "new@mail.ru",
-            Phone = "9991234504",
-            Password = "pass"
-        };
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CreateAsync(request));
+        var user = User();
+        _proxy.Setup(proxy => proxy.GetUserAsync(user.Id, default)).ReturnsAsync(user);
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            CreateService().UpdateAsync(user.Id, new UpdateUserRequest { Role = "Admin" }, user.Id));
     }
 
     [Fact]
-    public async Task CreateAsync_Throws_WhenEmailDuplicate()
+    public async Task DeleteAsync_RejectsSelfDelete()
     {
-        var context = GetInMemoryContext("Create_EmailDup");
-        context.Users.Add(new Models.User
-        {
-            Id = Guid.NewGuid(),
-            Name = "Existing",
-            LastName = "User",
-            Email = "test@mail.ru",
-            Phone = "9991234505",
-            PasswordHash = "hash",
-            Role = "User"
-        });
-        await context.SaveChangesAsync();
-
-        var service = new Pelican.Users.Services.UserService.UserService(context);
-        var request = new CreateUserRequest
-        {
-            Name = "New",
-            LastName = "User",
-            Email = "test@mail.ru",
-            Phone = "9991234506",
-            Password = "pass"
-        };
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => service.CreateAsync(request));
+        var user = User();
+        _proxy.Setup(proxy => proxy.GetUserAsync(user.Id, default)).ReturnsAsync(user);
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CreateService().DeleteAsync(user.Id, user.Id));
     }
 
     [Fact]
-    public async Task UpdateAsync_UpdatesUser_WhenExists()
+    public async Task DeleteAsync_DelegatesAtomicAdminConstraintToProxy()
     {
-        var context = GetInMemoryContext("Update");
-        var userId = Guid.NewGuid();
-        context.Users.Add(new Models.User
-        {
-            Id = userId,
-            Name = "Old",
-            LastName = "Name",
-            Email = "old@mail.ru",
-            Phone = "9991234507",
-            PasswordHash = "hash",
-            Role = "User"
-        });
-        await context.SaveChangesAsync();
-
-        var service = new Pelican.Users.Services.UserService.UserService(context);
-        var request = new UpdateUserRequest { Name = "New" };
-        var result = await service.UpdateAsync(userId, request);
-
-        Assert.NotNull(result);
-        Assert.Equal("New", result!.Name);
+        var user = User(role: "Admin");
+        _proxy.Setup(proxy => proxy.GetUserAsync(user.Id, default)).ReturnsAsync(user);
+        _proxy.Setup(proxy => proxy.DeleteUserAsync(user.Id, default)).ThrowsAsync(new InvalidOperationException("Нельзя удалить единственного администратора в системе"));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => CreateService().DeleteAsync(user.Id));
     }
 
     [Fact]
-    public async Task UpdateAsync_ReturnsNull_WhenNotFound()
+    public async Task GetByPhoneAsync_NormalizesPhone()
     {
-        var context = GetInMemoryContext("Update_Null");
-        var service = new Pelican.Users.Services.UserService.UserService(context);
-        var result = await service.UpdateAsync(Guid.NewGuid(), new UpdateUserRequest());
-
-        Assert.Null(result);
-    }
-
-    [Fact]
-    public async Task DeleteAsync_DeletesUser_WhenExists()
-    {
-        var context = GetInMemoryContext("Delete");
-        var userId = Guid.NewGuid();
-        context.Users.Add(new Models.User
-        {
-            Id = userId,
-            Name = "Test",
-            LastName = "User",
-            Email = "test@mail.ru",
-            Phone = "9991234508",
-            PasswordHash = "hash",
-            Role = "User"
-        });
-        await context.SaveChangesAsync();
-
-        var service = new Pelican.Users.Services.UserService.UserService(context);
-        var result = await service.DeleteAsync(userId);
-
-        Assert.True(result);
-    }
-
-    [Fact]
-    public async Task DeleteAsync_ReturnsFalse_WhenNotFound()
-    {
-        var context = GetInMemoryContext("Delete_Null");
-        var service = new Pelican.Users.Services.UserService.UserService(context);
-        var result = await service.DeleteAsync(Guid.NewGuid());
-
-        Assert.False(result);
-    }
-
-    [Fact]
-    public async Task GetByPhoneAsync_ReturnsUser_WhenExists()
-    {
-        var context = GetInMemoryContext("Phone");
-        context.Users.Add(new Models.User
-        {
-            Id = Guid.NewGuid(),
-            Name = "Test",
-            LastName = "User",
-            Email = "test@mail.ru",
-            Phone = "9991234509",
-            PasswordHash = "hash",
-            Role = "User"
-        });
-        await context.SaveChangesAsync();
-
-        var service = new Pelican.Users.Services.UserService.UserService(context);
-        var result = await service.GetByPhoneAsync("+7 (999) 123-45-09");
-
-        Assert.NotNull(result);
-        Assert.Equal("9991234509", result!.Phone);
-    }
-
-    [Fact]
-    public async Task GetByEmailAsync_ReturnsUser_WhenExists()
-    {
-        var context = GetInMemoryContext("Email");
-        context.Users.Add(new Models.User
-        {
-            Id = Guid.NewGuid(),
-            Name = "Test",
-            LastName = "User",
-            Email = "test@mail.ru",
-            Phone = "9991234510",
-            PasswordHash = "hash",
-            Role = "User"
-        });
-        await context.SaveChangesAsync();
-
-        var service = new Pelican.Users.Services.UserService.UserService(context);
-        var result = await service.GetByEmailAsync("TEST@MAIL.RU");
-
-        Assert.NotNull(result);
+        var user = User(phone: "9991234509");
+        _proxy.Setup(proxy => proxy.GetCredentialsAsync(user.Phone, default)).ReturnsAsync(
+            new ProxyUserCredentialDto(user.Id, user.Name, user.LastName, user.Patronymic, user.Email,
+                user.Phone, user.Birthday, "hash", user.Role, user.CreatedAt, user.UpdatedAt));
+        var result = await CreateService().GetByPhoneAsync("+7 (999) 123-45-09");
+        Assert.Equal(user.Phone, result!.Phone);
     }
 }

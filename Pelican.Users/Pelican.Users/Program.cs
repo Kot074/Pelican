@@ -1,6 +1,4 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.FileProviders;
 using Microsoft.IdentityModel.Tokens;
 
 using Pelican.Users.Common;
@@ -9,6 +7,7 @@ using Pelican.Users.Services.AuthService;
 using Pelican.Users.Services.AuditService;
 using Pelican.Users.Services.LogService;
 using Pelican.Users.Services.UserService;
+using Pelican.Users.Services.ProxyDataService;
 using Serilog;
 using System.Text;
 
@@ -33,10 +32,20 @@ builder.Host.UseSerilog();
 builder.Services.Configure<JwtSettings>(builder.Configuration.GetSection("JwtSettings"));
 builder.Services.Configure<LogSettings>(builder.Configuration.GetSection("LogSettings"));
 
-builder.Services.AddDbContext<ApplicationDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddHttpClient("ProxyService", client =>
+{
+    var baseUrl = builder.Configuration["ProxyService:BaseUrl"]
+        ?? throw new InvalidOperationException("ProxyService:BaseUrl must be configured.");
+    client.BaseAddress = new Uri(baseUrl);
+    client.Timeout = TimeSpan.FromSeconds(30);
+});
 
 var jwtSettings = builder.Configuration.GetSection("JwtSettings").Get<JwtSettings>()!;
+if (string.IsNullOrWhiteSpace(builder.Configuration["ServiceAuthentication:Key"]))
+    throw new InvalidOperationException("ServiceAuthentication:Key must be configured for Users-to-Proxy calls.");
+if (string.IsNullOrWhiteSpace(jwtSettings.Secret) || string.IsNullOrWhiteSpace(jwtSettings.Issuer) || string.IsNullOrWhiteSpace(jwtSettings.Audience))
+    throw new InvalidOperationException("JwtSettings:Secret, JwtSettings:Issuer and JwtSettings:Audience must be configured.");
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
     {
@@ -54,9 +63,9 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
 
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<IProxyDataService, ProxyDataService>();
 builder.Services.AddScoped<ILogService, LogService>();
 builder.Services.AddScoped<IAuditLogger, AuditLogger>();
-builder.Services.AddScoped<SeedService>();
 builder.Services.AddScoped<DatabaseInitializer>();
 
 builder.Services.AddControllers();
@@ -79,7 +88,7 @@ var app = builder.Build();
 using (var scope = app.Services.CreateScope())
 {
     var initializer = scope.ServiceProvider.GetRequiredService<DatabaseInitializer>();
-    initializer.Initialize();
+    await initializer.InitializeAsync();
 }
 
 app.UseStaticFiles();

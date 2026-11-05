@@ -2,7 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { HttpTestingController } from '@angular/common/http/testing';
 import { HealthCheckService } from './health-check.service';
-import { API_CONFIG } from '../config/api.config';
+import { API_CONFIG, getServiceUrl } from '../config/api.config';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 describe('HealthCheckService', () => {
   let service: HealthCheckService;
@@ -15,6 +16,7 @@ describe('HealthCheckService', () => {
   };
 
   beforeEach(() => {
+    vi.stubGlobal('window', { location: { protocol: 'http:', host: 'localhost:3000' } });
     TestBed.configureTestingModule({
       providers: [
         HealthCheckService,
@@ -41,13 +43,15 @@ describe('HealthCheckService', () => {
   });
 
   it('should check Users API on init', () => {
-    const req = httpMock.expectOne(`${API_CONFIG.Users}/api/Info`);
+    service.checkService().subscribe();
+    const req = httpMock.expectOne(`${getServiceUrl(API_CONFIG.PORTS.Users)}/Info`);
     expect(req.request.method).toBe('GET');
     req.flush(mockServiceInfo);
   });
 
   it('should mark service as available on successful response', () => {
-    const req = httpMock.expectOne(`${API_CONFIG.Users}/api/Info`);
+    service.checkService().subscribe();
+    const req = httpMock.expectOne(`${getServiceUrl(API_CONFIG.PORTS.Users)}/Info`);
     req.flush(mockServiceInfo);
 
     const status = service.getHealthStatus();
@@ -56,7 +60,8 @@ describe('HealthCheckService', () => {
   });
 
   it('should mark service as unavailable on error', () => {
-    const req = httpMock.expectOne(`${API_CONFIG.Users}/api/Info`);
+    service.checkService().subscribe();
+    const req = httpMock.expectOne(`${getServiceUrl(API_CONFIG.PORTS.Users)}/Info`);
     req.flush('Not Found', { status: 404, statusText: 'Not Found' });
 
     const status = service.getHealthStatus();
@@ -65,7 +70,8 @@ describe('HealthCheckService', () => {
   });
 
   it('should return correct availability', () => {
-    const req = httpMock.expectOne(`${API_CONFIG.Users}/api/Info`);
+    service.checkService().subscribe();
+    const req = httpMock.expectOne(`${getServiceUrl(API_CONFIG.PORTS.Users)}/Info`);
     req.flush(mockServiceInfo);
 
     expect(service.isServiceAvailable()).toBe(true);

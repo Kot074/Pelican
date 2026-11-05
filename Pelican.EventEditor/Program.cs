@@ -1,13 +1,12 @@
-using Microsoft.EntityFrameworkCore;
 using Pelican.Banners.Services.BannersService;
 using Pelican.Banners.Services.FileNameService;
 using Pelican.Banners.Services.ArchiveService;
 using Pelican.Banners.Services.ProxyService;
 using Pelican.Banners.DTOs;
 using Pelican.Events.Common;
-using Pelican.Events.Data;
 using Pelican.Events.Models;
 using Pelican.Events.Services;
+using Pelican.Events.Services.FileNameService;
 using Pelican.Events.Services.LogService;
 using Pelican.EventEditor.Common;
 using Serilog;
@@ -54,18 +53,12 @@ builder.Services.Configure<FtpSettings>(builder.Configuration.GetSection(FtpSett
 builder.Services.AddSingleton<ILogService, LogService>();
 builder.Services.AddSingleton<Serilog.ILogger>(Log.Logger);
 builder.Services.AddSingleton<IFileNameService, FileNameService>();
+builder.Services.AddScoped<IFileNameRepository, ProxyFileNameRepository>();
 builder.Services.AddSingleton<IProxyFileService, ProxyFileService>();
 builder.Services.AddScoped<IBannersService, BannersService>();
 builder.Services.AddScoped<IArchiveService, ArchiveService>();
 builder.Services.AddScoped<IFtpUploadService, FtpUploadService>();
 builder.Services.AddScoped<IProxyExceptionHandler, ProxyExceptionHandler>();
-
-var postgresConnection = Environment.GetEnvironmentVariable("POSTGRESQL_CONNECTION_STRING")
-    ?? builder.Configuration.GetConnectionString("PostgreSQL");
-if (!string.IsNullOrWhiteSpace(postgresConnection))
-{
-    builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseNpgsql(postgresConnection));
-}
 
 if (string.IsNullOrWhiteSpace(builder.Configuration["UsersService:BaseUrl"]))
 {
@@ -83,13 +76,6 @@ builder.Services.AddControllers(options =>
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
-
-if (!string.IsNullOrWhiteSpace(postgresConnection))
-{
-    await using var scope = app.Services.CreateAsyncScope();
-    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-    await db.Database.MigrateAsync();
-}
 
 app.UseCors("PelicanPolicy");
 app.UseMiddleware<JwtAuthorizationMiddleware>();

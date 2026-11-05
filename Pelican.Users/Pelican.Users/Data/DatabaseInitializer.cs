@@ -1,119 +1,53 @@
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Configuration;
 using Pelican.Users.Common;
-using Pelican.Users.Data;
-using Pelican.Users.Models;
+using Pelican.Users.Services.ProxyDataService;
 
 namespace Pelican.Users.Data;
 
-public class DatabaseInitializer
+public sealed class DatabaseInitializer(IProxyDataService proxyDataService, IConfiguration configuration)
 {
-    private readonly ApplicationDbContext _context;
-    private readonly string _connectionString;
-
-    public DatabaseInitializer(ApplicationDbContext context, IConfiguration configuration)
-    {
-        _context = context;
-        _connectionString = configuration.GetConnectionString("DefaultConnection")!;
-    }
-
-    public void Initialize()
-    {
-        var maxRetries = 5;
-        var retryDelay = 3000;
-
-        for (var i = 0; i < maxRetries; i++)
-        {
-            try
-            {
-                if (!DatabaseExists())
-                {
-                    CreateDatabase();
-                }
-
-                _context.Database.Migrate();
-                SeedAdminUser();
-                return;
-            }
-            catch (Exception ex) when (i < maxRetries - 1)
-            {
-                Thread.Sleep(retryDelay);
-            }
-        }
-    }
-
-    private bool DatabaseExists()
+    public async Task InitializeAsync(CancellationToken cancellationToken = default)
     {
         try
         {
-            _context.Database.OpenConnection();
-            var dbName = new Npgsql.NpgsqlConnectionStringBuilder(_connectionString).Database;
-            var masterConnection = new Npgsql.NpgsqlConnection(
-                new Npgsql.NpgsqlConnectionStringBuilder(_connectionString) { Database = "postgres" }.ConnectionString);
-            masterConnection.Open();
+            if (await proxyDataService.HasAdminAsync(cancellationToken)) return;
 
-            var command = masterConnection.CreateCommand();
-            command.CommandText = $"SELECT 1 FROM pg_database WHERE datname = '{dbName}'";
-            var result = command.ExecuteScalar();
-            return result != null;
+            var settings = InitialAdminSettings.LoadRequired(configuration);
+            var now = DateTime.UtcNow;
+            var admin = new ProxyCreateUserRequest(
+                Guid.NewGuid(), settings.Name, settings.LastName, string.Empty, settings.Email,
+                PhoneNormalizer.Normalize(settings.Phone), null, PasswordHasher.Hash(settings.Password), "Admin", now);
+            await proxyDataService.BootstrapAdminAsync(admin, cancellationToken);
         }
-        catch
+        catch (Exception exception)
         {
-            return false;
+            throw new InvalidOperationException("Users Proxy storage initialization failed; startup cannot continue.", exception);
         }
     }
+}
 
-    private void CreateDatabase()
+public sealed record InitialAdminSettings(string Name, string LastName, string Email, string Phone, string Password)
+{
+    public static InitialAdminSettings LoadRequired(IConfiguration configuration)
     {
-        var dbName = new Npgsql.NpgsqlConnectionStringBuilder(_connectionString).Database;
-        var masterConnection = new Npgsql.NpgsqlConnection(
-            new Npgsql.NpgsqlConnectionStringBuilder(_connectionString) { Database = "postgres" }.ConnectionString);
-
-        masterConnection.Open();
-
-        var command = masterConnection.CreateCommand();
-        command.CommandText = $"CREATE DATABASE {dbName}";
-        command.ExecuteNonQuery();
-    }
-
-    private void SeedAdminUser()
-    {
-        Console.WriteLine("[SEED] Checking if users exist...");
-        if (_context.Users.Any())
+        static string Required(IConfiguration configuration, string name)
         {
-            Console.WriteLine("[SEED] Users already exist, skipping seed");
-            return;
+            var value = configuration[$"InitialAdmin:{name}"];
+            if (string.IsNullOrWhiteSpace(value))
+                throw new InvalidOperationException($"InitialAdmin__{name} must be configured when no Admin account exists.");
+            return value.Trim();
         }
 
-        Console.WriteLine("[SEED] Creating admin user...");
-        var adminUser = new User
-        {
-            Id = Guid.NewGuid(),
-            Phone = PhoneNormalizer.Normalize("1234567890"),
-            Email = "admin@system.local",
-            PasswordHash = PasswordHasher.Hash("123456"),
-            Role = "Admin",
-            Name = "System",
-            LastName = "Admin",
-            CreatedAt = DateTime.UtcNow
-        };
+        var settings = new InitialAdminSettings(
+            Required(configuration, "Name"), Required(configuration, "LastName"),
+            Required(configuration, "Email"), Required(configuration, "Phone"), Required(configuration, "Password"));
 
-        Console.WriteLine("[SEED] Creating test user...");
-        var testUser = new User
+        if (!System.Net.Mail.MailAddress.TryCreate(settings.Email, out _))
+            throw new InvalidOperationException("InitialAdmin__Email must be a valid email address.");
+        try { _ = PhoneNormalizer.Normalize(settings.Phone); }
+        catch (ArgumentException exception)
         {
-            Id = Guid.NewGuid(),
-            Phone = PhoneNormalizer.Normalize("9054851658"),
-            Email = "test@system.local",
-            PasswordHash = PasswordHasher.Hash("Kot_2398"),
-            Role = "User",
-            Name = "Test",
-            LastName = "User",
-            CreatedAt = DateTime.UtcNow
-        };
-
-        _context.Users.Add(adminUser);
-        _context.Users.Add(testUser);
-        _context.SaveChanges();
-        Console.WriteLine("[SEED] Seed completed successfully");
+            throw new InvalidOperationException("InitialAdmin__Phone must contain a valid phone number.", exception);
+        }
+        return settings;
     }
 }

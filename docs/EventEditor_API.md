@@ -55,10 +55,11 @@ The former module API documents have been removed as part of service retirement.
 
 ## Contract inventory and compatibility notes
 
-- Events operations and DTOs use the existing `Pelican_Events` PostgreSQL database and EF migrations. Event file upload writes through the configured FTP integration. Authorization and JWT forwarding to Proxy are retained.
+- Events, sections, and categories continue to use the existing Proxy/Joomla API. `FileNames` CRUD uses the Pelican storage API at `/api/pelican-data/file-names`; EventEditor forwards the caller's Bearer token and preserves the public `/api/file-names` DTO/status contract. Event file upload writes through the configured FTP integration.
 - Banner, archive, and file operations use Proxy-backed MySQL/FTP effects and all require Bearer JWT in EventEditor.
 - Tools RIB, RIS, Scientific Council, and Organizing Committee operations retain upload validation, Proxy effects, Users JWT validation, and authorization.
 - Exact `GET /api/info` is the only anonymous EventEditor endpoint. All other methods and paths, including `/api/info/logs/{date}`, require Bearer JWT. `GET /api/info/logs/{date}` returns the single daily EventEditor log file containing all module log events.
+- `FileNames` PostgreSQL rows were archived in `backups/eventeditor-filenames.csv` and are not imported automatically. Do not use FileNames writes until the Proxy-owned `pelican_event_editor_file_names` table has been created in an approved isolated schema; existing PostgreSQL data remains untouched.
 - Legacy `/toolsApi/`, `/eventsApi/`, and `/bannersApi/` gateway prefixes are removed; no aliases are provided.
 
 This route map and the EventEditor operation descriptions are the current API contract. Legacy projects, their old gateway aliases, and module-specific API documents are retired.

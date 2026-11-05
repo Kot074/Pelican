@@ -53,5 +53,6 @@ public class ProxyDbContext(DbContextOptions<ProxyDbContext> options) : DbContex
             entity.HasKey(e => e.ContentId).HasName("PRIMARY");
             entity.ToTable("jos_content_frontpage");
         });
+
     }
 }

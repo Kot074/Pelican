@@ -2,6 +2,7 @@ import { Injectable, signal, WritableSignal, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, Subject, throwError } from 'rxjs';
 import { catchError, map, switchMap, takeUntil, tap } from 'rxjs/operators';
+import { shareReplay } from 'rxjs';
 import { LoginDto } from '../models/LoginDto';
 import { CurrentUserDto } from '../models/CurrentUserDto';
 import { AuthResponse } from '../models/AuthResponse';
@@ -199,7 +200,7 @@ export class LoginService {
 
     this._refreshing = true;
 
-    const refresh$ = this.http.post<AuthResponse>(`${getServiceUrl(API_CONFIG.PORTS.Users)}/Login/Refresh`, {
+    const refresh$ = this.http.post<AuthResponse>(`${getServiceUrl(API_CONFIG.PORTS.Users)}/Login/refresh`, {
       token: currentToken,
       refreshToken: refreshToken
     }).pipe(
@@ -243,7 +244,8 @@ export class LoginService {
           this._pendingRefresh = null;
           this._refreshComplete.next();
         }
-      })
+      }),
+      shareReplay({ bufferSize: 1, refCount: false })
     );
 
     this._pendingRefresh = refresh$;

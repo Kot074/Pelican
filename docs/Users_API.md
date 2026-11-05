@@ -2,6 +2,10 @@
 
 ## Overview
 
+### Initial administrator bootstrap
+
+At startup, Pelican.Users checks the active user store for an `Admin`. If none exists, including when ordinary users already exist, startup creates one administrator using operator-provided configuration values `InitialAdmin__Name`, `InitialAdmin__LastName`, `InitialAdmin__Email`, `InitialAdmin__Phone`, and `InitialAdmin__Password`. The password is required only when no Admin exists, is hashed using the existing Users password hasher, and has no built-in default. Supply it through the deployment secret manager; do not commit it to configuration files or logs. If an Admin already exists, startup leaves all accounts unchanged and does not require these initial credentials. If the required configuration is missing/invalid or the bootstrap write fails, Users startup fails rather than serving without an administrator.
+
 **Base URL:** `http://localhost:7400`  
 **Version:** 0.0.3  
 **Specification:** OpenAPI 3.1.1
@@ -23,7 +27,7 @@ User management service with JWT authentication, PostgreSQL storage, and role-ba
 
 ## Authentication
 
-The service uses JWT (JSON Web Tokens) with HS256 algorithm for authentication and refresh tokens for seamless session management.
+The service uses JWT (JSON Web Tokens) with HS256 algorithm for authentication and refresh tokens for seamless session management. Refresh requests are sent to `POST /api/Login/refresh`; the UI refreshes proactively near expiry and retries an authorized request once after a `401` when refresh succeeds.
 
 ### Token Lifetime
 
@@ -49,7 +53,7 @@ Authorization: Bearer <access_token_here>
 When the access token expires (15 minutes), use the refresh token to get a new pair without re-authentication.
 
 ```http
-POST /api/Login/Refresh
+POST /api/Login/refresh
 Content-Type: application/json
 ```
 
@@ -61,6 +65,8 @@ Content-Type: application/json
   "refreshToken": "<valid_refresh_token>"
 }
 ```
+
+The access token may be expired; the endpoint still validates its signature, issuer, audience, algorithm, and not-before time. It does not use the expired access token as a Bearer credential to look up a user. The supplied refresh token must remain active and unexpired and must belong to the same user and role; the user returned by the atomic Proxy rotation must match the access-token subject. A successful request atomically rotates the refresh token, so the returned refresh token replaces the submitted one. If refresh fails, the UI does not retry the original request with the old access token and clears the local session.
 
 **Response 200 OK:**
 

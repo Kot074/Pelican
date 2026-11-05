@@ -1,0 +1,57 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
+using MySql.EntityFrameworkCore.Extensions;
+
+namespace Pelican.Proxy.PelicanData;
+
+public sealed class PelicanDataDbContext(DbContextOptions<PelicanDataDbContext> options) : DbContext(options)
+{
+    public DbSet<PelicanUserEntity> Users => Set<PelicanUserEntity>();
+    public DbSet<PelicanRefreshTokenEntity> RefreshTokens => Set<PelicanRefreshTokenEntity>();
+    public DbSet<PelicanFileNameEntity> FileNames => Set<PelicanFileNameEntity>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<PelicanUserEntity>(entity =>
+        {
+            entity.ToTable("pelican_users_users");
+            entity.HasKey(user => user.Id);
+            entity.Property(user => user.Birthday)
+                .HasConversion(new ValueConverter<DateOnly?, DateTime?>(
+                    birthday => birthday.HasValue ? birthday.Value.ToDateTime(TimeOnly.MinValue) : null,
+                    birthday => birthday.HasValue ? DateOnly.FromDateTime(birthday.Value) : null))
+                .HasColumnType("date");
+            entity.Property(user => user.Name).HasMaxLength(255).IsRequired().ForMySQLHasCharset("utf8mb4");
+            entity.Property(user => user.LastName).HasMaxLength(255).IsRequired().ForMySQLHasCharset("utf8mb4");
+            entity.Property(user => user.Patronymic).HasMaxLength(255).IsRequired().ForMySQLHasCharset("utf8mb4");
+            entity.Property(user => user.Email).HasMaxLength(191).IsRequired();
+            entity.Property(user => user.Phone).HasMaxLength(64).IsRequired();
+            entity.Property(user => user.PasswordHash).HasMaxLength(255).IsRequired();
+            entity.Property(user => user.Role).HasMaxLength(64).IsRequired();
+            entity.HasIndex(user => user.Phone).IsUnique();
+            entity.HasIndex(user => user.Email).IsUnique();
+        });
+
+        modelBuilder.Entity<PelicanRefreshTokenEntity>(entity =>
+        {
+            entity.ToTable("pelican_users_refresh_tokens");
+            entity.HasKey(token => token.Id);
+            entity.Property(token => token.Token).HasMaxLength(255).IsRequired();
+            entity.Property(token => token.UserIdRef).HasMaxLength(36).IsRequired();
+            entity.HasIndex(token => token.Token).IsUnique();
+            entity.HasIndex(token => token.UserId);
+            entity.HasOne(token => token.User).WithMany(user => user.RefreshTokens)
+                .HasForeignKey(token => token.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<PelicanFileNameEntity>(entity =>
+        {
+            entity.ToTable("pelican_event_editor_file_names");
+            entity.HasKey(fileName => fileName.Id);
+            entity.Property(fileName => fileName.Id).ValueGeneratedOnAdd();
+            entity.Property(fileName => fileName.Name).HasMaxLength(255).IsRequired();
+            entity.HasIndex(fileName => fileName.Name).IsUnique();
+        });
+
+    }
+}

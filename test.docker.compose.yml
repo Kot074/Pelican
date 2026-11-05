@@ -1,24 +1,5 @@
 services:
   # ============================================
-  # PostgreSQL Database
-  # ============================================
-  pelican-db:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: ${TEST_POSTGRES_PASSWORD:?Set TEST_POSTGRES_PASSWORD in D:/Laboratory/pelican-secrets.env}
-    volumes:
-      - pelican-db-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-    networks:
-      - pelican-network
-    restart: unless-stopped
-
-  # ============================================
   # Pelican.Users Service (Test Environment)
   # ============================================
   pelican-users:
@@ -29,10 +10,18 @@ services:
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - JwtSettings__Secret=${TEST_JWTSETTINGS__SECRET:?Set TEST_JWTSETTINGS__SECRET in D:/Laboratory/pelican-secrets.env}
-      - ConnectionStrings__DefaultConnection=${TEST_CONNECTIONSTRINGS__DEFAULTCONNECTION:?Set TEST_CONNECTIONSTRINGS__DEFAULTCONNECTION in D:/Laboratory/pelican-secrets.env}
+      - JwtSettings__Issuer=Pelican.Users
+      - JwtSettings__Audience=Pelican.Users.Client
+      - ProxyService__BaseUrl=http://pelican-proxy:7401
+      - ServiceAuthentication__Key=${TEST_SERVICEAUTHENTICATION__KEY:?Set TEST_SERVICEAUTHENTICATION__KEY in D:/Laboratory/pelican-secrets.env}
+      - InitialAdmin__Name=${TEST_INITIALADMIN__NAME:?Set TEST_INITIALADMIN__NAME in D:/Laboratory/pelican-secrets.env}
+      - InitialAdmin__LastName=${TEST_INITIALADMIN__LASTNAME:?Set TEST_INITIALADMIN__LASTNAME in D:/Laboratory/pelican-secrets.env}
+      - InitialAdmin__Email=${TEST_INITIALADMIN__EMAIL:?Set TEST_INITIALADMIN__EMAIL in D:/Laboratory/pelican-secrets.env}
+      - InitialAdmin__Phone=${TEST_INITIALADMIN__PHONE:?Set TEST_INITIALADMIN__PHONE in D:/Laboratory/pelican-secrets.env}
+      - InitialAdmin__Password=${TEST_INITIALADMIN__PASSWORD:?Set TEST_INITIALADMIN__PASSWORD in D:/Laboratory/pelican-secrets.env}
     depends_on:
-      pelican-db:
-        condition: service_healthy
+      pelican-proxy:
+        condition: service_started
     networks:
       - pelican-network
     restart: unless-stopped
@@ -52,11 +41,11 @@ services:
       - FtpService__Username=${TEST_FTPSERVICE__USERNAME:?Set TEST_FTPSERVICE__USERNAME in D:/Laboratory/pelican-secrets.env}
       - FtpService__Password=${TEST_FTPSERVICE__PASSWORD:?Set TEST_FTPSERVICE__PASSWORD in D:/Laboratory/pelican-secrets.env}
       - FtpService__RootPath=/
-      - UsersService__BaseUrl=http://pelican-users:7400
+      - JwtSettings__Secret=${TEST_JWTSETTINGS__SECRET:?Set TEST_JWTSETTINGS__SECRET in D:/Laboratory/pelican-secrets.env}
+      - JwtSettings__Issuer=Pelican.Users
+      - JwtSettings__Audience=Pelican.Users.Client
+      - ServiceAuthentication__Key=${TEST_SERVICEAUTHENTICATION__KEY:?Set TEST_SERVICEAUTHENTICATION__KEY in D:/Laboratory/pelican-secrets.env}
       - ASPNETCORE_ENVIRONMENT=Development
-    depends_on:
-      - pelican-users
-      - pelican-db
     volumes:
       - pelican-proxy-logs:/app/Logs
     networks:
@@ -76,12 +65,9 @@ services:
     environment:
       - ASPNETCORE_URLS=http://+:7406
       - ASPNETCORE_ENVIRONMENT=Development
-      - POSTGRESQL_CONNECTION_STRING=Host=pelican-db;Port=5432;Database=Pelican_Events;Username=postgres;Password=${TEST_POSTGRES_PASSWORD:?Set TEST_POSTGRES_PASSWORD in D:/Laboratory/pelican-secrets.env}
       - ProxyService__BaseUrl=http://pelican-proxy:7401
       - UsersService__BaseUrl=http://pelican-users:7400
     depends_on:
-      pelican-db:
-        condition: service_healthy
       pelican-proxy:
         condition: service_started
       pelican-users:
@@ -115,9 +101,6 @@ services:
 # Volumes
 # ============================================
 volumes:
-  pelican-db-data:
-    driver: local
-    name: pelican-test-db-data
   pelican-proxy-logs:
     driver: local
     name: pelican-test-proxy-logs

@@ -1,129 +1,205 @@
 using System.IdentityModel.Tokens.Jwt;
-using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using Microsoft.IdentityModel.Tokens;
+using System.Security.Claims;
+using System.Text;
+using Moq;
 using Pelican.Users.Common;
-using Pelican.Users.Data;
 using Pelican.Users.Models;
+using Pelican.Users.Services.ProxyDataService;
 using Xunit;
 
 namespace Pelican.Users.Tests.Services.AuthService;
 
-public class AuthServiceTests
+public sealed class AuthServiceTests
 {
-    private ApplicationDbContext GetInMemoryContext()
+    private static readonly JwtSettings Settings = new()
     {
-        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
-            .UseInMemoryDatabase($"TestDbAuth_{Guid.NewGuid()}")
-            .Options;
-        return new ApplicationDbContext(options);
-    }
-
-    private Pelican.Users.Services.AuthService.AuthService CreateService(ApplicationDbContext context)
-    {
-        var jwtSettings = new JwtSettings
-        {
-            Secret = "TestSecretKey123456789012345678901234",
-            Issuer = "Pelican.Users",
-            Audience = "Pelican.Users.Client",
-            AccessExpirationMinutes = 60,
-            RefreshExpirationDays = 7
-        };
-        return new Pelican.Users.Services.AuthService.AuthService(context, Options.Create(jwtSettings));
-    }
+        Secret = "TestSecretKey123456789012345678901234", Issuer = "Pelican.Users",
+        Audience = "Pelican.Users.Client", AccessExpirationMinutes = 60, RefreshExpirationDays = 7
+    };
 
     [Fact]
-    public async Task AuthenticateAsync_ReturnsToken_WhenCredentialsValid()
+    public async Task AuthenticateAsync_ReturnsTokenAndRefreshToken_WhenCredentialsValid()
     {
-        var context = GetInMemoryContext();
-        var hash = PasswordHasher.Hash("123456");
-        context.Users.Add(new User
-        {
-            Id = Guid.NewGuid(),
-            Name = "Test",
-            LastName = "User",
-            Email = "test@mail.ru",
-            Phone = "9991234520",
-            PasswordHash = hash,
-            Role = "Admin"
-        });
-        await context.SaveChangesAsync();
+        var proxy = new Mock<IProxyDataService>(MockBehavior.Strict);
+        var id = Guid.NewGuid();
+        var now = DateTime.UtcNow;
+        proxy.Setup(item => item.GetCredentialsAsync("9991234520", default)).ReturnsAsync(
+            new ProxyUserCredentialDto(id, "Test", "User", "", "test@mail.ru", "9991234520", null,
+                PasswordHasher.Hash("correct"), "Admin", now, null));
+        proxy.Setup(item => item.CreateRefreshTokenAsync(It.IsAny<ProxyCreateRefreshTokenRequest>(), default))
+            .ReturnsAsync((ProxyCreateRefreshTokenRequest token, CancellationToken _) =>
+                new ProxyRefreshTokenDto(token.Id, token.UserId, token.Token, token.UserIdRef, token.ExpiresAt, DateTime.MinValue, token.CreatedAt));
+        proxy.Setup(item => item.RevokeRefreshTokenAsync("revoked-token", default)).Returns(Task.CompletedTask);
+        var service = new Pelican.Users.Services.AuthService.AuthService(proxy.Object, Options.Create(Settings));
 
-        var service = CreateService(context);
-        var result = await service.AuthenticateAsync("9991234520", "123456");
+        var result = await service.AuthenticateAsync("9991234520", "correct");
 
         Assert.NotNull(result);
-        Assert.NotEmpty(result!.Token);
+        Assert.Equal(id, result.UserId);
         Assert.Equal("Admin", result.Role);
+        Assert.NotEmpty(new JwtSecurityTokenHandler().ReadJwtToken(result.Token).Claims);
+        Assert.NotEmpty(result.RefreshToken);
     }
 
     [Fact]
-    public async Task AuthenticateAsync_ReturnsNull_WhenCredentialsInvalid()
+    public async Task RevokeRefreshTokenAsync_DelegatesToProxy()
     {
-        var context = GetInMemoryContext();
-        context.Users.Add(new User
-        {
-            Id = Guid.NewGuid(),
-            Name = "Test",
-            LastName = "User",
-            Email = "test@mail.ru",
-            Phone = "9991234521",
-            PasswordHash = PasswordHasher.Hash("correct"),
-            Role = "User"
-        });
-        await context.SaveChangesAsync();
-
-        var service = CreateService(context);
-        var result = await service.AuthenticateAsync("9991234521", "wrong");
-
-        Assert.Null(result);
+        var proxy = new Mock<IProxyDataService>(MockBehavior.Strict);
+        proxy.Setup(item => item.RevokeRefreshTokenAsync("revoked-token", default)).Returns(Task.CompletedTask);
+        var service = new Pelican.Users.Services.AuthService.AuthService(proxy.Object, Options.Create(Settings));
+        await service.RevokeRefreshTokenAsync("revoked-token");
+        proxy.VerifyAll();
     }
 
     [Fact]
-    public async Task GenerateTokenAsync_GeneratesValidToken()
+    public async Task AuthenticateAsync_ReturnsNull_WhenPasswordDoesNotMatch()
     {
-        var context = GetInMemoryContext();
-        var service = CreateService(context);
-        var user = new User
-        {
-            Id = Guid.NewGuid(),
-            Name = "Test",
-            LastName = "User",
-            Email = "test@mail.ru",
-            Phone = "9991234522",
-            PasswordHash = "hash",
-            Role = "Admin"
-        };
-
-        var token = await service.GenerateTokenAsync(user);
-
-        Assert.NotEmpty(token);
-        Assert.NotNull(new JwtSecurityTokenHandler().ReadJwtToken(token));
+        var proxy = new Mock<IProxyDataService>();
+        proxy.Setup(item => item.GetCredentialsAsync("9991234521", default)).ReturnsAsync(
+            new ProxyUserCredentialDto(Guid.NewGuid(), "Test", "User", "", "test@mail.ru", "9991234521", null,
+                PasswordHasher.Hash("correct"), "User", DateTime.UtcNow, null));
+        var service = new Pelican.Users.Services.AuthService.AuthService(proxy.Object, Options.Create(Settings));
+        Assert.Null(await service.AuthenticateAsync("9991234521", "wrong"));
     }
 
     [Fact]
-    public async Task GetCurrentUserAsync_ReturnsUserWithFullInfo()
+    public async Task GetCurrentUserAsync_MapsProxyUser()
     {
-        var context = GetInMemoryContext();
-        var userId = Guid.NewGuid();
-        context.Users.Add(new User
-        {
-            Id = userId,
-            Name = "Test",
-            LastName = "User",
-            Patronymic = "Petrovich",
-            Email = "test@mail.ru",
-            Phone = "9991234523",
-            PasswordHash = "hash",
-            Role = "Admin"
-        });
-        await context.SaveChangesAsync();
-
-        var service = CreateService(context);
-        var result = await service.GetCurrentUserAsync(userId);
-
-        Assert.NotNull(result);
+        var proxy = new Mock<IProxyDataService>();
+        var id = Guid.NewGuid();
+        proxy.Setup(item => item.GetUserAsync(id, default)).ReturnsAsync(
+            new ProxyUserDto(id, "Test", "User", "Petrovich", "test@mail.ru", "9991234523", null,
+                "Admin", DateTime.UtcNow, null));
+        var service = new Pelican.Users.Services.AuthService.AuthService(proxy.Object, Options.Create(Settings));
+        var result = await service.GetCurrentUserAsync(id);
         Assert.Equal("Test", result!.Name);
-        Assert.Equal("User", result.LastName);
         Assert.Equal("Admin", result.Role);
+    }
+
+    [Fact]
+    public async Task GenerateTokenAsync_EmitsValidJwt()
+    {
+        var service = new Pelican.Users.Services.AuthService.AuthService(new Mock<IProxyDataService>().Object, Options.Create(Settings));
+        var token = await service.GenerateTokenAsync(new User { Id = Guid.NewGuid(), Phone = "123", Role = "Admin" });
+        Assert.NotEmpty(new JwtSecurityTokenHandler().ReadJwtToken(token).Claims);
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_ValidatesJwtAndRotatesForMatchingUser()
+    {
+        var proxy = new Mock<IProxyDataService>(MockBehavior.Strict);
+        var user = new ProxyUserDto(Guid.NewGuid(), "Test", "User", "", "test@example.test", "1234567890", null,
+            "Admin", DateTime.UtcNow, null);
+        proxy.Setup(item => item.RotateRefreshTokenAsync(It.Is<ProxyRefreshRotationRequest>(request =>
+            request.ExistingToken == "refresh-token" && request.ExpectedUserId == user.Id && request.ExpectedRole == "Admin"), default))
+            .ReturnsAsync((ProxyRefreshRotationRequest request, CancellationToken _) =>
+                new ProxyRefreshRotationResult(true, false, false, user,
+                    new ProxyRefreshTokenDto(request.Replacement.Id, user.Id, request.Replacement.Token,
+                        request.Replacement.UserIdRef, request.Replacement.ExpiresAt, DateTime.MinValue, request.Replacement.CreatedAt)));
+
+        var service = new Pelican.Users.Services.AuthService.AuthService(proxy.Object, Options.Create(Settings));
+        var token = CreateToken(user.Id, "Admin");
+
+        var response = await service.RefreshTokenAsync(token, "refresh-token");
+
+        Assert.NotEmpty(response.Token);
+        Assert.NotEmpty(response.RefreshToken);
+        proxy.VerifyAll();
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_AllowsExpiredSignedAccessTokenWhenRefreshTokenIsValid()
+    {
+        var proxy = new Mock<IProxyDataService>(MockBehavior.Strict);
+        var user = new ProxyUserDto(Guid.NewGuid(), "Test", "User", "", "test@example.test", "1234567890", null,
+            "Admin", DateTime.UtcNow, null);
+        proxy.Setup(item => item.RotateRefreshTokenAsync(It.Is<ProxyRefreshRotationRequest>(request =>
+            request.ExistingToken == "refresh-token" && request.ExpectedUserId == user.Id && request.ExpectedRole == "Admin"), default))
+            .ReturnsAsync((ProxyRefreshRotationRequest request, CancellationToken _) =>
+                new ProxyRefreshRotationResult(true, false, false, user,
+                    new ProxyRefreshTokenDto(request.Replacement.Id, user.Id, request.Replacement.Token,
+                        request.Replacement.UserIdRef, request.Replacement.ExpiresAt, DateTime.MinValue, request.Replacement.CreatedAt)));
+
+        var service = new Pelican.Users.Services.AuthService.AuthService(proxy.Object, Options.Create(Settings));
+        var expiredToken = CreateToken(user.Id, "Admin", expires: DateTime.UtcNow.AddMinutes(-2));
+
+        var response = await service.RefreshTokenAsync(expiredToken, "refresh-token");
+
+        Assert.NotEmpty(response.Token);
+        Assert.NotEmpty(response.RefreshToken);
+        proxy.VerifyAll();
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_RejectsInvalidSignatureBeforeProxyCalls()
+    {
+        var proxy = new Mock<IProxyDataService>(MockBehavior.Strict);
+        var service = new Pelican.Users.Services.AuthService.AuthService(proxy.Object, Options.Create(Settings));
+        var token = CreateToken(Guid.NewGuid(), "Admin", "not-the-configured-signing-key-123456789");
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.RefreshTokenAsync(token, "refresh-token"));
+        proxy.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_RejectsFutureNotBeforeBeforeProxyCalls()
+    {
+        var proxy = new Mock<IProxyDataService>(MockBehavior.Strict);
+        var service = new Pelican.Users.Services.AuthService.AuthService(proxy.Object, Options.Create(Settings));
+        var token = CreateToken(Guid.NewGuid(), "Admin", notBefore: DateTime.UtcNow.AddMinutes(2));
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => service.RefreshTokenAsync(token, "refresh-token"));
+        proxy.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_RejectsInvalidRefreshToken()
+    {
+        var user = new ProxyUserDto(Guid.NewGuid(), "Test", "User", "", "test@example.test", "1234567890", null,
+            "Admin", DateTime.UtcNow, null);
+        var proxy = new Mock<IProxyDataService>(MockBehavior.Strict);
+        proxy.Setup(item => item.RotateRefreshTokenAsync(It.Is<ProxyRefreshRotationRequest>(request =>
+            request.ExistingToken == "invalid-refresh" && request.ExpectedUserId == user.Id), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProxyRefreshRotationResult(false, false, false, null, null));
+        var service = new Pelican.Users.Services.AuthService.AuthService(proxy.Object, Options.Create(Settings));
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.RefreshTokenAsync(CreateToken(user.Id, "Admin", expires: DateTime.UtcNow.AddMinutes(-2)), "invalid-refresh"));
+        proxy.VerifyAll();
+    }
+
+    [Fact]
+    public async Task RefreshTokenAsync_RejectsRotatedTokenForDifferentUser()
+    {
+        var user = new ProxyUserDto(Guid.NewGuid(), "Test", "User", "", "test@example.test", "1234567890", null,
+            "Admin", DateTime.UtcNow, null);
+        var otherUser = user with { Id = Guid.NewGuid() };
+        var proxy = new Mock<IProxyDataService>(MockBehavior.Strict);
+        proxy.Setup(item => item.RotateRefreshTokenAsync(It.IsAny<ProxyRefreshRotationRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ProxyRefreshRotationResult(true, false, false, otherUser,
+                new ProxyRefreshTokenDto(Guid.NewGuid(), otherUser.Id, "rotated", otherUser.Id.ToString(),
+                    DateTime.UtcNow.AddDays(1), DateTime.MinValue, DateTime.UtcNow)));
+        var service = new Pelican.Users.Services.AuthService.AuthService(proxy.Object, Options.Create(Settings));
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() =>
+            service.RefreshTokenAsync(CreateToken(user.Id, "Admin", expires: DateTime.UtcNow.AddMinutes(-2)), "refresh-token"));
+        proxy.VerifyAll();
+    }
+
+    private static string CreateToken(Guid userId, string role, string? signingSecret = null, DateTime? expires = null, DateTime? notBefore = null)
+    {
+        var claims = new[]
+        {
+            new Claim(ClaimTypes.NameIdentifier, userId.ToString()),
+            new Claim(ClaimTypes.Name, "1234567890"),
+            new Claim(ClaimTypes.Role, role)
+        };
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingSecret ?? Settings.Secret));
+        var token = new JwtSecurityToken(Settings.Issuer, Settings.Audience, claims, notBefore: notBefore,
+            expires: expires ?? DateTime.UtcNow.AddMinutes(5),
+            signingCredentials: new SigningCredentials(key, SecurityAlgorithms.HmacSha256));
+        return new JwtSecurityTokenHandler().WriteToken(token);
     }
 }

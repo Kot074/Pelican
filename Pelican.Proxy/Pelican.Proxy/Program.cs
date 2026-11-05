@@ -8,6 +8,7 @@ using Pelican.Proxy.Services.ContentService;
 using Pelican.Proxy.Services.EventsService;
 using Pelican.Proxy.Services.LogService;
 using Pelican.Proxy.Services.SectionsService;
+using Pelican.Proxy.PelicanData;
 using Pelican.Proxy.Ftp.Services.FtpService;
 using Serilog;
 
@@ -26,28 +27,13 @@ builder.Services.AddDbContext<ProxyDbContext>(options =>
     options.UseMySQL(
         builder.Configuration.GetConnectionString("MySQL")
         ?? throw new InvalidOperationException("ConnectionStrings:MySQL is required.")));
+builder.Services.AddDbContext<PelicanDataDbContext>(options =>
+    options.UseMySQL(
+        builder.Configuration.GetConnectionString("MySQL")
+        ?? throw new InvalidOperationException("ConnectionStrings:MySQL is required.")));
 
 builder.Services.Configure<FtpServiceOptions>(builder.Configuration.GetSection("FtpService"));
 builder.Services.AddSingleton<IFtpService, FtpService>();
-
-// Configure Users service options
-builder.Services.Configure<UsersServiceOptions>(
-    builder.Configuration.GetSection("UsersService"));
-
-// Add HttpClient for Users service
-builder.Services.AddHttpClient("UsersService", client =>
-{
-    var baseUrl = builder.Configuration["UsersService:BaseUrl"];
-    if (string.IsNullOrEmpty(baseUrl))
-    {
-        baseUrl = "http://pelican-users:7400";
-    }
-    client.BaseAddress = new Uri(baseUrl);
-    client.Timeout = TimeSpan.FromSeconds(300);
-});
-
-// Register JWT validation service
-builder.Services.AddSingleton<IJwtValidationService, JwtValidationService>();
 
 // Configure App Settings
 builder.Services.Configure<AppSettings>(
@@ -55,6 +41,9 @@ builder.Services.Configure<AppSettings>(
 
 // Register LogService
 builder.Services.AddSingleton<ILogService, LogService>();
+
+// Register Pelican data storage
+builder.Services.AddScoped<IPelicanDataStorage, PelicanDataStorage>();
 
 // Register EventsService
 builder.Services.AddScoped<IEventsService, EventsService>();
@@ -92,6 +81,8 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
+await PelicanDataDatabaseInitializer.ApplyMigrationsAsync(app.Services);
+
 app.UseSerilogRequestLogging();
 // HTTPS redirection disabled for containerized deployment
 // app.UseHttpsRedirection();
@@ -99,6 +90,7 @@ app.UseSerilogRequestLogging();
 // CORS middleware
 app.UseCors("PelicanPolicy");
 
+app.UseMiddleware<PelicanDataExceptionMiddleware>();
 // Use custom JWT authorization middleware
 app.UseMiddleware<JwtAuthorizationMiddleware>();
 

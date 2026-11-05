@@ -13,6 +13,8 @@
 
   <ItemGroup>
     <Compile Remove="Common\ErrorHandlingMiddleware.cs" />
+    <Compile Remove="Data\**\*.cs" />
+    <Compile Remove="Migrations\**\*.cs" />
     <Compile Remove="Common\RequestLoggingMiddleware.cs" />
     <Compile Remove="JwtAuthorizationMiddleware.cs" />
     <Compile Remove="ApiDiagnosticsActionFilter.cs" />
@@ -21,8 +23,6 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
-    <PackageReference Include="Microsoft.EntityFrameworkCore.Design" Version="8.0.11" PrivateAssets="all" />
-    <PackageReference Include="Npgsql.EntityFrameworkCore.PostgreSQL" Version="8.0.11" />
     <PackageReference Include="Serilog.AspNetCore" Version="9.0.0" />
     <PackageReference Include="Serilog.Sinks.Console" Version="6.0.0" />
     <PackageReference Include="Serilog.Sinks.File" Version="6.0.0" />

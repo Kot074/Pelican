@@ -1,6 +1,3 @@
-using Microsoft.EntityFrameworkCore;
-using Pelican.Users.Common;
-using Pelican.Users.Data;
 using Pelican.Users.DTOs;
 using Pelican.Users.Models;
 

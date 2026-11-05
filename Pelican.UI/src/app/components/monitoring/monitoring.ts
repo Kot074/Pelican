@@ -6,6 +6,7 @@ import { ServiceInfo } from '../../models/service-info.model';
 import { SERVICE_PREFIXES } from '../../services/monitoring.service';
 import { LoginService } from '../../services/login.service';
 import { Router } from '@angular/router';
+import { ToastService } from '../../services/toast.service';
 
 @Component({
   imports: [CommonModule, FormsModule],
@@ -17,6 +18,7 @@ export class Monitoring implements OnInit {
   private monitoringService = inject(MonitoringService);
   private loginService = inject(LoginService);
   private router = inject(Router);
+  private toastService = inject(ToastService);
 
   protected services = signal<ServiceInfo[]>([]);
   protected lastUpdate = signal<Date | null>(null);
@@ -96,7 +98,10 @@ export class Monitoring implements OnInit {
     }
     request.responseType = 'blob';
     request.onload = () => {
-      if (request.status < 200 || request.status >= 300) return;
+      if (request.status < 200 || request.status >= 300) {
+        this.showLogDownloadError(request.response);
+        return;
+      }
 
       const downloadUrl = URL.createObjectURL(request.response);
       const link = document.createElement('a');
@@ -105,7 +110,35 @@ export class Monitoring implements OnInit {
       link.click();
       setTimeout(() => URL.revokeObjectURL(downloadUrl), 0);
     };
+    request.onerror = () => {
+      this.toastService.error('Не удалось скачать файл логов. Проверьте подключение и повторите попытку.');
+    };
     request.send();
+  }
+
+  private showLogDownloadError(response: Blob | null): void {
+    const fallbackMessage = 'Не удалось скачать файл логов.';
+    if (!response) {
+      this.toastService.error(fallbackMessage);
+      return;
+    }
+
+    void response.text().then(body => {
+      let message = body.trim();
+      if (message) {
+        try {
+          const parsed = JSON.parse(message) as { error?: unknown; message?: unknown; title?: unknown };
+          const serverMessage = parsed.error ?? parsed.message ?? parsed.title;
+          if (typeof serverMessage === 'string' && serverMessage.trim()) {
+            message = serverMessage.trim();
+          }
+        } catch {
+          // Keep a plain-text error response as-is.
+        }
+      }
+
+      this.toastService.error(message || fallbackMessage);
+    }).catch(() => this.toastService.error(fallbackMessage));
   }
 
   private getLogFileName(request: XMLHttpRequest, date: string): string {

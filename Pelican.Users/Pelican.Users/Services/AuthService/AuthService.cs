@@ -1,33 +1,38 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
-using Microsoft.EntityFrameworkCore;
+using System.Net.Http;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Pelican.Users.Common;
-using Pelican.Users.Data;
 using Pelican.Users.DTOs;
 using Pelican.Users.Models;
+using Pelican.Users.Services.ProxyDataService;
 
 namespace Pelican.Users.Services.AuthService;
 
 public class AuthService : IAuthService
 {
-    private readonly ApplicationDbContext _context;
+    private readonly IProxyDataService _proxyDataService;
     private readonly JwtSettings _jwtSettings;
 
-    public AuthService(ApplicationDbContext context, IOptions<JwtSettings> jwtSettings)
+    public AuthService(IProxyDataService proxyDataService, IOptions<JwtSettings> jwtSettings)
     {
-        _context = context;
+        _proxyDataService = proxyDataService;
         _jwtSettings = jwtSettings.Value;
     }
 
     public async Task<LoginResponse?> AuthenticateAsync(string phone, string password)
     {
-        var hash = PasswordHasher.Hash(password);
-        var user = await _context.Users.FirstOrDefaultAsync(u => u.Phone == phone && u.PasswordHash == hash);
-
-        if (user == null) return null;
+        var credentials = await _proxyDataService.GetCredentialsAsync(phone);
+        if (credentials is null || credentials.PasswordHash != PasswordHasher.Hash(password)) return null;
+        var user = new User
+        {
+            Id = credentials.Id, Name = credentials.Name, LastName = credentials.LastName,
+            Patronymic = credentials.Patronymic, Email = credentials.Email, Phone = credentials.Phone,
+            Birthday = credentials.Birthday, PasswordHash = credentials.PasswordHash, Role = credentials.Role,
+            CreatedAt = credentials.CreatedAt, UpdatedAt = credentials.UpdatedAt
+        };
 
         var token = await GenerateTokenAsync(user);
         var refreshToken = await GenerateAndSaveRefreshTokenAsync(user.Id);
@@ -46,7 +51,7 @@ public class AuthService : IAuthService
         };
     }
 
-    public async Task<string> GenerateTokenAsync(User user)
+    public Task<string> GenerateTokenAsync(User user)
     {
         var securityKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.Secret));
         var credentials = new SigningCredentials(securityKey, SecurityAlgorithms.HmacSha256);
@@ -66,12 +71,13 @@ public class AuthService : IAuthService
             signingCredentials: credentials
         );
 
-        return new JwtSecurityTokenHandler().WriteToken(token);
+        return Task.FromResult(new JwtSecurityTokenHandler().WriteToken(token));
     }
 
     public async Task<CurrentUserDto?> GetCurrentUserAsync(Guid userId)
     {
-        var user = await _context.Users.FindAsync(userId);
+        var storedUser = await _proxyDataService.GetUserAsync(userId);
+        var user = storedUser is null ? null : ToUser(storedUser);
         if (user == null) return null;
 
         return new CurrentUserDto
@@ -87,75 +93,77 @@ public class AuthService : IAuthService
 
     private async Task<string> GenerateAndSaveRefreshTokenAsync(Guid userId)
     {
-        var refreshToken = new RefreshToken
-        {
-            Id = Guid.NewGuid(),
-            UserId = userId,
-            UserIdRef = userId.ToString(),
-            Token = Convert.ToBase64String(Guid.NewGuid().ToByteArray()),
-            ExpiresAt = DateTime.UtcNow.AddDays(_jwtSettings.RefreshExpirationDays),
-            CreatedAt = DateTime.UtcNow
-        };
-
-        _context.RefreshTokens.Add(refreshToken);
-        await _context.SaveChangesAsync();
-
-        return refreshToken.Token;
+        var now = DateTime.UtcNow;
+        var token = Convert.ToBase64String(Guid.NewGuid().ToByteArray());
+        var stored = await _proxyDataService.CreateRefreshTokenAsync(new ProxyCreateRefreshTokenRequest(
+            Guid.NewGuid(), userId, token, userId.ToString(), now.AddDays(_jwtSettings.RefreshExpirationDays), now));
+        return stored.Token;
     }
 
     public async Task<RefreshResponse> RefreshTokenAsync(string accessToken, string refreshToken)
     {
         var jwtHandler = new JwtSecurityTokenHandler();
-        var jwtToken = jwtHandler.ReadJwtToken(accessToken);
-        var userId = jwtToken.Claims.FirstOrDefault(c => c.Type == ClaimTypes.NameIdentifier)?.Value;
-
-        if (string.IsNullOrEmpty(userId))
-            throw new UnauthorizedAccessException("Invalid access token");
-
-        var user = await _context.Users.FindAsync(Guid.Parse(userId));
-        if (user == null)
-            throw new UnauthorizedAccessException("User not found");
-
-        var storedRefreshToken = await _context.RefreshTokens
-            .FirstOrDefaultAsync(rt => rt.Token == refreshToken &&
-                rt.ExpiresAt > DateTime.UtcNow && rt.RevokedAt == DateTime.MinValue);
-
-        if (storedRefreshToken == null)
-            throw new UnauthorizedAccessException("Invalid refresh token");
-
-        if (storedRefreshToken.UserId != user.Id)
-            throw new UnauthorizedAccessException("Refresh token does not match user");
-
-        var currentRole = user.Role;
-        var expectedRoleClaim = jwtToken.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Role)?.Value;
-
-        if (currentRole != expectedRoleClaim)
+        ClaimsPrincipal principal;
+        try
         {
-            storedRefreshToken.RevokedAt = DateTime.UtcNow;
-            await _context.SaveChangesAsync();
-            throw new UnauthorizedAccessException("Role changed, please login again");
+            principal = jwtHandler.ValidateToken(accessToken, new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidIssuer = _jwtSettings.Issuer,
+                ValidateAudience = true,
+                ValidAudience = _jwtSettings.Audience,
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_jwtSettings.Secret)),
+                ValidateLifetime = false,
+                LifetimeValidator = (notBefore, _, _, _) =>
+                    !notBefore.HasValue || notBefore.Value <= DateTime.UtcNow,
+                ClockSkew = TimeSpan.Zero,
+                RoleClaimType = ClaimTypes.Role,
+                NameClaimType = ClaimTypes.Name
+            }, out var validatedToken);
+            if (validatedToken is not JwtSecurityToken jwtToken || jwtToken.Header.Alg != SecurityAlgorithms.HmacSha256)
+                throw new SecurityTokenException("Invalid access token");
+        }
+        catch (SecurityTokenException exception)
+        {
+            throw new UnauthorizedAccessException("Invalid access token", exception);
+        }
+        catch (ArgumentException exception)
+        {
+            throw new UnauthorizedAccessException("Invalid access token", exception);
         }
 
-        await RevokeRefreshTokenAsync(refreshToken);
+        var userId = principal.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        if (!Guid.TryParse(userId, out var parsedUserId)) throw new UnauthorizedAccessException("Invalid access token");
 
+        var expectedRoleClaim = principal.FindFirst(ClaimTypes.Role)?.Value;
+        var now = DateTime.UtcNow;
+        var replacement = new ProxyCreateRefreshTokenRequest(
+            Guid.NewGuid(), parsedUserId, Convert.ToBase64String(Guid.NewGuid().ToByteArray()), parsedUserId.ToString(),
+            now.AddDays(_jwtSettings.RefreshExpirationDays), now);
+        var rotation = await _proxyDataService.RotateRefreshTokenAsync(
+            new ProxyRefreshRotationRequest(refreshToken, expectedRoleClaim ?? string.Empty, parsedUserId, replacement));
+        if (rotation.RoleChanged) throw new UnauthorizedAccessException("Role changed, please login again");
+        if (!rotation.Rotated || rotation.RefreshToken is null || rotation.User is null || rotation.User.Id != parsedUserId)
+            throw new UnauthorizedAccessException("Invalid refresh token");
+        var rotatedToken = rotation.RefreshToken;
+        var user = ToUser(rotation.User);
         var newAccessToken = await GenerateTokenAsync(user);
-        var newRefreshToken = await GenerateAndSaveRefreshTokenAsync(user.Id);
 
         return new RefreshResponse
         {
             Token = newAccessToken,
-            RefreshToken = newRefreshToken,
+            RefreshToken = rotatedToken.Token,
             ExpiresAt = DateTime.UtcNow.AddMinutes(_jwtSettings.AccessExpirationMinutes)
         };
     }
 
-    public async Task RevokeRefreshTokenAsync(string refreshToken)
+    public Task RevokeRefreshTokenAsync(string refreshToken) => _proxyDataService.RevokeRefreshTokenAsync(refreshToken);
+
+    private static User ToUser(ProxyUserDto user) => new()
     {
-        var token = await _context.RefreshTokens.FirstOrDefaultAsync(rt => rt.Token == refreshToken);
-        if (token != null)
-        {
-            token.RevokedAt = DateTime.UtcNow;
-            await _context.SaveChangesAsync();
-        }
-    }
+        Id = user.Id, Name = user.Name, LastName = user.LastName, Patronymic = user.Patronymic,
+        Email = user.Email, Phone = user.Phone, Birthday = user.Birthday, Role = user.Role,
+        CreatedAt = user.CreatedAt, UpdatedAt = user.UpdatedAt
+    };
 }

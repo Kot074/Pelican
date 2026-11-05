@@ -1,0 +1,35 @@
+version: 1
+project: pelican
+
+timezone: UTC
+
+containers:
+    pelican-all-in-one:
+        image: kot074/pelican-all-in-one:0.1.1
+        replicas: 1
+        resources:
+            memory: 768MiB
+            cpu: 1
+            cpuFraction: 10
+        variables:
+            ASPNETCORE_ENVIRONMENT: Production
+            JwtSettings__Secret: $JWT_SECRET_KEY
+            JwtSettings__Issuer: Pelican.Users
+            JwtSettings__Audience: Pelican.Users.Client
+            ServiceAuthentication__Key: $SERVICE_AUTHENTICATION_KEY
+            InitialAdmin__Name: $INITIAL_ADMIN_NAME
+            InitialAdmin__LastName: $INITIAL_ADMIN_LAST_NAME
+            InitialAdmin__Email: $INITIAL_ADMIN_EMAIL
+            InitialAdmin__Phone: $INITIAL_ADMIN_PHONE
+            InitialAdmin__Password: $INITIAL_ADMIN_PASSWORD
+            ConnectionStrings__MySQL: $MYSQL_CONNECTION_STRING
+            FtpService__Host: ftp.soft123.nichost.ru
+            FtpService__Port: "21"
+            FtpService__Username: $FTP_USERNAME
+            FtpService__Password: $FTP_PASSWORD
+            FtpService__RootPath: /xn--80adjnibthssp.xn--p1ai/docs/
+            ProxyService__BaseUrl: http://127.0.0.1:7401
+            UsersService__BaseUrl: http://127.0.0.1:7400
+            ASPNETCORE_URLS: http://+:7400
+        ports:
+        - 80

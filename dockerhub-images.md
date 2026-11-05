@@ -1,6 +1,6 @@
 # Подтверждённые образы Pelican в Docker Hub
 
-Последняя проверка: 2026-10-19.
+Последняя проверка: 2026-11-03.
 
 Теги ниже подтверждены успешной командой `docker manifest inspect` через Docker CLI. Это фиксирует наличие указанных тегов на момент проверки; документ не является полным перечнем всех тегов репозиториев.
 
@@ -10,8 +10,13 @@
 | VectorMySQLProxy | `kot074/pelican-vector-mysql-proxy` | `0.2.4` |
 | VectorFTPProxy | `kot074/pelican-vector-ftp-proxy` | `0.0.1` |
 | UI | `kot074/pelican-ui` | `0.4.1` |
+| Pelican All-in-One (экспериментальный runtime) | `kot074/pelican-all-in-one` | `0.1.1` |
 
 Для перечисленных сервисов также проверялся тег `latest`; это историческая проверка на 2026-10-19. Образ EventEditor будет добавлен в реестр только после подтверждённой публикации в Docker Hub; локальная/test сборка не является подтверждением Docker Hub.
+
+Теги `0.1.0` и `latest` образа `kot074/pelican-all-in-one` опубликованы и проверены через Docker CLI 2026-11-03. Оба указывают на linux/amd64 image digest `sha256:974d157d77e0529458fe1aaba61124d90d0663ecfef7758c1c752d903adbc603`. Это экспериментальный объединённый runtime, а не SemVer-версия отдельного сервиса.
+
+После исправления default Nginx site опубликованы теги `0.1.1` и `latest` образа `kot074/pelican-all-in-one`, проверенные через Docker CLI 2026-11-03. Оба указывают на linux/amd64 image digest `sha256:916cae8c955ce473d194c84d139dde6cd5346fd9ae6f3546221d99799ea13712`.
 
 ## Использование
 
