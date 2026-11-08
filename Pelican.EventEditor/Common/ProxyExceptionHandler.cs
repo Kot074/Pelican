@@ -34,7 +34,11 @@ public class ProxyExceptionHandler : IProxyExceptionHandler
             ? desc.Replace("{Service}", serviceName)
             : $"Ошибка сервиса {serviceName} (код {response.StatusCode})";
 
-        _logger.LogError("Proxy error from {Service}: {StatusCode} - {Message}", serviceName, response.StatusCode, message);
+        _logger.LogError(
+            "Downstream dependency {Dependency} failed with status {StatusCode} TraceId={TraceId}",
+            serviceName,
+            (int)response.StatusCode,
+            System.Diagnostics.Activity.Current?.TraceId.ToString());
 
         return ((int)response.StatusCode, message);
     }
@@ -45,8 +49,12 @@ public class ProxyExceptionHandler : IProxyExceptionHandler
     public (int StatusCode, string Message) HandleException(string serviceName, Exception ex)
     {
         var message = $"Ошибка обращения к сервису {serviceName}: {GetUserFriendlyMessage(ex)}";
-        
-        _logger.LogError(ex, "Exception calling {Service}", serviceName);
+
+        _logger.LogError(
+            "Downstream dependency {Dependency} failed with category {ErrorCategory} TraceId={TraceId}",
+            serviceName,
+            GetErrorCategory(ex),
+            System.Diagnostics.Activity.Current?.TraceId.ToString());
         
         return (500, message);
     }
@@ -61,8 +69,19 @@ public class ProxyExceptionHandler : IProxyExceptionHandler
             HttpRequestException => "Не удалось подключиться к сервису. Проверьте доступность сервиса",
             TimeoutException => "Превышено время ожидания ответа от сервиса",
             System.Net.Sockets.SocketException => "Ошибка сети при обращении к сервису",
-            OperationCanceledException => "Запрос отменён (таймаут)",
-            _ => ex.Message
+            OperationCanceledException { InnerException: TimeoutException } => "Превышено время ожидания ответа от сервиса",
+            OperationCanceledException => "Запрос отменён",
+            _ => "Произошла ошибка при обращении к сервису"
         };
     }
+
+    private static string GetErrorCategory(Exception exception) => exception switch
+    {
+        TimeoutException => "Timeout",
+        OperationCanceledException { InnerException: TimeoutException } => "Timeout",
+        OperationCanceledException => "Canceled",
+        HttpRequestException => "HttpRequest",
+        System.Net.Sockets.SocketException => "Network",
+        _ => "Unexpected"
+    };
 }

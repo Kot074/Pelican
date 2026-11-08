@@ -51,7 +51,7 @@ public class LogService : ILogService
         var logs = new List<LogEntry>();
 
         // Формируем имя файла логов для указанной даты
-        var logFileName = $"log_{date:yyyyMMdd}.txt";
+        var logFileName = $"log-{date:yyyyMMdd}.txt";
         var logFilePath = Path.Combine(_logFilePath, logFileName);
 
         if (!File.Exists(logFilePath))
@@ -91,7 +91,7 @@ public class LogService : ILogService
 
     public async Task<byte[]> GetLogFileAsync(DateTime date)
     {
-        var logFileName = $"log_{date:yyyyMMdd}.txt";
+        var logFileName = $"log-{date:yyyyMMdd}.txt";
         var logFilePath = Path.Combine(_logFilePath, logFileName);
 
         if (!File.Exists(logFilePath))

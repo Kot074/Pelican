@@ -84,6 +84,26 @@ public sealed class ToolsUploadContractTests : IClassFixture<ToolsUploadApplicat
         Assert.Equal((int)HttpStatusCode.BadGateway, body.RootElement.GetProperty("status").GetInt32());
         Assert.Contains("502", body.RootElement.GetProperty("error").GetString(), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task BannersNeverExposeDownstreamErrorBody()
+    {
+        using var response = await _client.GetAsync("/api/banners?side=74");
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.DoesNotContain("proxy-test-error", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ArchiveFailureNeverExposesDownstreamErrorBody()
+    {
+        using var response = await _client.GetAsync("/api/archive/categories");
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.InternalServerError, response.StatusCode);
+        Assert.DoesNotContain("proxy-test-error", body, StringComparison.Ordinal);
+    }
+
 }
 
 public sealed class ToolsUploadApplicationFactory : WebApplicationFactory<Program>

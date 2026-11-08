@@ -40,7 +40,7 @@ public class FileNamesController : ControllerBase
     public async Task<IActionResult> Create([FromBody] FileNameCreateDto dto)
     {
         var name = await _repository.CreateAsync(dto.Name, HttpContext.RequestAborted);
-        _logger.LogInformation("File name created: {Id} - {Name}", name.Id, name.Name);
+        _logger.LogInformation("File name created: {Id}", name.Id);
         return CreatedAtAction(nameof(GetById), new { id = name.Id }, name);
     }
 
@@ -57,7 +57,7 @@ public class FileNamesController : ControllerBase
             return NotFound();
         }
 
-        _logger.LogInformation("File name updated: {Id} - {Name}", name.Id, name.Name);
+        _logger.LogInformation("File name updated: {Id}", name.Id);
         return Ok(name);
     }
 

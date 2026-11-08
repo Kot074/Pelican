@@ -77,6 +77,7 @@ builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
+app.UseMiddleware<Pelican.EventEditor.Common.RequestDiagnosticsMiddleware>();
 app.UseCors("PelicanPolicy");
 app.UseMiddleware<JwtAuthorizationMiddleware>();
 if (app.Environment.IsDevelopment())

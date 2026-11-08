@@ -44,7 +44,7 @@ public class JwtValidationService : IJwtValidationService
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Error validating JWT token");
+            _logger.LogError("Error validating JWT token; error type {ErrorType}", ex.GetType().Name);
             return null;
         }
     }

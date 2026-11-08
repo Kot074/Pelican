@@ -44,7 +44,8 @@ public class RibController : ControllerBase
         var backupResult = await BackupCurrentRibAsync(cancellationToken);
         if (!backupResult.Success)
         {
-            _logger.LogWarning("Pelican.Proxy failed to back up the current RIB");
+            _logger.LogWarning("Pelican.Proxy RIB backup stage failed; TraceId={TraceId}",
+                System.Diagnostics.Activity.Current?.TraceId.ToString());
             return StatusCode(StatusCodes.Status502BadGateway, new { error = backupResult.Error });
         }
 
@@ -61,9 +62,9 @@ public class RibController : ControllerBase
         using var response = await _ftpClient.SendAsync(request, cancellationToken);
         if (!response.IsSuccessStatusCode)
         {
-            var error = await response.Content.ReadAsStringAsync(cancellationToken);
-            _logger.LogWarning("Pelican.Proxy upload of RIB failed with HTTP {StatusCode}", (int)response.StatusCode);
-            return StatusCode((int)response.StatusCode, new { error });
+            _logger.LogWarning("Pelican.Proxy RIB upload failed with HTTP {StatusCode} TraceId={TraceId}",
+                (int)response.StatusCode, System.Diagnostics.Activity.Current?.TraceId.ToString());
+            return StatusCode((int)response.StatusCode, new { error = "Failed to upload RIB file" });
         }
 
         _logger.LogInformation("RIB PDF uploaded successfully; FileSize={FileSize}", file.Length);
@@ -91,7 +92,8 @@ public class RibController : ControllerBase
 
             if (!downloadResponse.IsSuccessStatusCode)
             {
-                _logger.LogWarning("Pelican.Proxy download of the current RIB failed with HTTP {StatusCode}", (int)downloadResponse.StatusCode);
+                _logger.LogWarning("Pelican.Proxy RIB backup download failed with HTTP {StatusCode} TraceId={TraceId}",
+                    (int)downloadResponse.StatusCode, System.Diagnostics.Activity.Current?.TraceId.ToString());
                 return (false, await GetFtpErrorAsync(downloadResponse, cancellationToken));
             }
 
@@ -107,7 +109,8 @@ public class RibController : ControllerBase
             using var backupResponse = await _ftpClient.SendAsync(backupRequest, cancellationToken);
             if (!backupResponse.IsSuccessStatusCode)
             {
-                _logger.LogWarning("Pelican.Proxy backup upload of the current RIB failed with HTTP {StatusCode}", (int)backupResponse.StatusCode);
+                _logger.LogWarning("Pelican.Proxy RIB backup upload failed with HTTP {StatusCode} TraceId={TraceId}",
+                    (int)backupResponse.StatusCode, System.Diagnostics.Activity.Current?.TraceId.ToString());
                 return (false, await GetFtpErrorAsync(backupResponse, cancellationToken));
             }
 
@@ -115,8 +118,15 @@ public class RibController : ControllerBase
         }
         catch (HttpRequestException exception)
         {
-            _logger.LogError(exception, "Pelican.Proxy request failed while backing up the current RIB");
-            return (false, exception.Message);
+            _logger.LogError("Pelican.Proxy RIB backup failed with category HttpRequest, type {ErrorType}, TraceId={TraceId}",
+                exception.GetType().Name, System.Diagnostics.Activity.Current?.TraceId.ToString());
+            return (false, "Failed to back up the current RIB file");
+        }
+        catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
+        {
+            _logger.LogError("Pelican.Proxy RIB backup failed with category Timeout, type {ErrorType}, TraceId={TraceId}",
+                exception.GetType().Name, System.Diagnostics.Activity.Current?.TraceId.ToString());
+            return (false, "Failed to back up the current RIB file");
         }
     }
 
@@ -132,9 +142,6 @@ public class RibController : ControllerBase
         HttpResponseMessage response,
         CancellationToken cancellationToken)
     {
-        var details = await response.Content.ReadAsStringAsync(cancellationToken);
-        return string.IsNullOrWhiteSpace(details)
-            ? "Failed to save the previous RIB file"
-            : details;
+        return "Failed to save the previous RIB file";
     }
 }

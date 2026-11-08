@@ -65,6 +65,7 @@ public abstract class ProxyControllerBase : ControllerBase
             return NotFound();
 
         var (statusCode, message) = _exceptionHandler.HandleProxyError(_proxyServiceName, response);
+        response.Dispose();
         return StatusCode(statusCode, message);
     }
 
@@ -104,7 +105,7 @@ public abstract class ProxyControllerBase : ControllerBase
         {
             var client = CreateProxyClient();
             var request = CreateProxyRequest(endpoint);
-            var response = await client.SendAsync(request);
+            var response = await client.SendAsync(request, HttpContext.RequestAborted);
             if (response.IsSuccessStatusCode)
             {
                 var items = await response.Content.ReadFromJsonAsync<List<SimpleItemDto>>();
@@ -119,7 +120,13 @@ public abstract class ProxyControllerBase : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Error fetching data from {Endpoint}", endpoint);
+            if (ex is OperationCanceledException && HttpContext.RequestAborted.IsCancellationRequested)
+            {
+                throw;
+            }
+
+            _logger.LogWarning("Failed to fetch lookup data from Pelican.Proxy; error category {ErrorCategory}",
+                ex is OperationCanceledException ? "Timeout" : ex.GetType().Name);
         }
         return dict;
     }

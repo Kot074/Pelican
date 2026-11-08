@@ -184,8 +184,9 @@ public sealed class OrganizingCommitteeController(IHttpClientFactory httpClientF
 
     private async Task<IActionResult> MapProxyErrorAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
-        var details = await response.Content.ReadAsStringAsync(cancellationToken);
-            logger.LogWarning("Pelican.Proxy request failed with HTTP {StatusCode}", (int)response.StatusCode);
+        logger.LogWarning("Pelican.Proxy organizing committee request failed with HTTP {StatusCode} TraceId={TraceId}",
+            (int)response.StatusCode,
+            System.Diagnostics.Activity.Current?.TraceId.ToString());
         return StatusCode((int)response.StatusCode, new { error = "Ошибка при обращении к прокси-сервису" });
     }
 

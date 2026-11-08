@@ -4,13 +4,14 @@ OpenSpec is the source of truth for every planned change to project files. Follo
 
 ## Starting work
 
-1. Read the repository's `AGENTS.md`, applicable `rules/*.md` (including `rules/skill-composition.md` for cross-domain tasks), and applicable `skills/*.md` before analyzing implementation.
+1. Read the repository's `AGENTS.md`, applicable `rules/*.md` (including `rules/skill-composition.md`), and applicable `skills/*.md` before analyzing implementation.
 2. Read relevant current specs under `openspec/specs/`, project documentation, and code.
-3. For every requested project-file change, create an OpenSpec change under `openspec/changes/<kebab-case-name>/` before editing files, using the `spec-driven` workflow: `proposal.md`, relevant `specs/<capability>/spec.md` deltas, `design.md` when there are meaningful design decisions, and `tasks.md`. A single change may cover related files in one initiative; routine commits of work already tracked by an active change do not require a new change.
+3. For every requested project-file change, create or update an OpenSpec change under `openspec/changes/<kebab-case-name>/` before editing project files. In Codex, the main agent must start `pelican_coordinator` before the first edit. The coordinator prepares the task branch and worktree under `rules/skill-composition.md` and alone creates or updates the shared change. Use the `spec-driven` workflow with `proposal.md`, relevant `specs/<capability>/spec.md` deltas, `design.md` when there are meaningful design decisions, and `tasks.md`. A single change may cover related files in one initiative. Routine commits of work already tracked by an active change do not require a new change.
 4. Discuss/confirm material ambiguities before implementation. Do not treat proposal as authorization for production deploy, external publication, destructive actions, or other actions requiring explicit permission under project rules.
-5. Implement against the change artifacts and mark tasks complete only when verified. For cross-domain tasks, compose skills by file ownership under `rules/skill-composition.md`; hand off defects to their owning skill without allowing one skill to edit another domain's files. A deployment workflow may resume after the owner completes and verifies the fix, within the originally authorized target.
+5. Implement against the change artifacts and mark tasks complete based on verified results. In Codex, the main agent must delegate implementation to the subagents assigned by file ownership under `rules/skill-composition.md` and forward their reports to the coordinator, who owns task updates. Hand off defects to their owners. A deployment workflow may resume after the owner completes and verifies the fix, within the originally authorized target.
 6. Run applicable builds/tests and report actual results. Do not claim success for checks not run.
-7. Archive only after implementation and required user validation are complete. Use `openspec archive <change-name>` and inspect the generated specs/archive diff.
+7. Archive the change after implementation, required checks, and required user validation are complete. In Codex, the coordinator owns this step. Use `openspec archive <change-name>` and inspect the generated specs/archive diff.
+8. In Codex, after archiving, the coordinator commits the task worktree changes, merges the branch into local `master`, and verifies the result under `rules/skill-composition.md`, subject to user limits, access, and required checks.
 
 ## Scope and specs
 

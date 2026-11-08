@@ -61,22 +61,46 @@ public class BannersService : IBannersService
             return await successHandler(response);
         }
 
-        var errorContent = await response.Content.ReadAsStringAsync();
-        var statusCode = (int)response.StatusCode;
-        var errorMessage = $"External service error: {(int)response.StatusCode} {response.ReasonPhrase ?? "Unknown"}";
+        _logger.Error(
+            "Downstream dependency Pelican.Proxy failed with status {StatusCode} TraceId={TraceId}",
+            (int)response.StatusCode,
+            System.Diagnostics.Activity.Current?.TraceId.ToString());
+        var errorMessage = $"External service request failed with status {(int)response.StatusCode}.";
 
         throw new HttpRequestException(errorMessage, null, response.StatusCode);
+    }
+
+    private async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, string operation)
+    {
+        try
+        {
+            return await _httpClient.SendAsync(request, _httpContextAccessor.HttpContext?.RequestAborted ?? CancellationToken.None);
+        }
+        catch (OperationCanceledException) when (_httpContextAccessor.HttpContext?.RequestAborted.IsCancellationRequested == true)
+        {
+            throw;
+        }
+        catch (Exception exception)
+        {
+            _logger.Error(
+                "Pelican.Proxy failed during {Operation} with category {ErrorCategory}, type {ErrorType}, TraceId={TraceId}",
+                operation,
+                exception is OperationCanceledException ? "Timeout" : exception is HttpRequestException ? "HttpRequest" : "Unexpected",
+                exception.GetType().Name,
+                System.Diagnostics.Activity.Current?.TraceId.ToString());
+            throw;
+        }
     }
 
     public async Task<List<BannerDto>> GetBannersAsync(int side)
     {
         var correlationId = _httpContextAccessor.HttpContext?.Items["CorrelationId"]?.ToString() ?? "unknown";
-        _logger.Information("[{CorrelationId}] Getting banners for side: {Side}", correlationId, side);
+        _logger.Information("[{CorrelationId}] Getting banners for side {Side}", correlationId, side);
         
         var request = new HttpRequestMessage(HttpMethod.Get, $"/api/banners?side={side}");
         AddAuthHeader(request);
 
-        var response = await _httpClient.SendAsync(request);
+        var response = await SendAsync(request, "get banners");
         return await HandleResponseAsync(response, async r =>
         {
             var banners = await r.Content.ReadFromJsonAsync<List<BannerDto>>();
@@ -93,7 +117,7 @@ public class BannersService : IBannersService
         var request = new HttpRequestMessage(HttpMethod.Get, $"/api/banners/{id}");
         AddAuthHeader(request);
 
-        var response = await _httpClient.SendAsync(request);
+        var response = await SendAsync(request, "get banner");
         if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
             _logger.Warning("[{CorrelationId}] Banner not found: {Id}", correlationId, id);
@@ -105,13 +129,13 @@ public class BannersService : IBannersService
     public async Task<BannerDto> CreateBannerAsync(BannerCreateDto dto)
     {
         var correlationId = _httpContextAccessor.HttpContext?.Items["CorrelationId"]?.ToString() ?? "unknown";
-        _logger.Information("[{CorrelationId}] Creating new banner", correlationId);
+        _logger.Information("[{CorrelationId}] Creating new banner on side {Side}", correlationId, dto.Side);
         
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/banners");
         AddAuthHeader(request);
         request.Content = new StringContent(System.Text.Json.JsonSerializer.Serialize(dto), System.Text.Encoding.UTF8, "application/json");
 
-        var response = await _httpClient.SendAsync(request);
+        var response = await SendAsync(request, "create banner");
         var result = await HandleResponseAsync(response, r => r.Content.ReadFromJsonAsync<BannerDto>());
         return result!;
     }
@@ -125,7 +149,7 @@ public class BannersService : IBannersService
         AddAuthHeader(request);
         request.Content = new StringContent(System.Text.Json.JsonSerializer.Serialize(dto), System.Text.Encoding.UTF8, "application/json");
 
-        var response = await _httpClient.SendAsync(request);
+        var response = await SendAsync(request, "update banner");
         if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
             _logger.Warning("[{CorrelationId}] Banner not found for update: {Id}", correlationId, id);
@@ -152,15 +176,15 @@ public class BannersService : IBannersService
             var oldSide = existingBanner.Side;
             var newSide = dto.Side.Value;
             
-            _logger.Information("[{CorrelationId}] Side change detected: {OldSide} -> {NewSide} for banner {Id}", 
+        _logger.Information("[{CorrelationId}] Side change detected: {OldSide} -> {NewSide} for banner {Id}",
                 correlationId, oldSide, newSide, id);
             
             // 3. Удалить афишу со старой стороны
             var deleted = await DeleteBannerAsync(id);
             if (!deleted)
             {
-                _logger.Error("[{CorrelationId}] Failed to delete banner from old side: {Id}", correlationId, id);
-                throw new InvalidOperationException($"Failed to delete banner from side {oldSide}");
+                _logger.Error("[{CorrelationId}] Banner side move stopped before creation because deletion failed for banner {Id}", correlationId, id);
+                throw new InvalidOperationException("Failed to delete banner from the previous side");
             }
             
             // 4. Создать новую афишу на новой стороне с обновлёнными данными
@@ -174,12 +198,19 @@ public class BannersService : IBannersService
                 EndDate: dto.EndDate ?? existingBanner.EndDate
             );
             
-            var newBanner = await CreateBannerAsync(createDto);
-            
-            _logger.Information("[{CorrelationId}] Banner moved from side {OldSide} to {NewSide}", 
-                correlationId, oldSide, newSide);
-            
-            return newBanner;
+            try
+            {
+                var newBanner = await CreateBannerAsync(createDto);
+                _logger.Information("[{CorrelationId}] Banner moved from side {OldSide} to {NewSide}",
+                    correlationId, oldSide, newSide);
+                return newBanner;
+            }
+            catch (Exception exception)
+            {
+                _logger.Error("[{CorrelationId}] Banner side move failed after deleting original banner {Id}; new side {NewSide}; error type {ErrorType}",
+                    correlationId, id, newSide, exception.GetType().Name);
+                throw;
+            }
         }
         
         // 5. Если сторона не изменилась — обычное обновление
@@ -195,7 +226,7 @@ public class BannersService : IBannersService
         var request = new HttpRequestMessage(HttpMethod.Delete, $"/api/banners/{id}");
         AddAuthHeader(request);
 
-        var response = await _httpClient.SendAsync(request);
+        var response = await SendAsync(request, "delete banner");
         if (response.StatusCode == System.Net.HttpStatusCode.NotFound)
         {
             _logger.Warning("[{CorrelationId}] Banner not found for deletion: {Id}", correlationId, id);
@@ -213,7 +244,7 @@ public class BannersService : IBannersService
         var request = new HttpRequestMessage(HttpMethod.Post, "/api/banners/migrate");
         AddAuthHeader(request);
 
-        var response = await _httpClient.SendAsync(request);
+        var response = await SendAsync(request, "migrate banners");
         var count = await HandleResponseAsync(response, r => r.Content.ReadFromJsonAsync<int>()!);
         
         _logger.Information("[{CorrelationId}] Migration completed: {Count} banners migrated", correlationId, count);

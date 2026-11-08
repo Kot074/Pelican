@@ -48,6 +48,7 @@ public class FtpUploadService : IFtpUploadService
     private readonly string _jwtToken;
     private readonly IProxyExceptionHandler _exceptionHandler;
     private readonly FtpSettings _settings;
+    private readonly IHttpContextAccessor _contextAccessor;
 
     public FtpUploadService(
         IHttpClientFactory httpClientFactory,
@@ -58,6 +59,7 @@ public class FtpUploadService : IFtpUploadService
     {
         _httpClient = httpClientFactory.CreateClient("ProxyService");
         _logger = logger;
+        _contextAccessor = contextAccessor;
         _exceptionHandler = exceptionHandler;
         _settings = settings.Value;
 
@@ -70,6 +72,7 @@ public class FtpUploadService : IFtpUploadService
 
     public async Task<string> UploadFileAsync(byte[] fileBytes, string fileName, DateTime uploadDate)
     {
+        var stage = "prepare";
         try
         {
             var normalizedName = NormalizeFileName(fileName);
@@ -87,20 +90,35 @@ public class FtpUploadService : IFtpUploadService
                 request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _jwtToken);
             }
 
-            var response = await _httpClient.SendAsync(request);
+            stage = "Pelican.Proxy upload";
+            using var requestToSend = request;
+            using var response = await _httpClient.SendAsync(
+                requestToSend,
+                _contextAccessor.HttpContext?.RequestAborted ?? CancellationToken.None);
             if (response.IsSuccessStatusCode)
             {
                 return remotePath;
             }
 
-            var errorContent = await response.Content.ReadAsStringAsync();
-            var (statusCode, message) = _exceptionHandler.HandleProxyError("Pelican.Proxy", response);
-            throw new InvalidOperationException(message);
+            _logger.LogError("{Dependency} failed during {Operation} with HTTP {StatusCode} TraceId={TraceId}",
+                "Pelican.Proxy", stage, (int)response.StatusCode, System.Diagnostics.Activity.Current?.TraceId.ToString());
+            throw new HttpRequestException("Pelican.Proxy file upload failed.", null, response.StatusCode);
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (_contextAccessor.HttpContext?.RequestAborted.IsCancellationRequested == true)
         {
-            var (statusCode, message) = _exceptionHandler.HandleException("Pelican.Proxy", ex);
-            throw new InvalidOperationException(message);
+            throw;
+        }
+        catch (OperationCanceledException exception)
+        {
+            _logger.LogError("{Dependency} timed out during {Operation}; error type {ErrorType} TraceId={TraceId}",
+                "Pelican.Proxy", stage, exception.GetType().Name, System.Diagnostics.Activity.Current?.TraceId.ToString());
+            throw;
+        }
+        catch (HttpRequestException exception)
+        {
+            _logger.LogError("{Dependency} failed during {Operation} with category HttpRequest, type {ErrorType} TraceId={TraceId}",
+                "Pelican.Proxy", stage, exception.GetType().Name, System.Diagnostics.Activity.Current?.TraceId.ToString());
+            throw;
         }
     }
 

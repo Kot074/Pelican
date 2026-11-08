@@ -37,9 +37,13 @@ public class ArchiveController : ControllerBase
             
             return Ok(categories);
         }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
-            _logger.Error(ex, "[{CorrelationId}] Error getting categories for section 33", correlationId);
+            _logger.Error("[{CorrelationId}] Archive category lookup failed; error type {ErrorType}", correlationId, ex.GetType().Name);
             return StatusCode(500, new { error = "Failed to get categories", status = 500 });
         }
     }
@@ -60,7 +64,7 @@ public class ArchiveController : ControllerBase
                 return BadRequest(new { error = "Title is required", status = 400 });
             }
             
-            _logger.Information("[{CorrelationId}] Creating category: {Title}", correlationId, request.Title);
+            _logger.Information("[{CorrelationId}] Creating archive category", correlationId);
             
             var category = await _archiveService.CreateCategoryAsync(request.Title);
             
@@ -70,7 +74,7 @@ public class ArchiveController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, "[{CorrelationId}] Error creating category: {Title}", correlationId, request.Title);
+            _logger.Error("[{CorrelationId}] Archive category creation failed; error type {ErrorType}", correlationId, ex.GetType().Name);
             return StatusCode(500, new { error = "Failed to create category", status = 500 });
         }
     }
@@ -95,7 +99,7 @@ public class ArchiveController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, "[{CorrelationId}] Error deleting category: {CategoryId}", correlationId, categoryId);
+            _logger.Error("[{CorrelationId}] Archive category deletion failed for {CategoryId}; error type {ErrorType}", correlationId, categoryId, ex.GetType().Name);
             return StatusCode(500, new { error = "Failed to delete category", status = 500 });
         }
     }
@@ -120,7 +124,7 @@ public class ArchiveController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, "[{CorrelationId}] Error getting content items for category: {CategoryId}", correlationId, categoryId);
+            _logger.Error("[{CorrelationId}] Archive content lookup failed for category {CategoryId}; error type {ErrorType}", correlationId, categoryId, ex.GetType().Name);
             return StatusCode(500, new { error = "Failed to get content items", status = 500 });
         }
     }
@@ -141,8 +145,8 @@ public class ArchiveController : ControllerBase
                 return BadRequest(new { error = "EventType is required", status = 400 });
             }
             
-            _logger.Information("[{CorrelationId}] Adding event to content: {ContentId}, Type: {EventType}", 
-                correlationId, request.ContentId, request.EventType);
+            _logger.Information("[{CorrelationId}] Adding event to archive content item {ContentId}",
+                correlationId, request.ContentId);
             
             var contentItem = await _archiveService.AddEventToContentAsync(
                 request.ContentId, 
@@ -158,7 +162,7 @@ public class ArchiveController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, "[{CorrelationId}] Error adding event to content: {ContentId}", correlationId, request.ContentId);
+            _logger.Error("[{CorrelationId}] Archive event addition failed for content {ContentId}; error type {ErrorType}", correlationId, request.ContentId, ex.GetType().Name);
             return StatusCode(500, new { error = "Failed to add event", status = 500 });
         }
     }
@@ -179,8 +183,8 @@ public class ArchiveController : ControllerBase
                 return BadRequest(new { error = "Title is required", status = 400 });
             }
             
-            _logger.Information("[{CorrelationId}] Creating content item: {Title} for category: {CatId}", 
-                correlationId, request.Title, request.CatId);
+            _logger.Information("[{CorrelationId}] Creating archive content item for category {CatId}",
+                correlationId, request.CatId);
             
             var item = await _archiveService.CreateContentItemAsync(request.Title, request.CatId);
             
@@ -190,7 +194,7 @@ public class ArchiveController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, "[{CorrelationId}] Error creating content item: {Title}", correlationId, request.Title);
+            _logger.Error("[{CorrelationId}] Archive content item creation failed; error type {ErrorType}", correlationId, ex.GetType().Name);
             return StatusCode(500, new { error = "Failed to create content item", status = 500 });
         }
     }
@@ -215,7 +219,7 @@ public class ArchiveController : ControllerBase
         }
         catch (Exception ex)
         {
-            _logger.Error(ex, "[{CorrelationId}] Error deleting content item: {ContentId}", correlationId, contentId);
+            _logger.Error("[{CorrelationId}] Archive content item deletion failed for {ContentId}; error type {ErrorType}", correlationId, contentId, ex.GetType().Name);
             return StatusCode(500, new { error = "Failed to delete content item", status = 500 });
         }
     }

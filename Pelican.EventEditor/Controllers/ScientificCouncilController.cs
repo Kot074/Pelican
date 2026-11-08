@@ -136,7 +136,7 @@ public sealed class ScientificCouncilController(IHttpClientFactory httpClientFac
         }
         catch (FormatException exception)
         {
-            logger.LogWarning(exception, "Invalid Научный совет HTML content for year record {YearId}", yearId);
+            logger.LogWarning("Invalid Научный совет HTML content for year record {YearId}; error type {ErrorType}", yearId, exception.GetType().Name);
             return BadRequest(new { error = "Содержимое года содержит некорректную HTML-разметку протоколов" });
         }
     }
@@ -457,9 +457,9 @@ public sealed class ScientificCouncilController(IHttpClientFactory httpClientFac
 
     private async Task<IActionResult> MapProxyErrorAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {
-        var details = await response.Content.ReadAsStringAsync(cancellationToken);
-                logger.LogWarning("Pelican.Proxy request failed with HTTP {StatusCode}", (int)response.StatusCode);
-        return StatusCode((int)response.StatusCode, new { error = string.IsNullOrWhiteSpace(details) ? "Upstream service request failed" : details });
+        logger.LogWarning("Pelican.Proxy scientific council request failed with HTTP {StatusCode} TraceId={TraceId}",
+            (int)response.StatusCode, System.Diagnostics.Activity.Current?.TraceId.ToString());
+        return StatusCode((int)response.StatusCode, new { error = "Upstream service request failed" });
     }
 
     private static string NormalizeFileName(string fileName)

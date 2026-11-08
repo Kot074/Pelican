@@ -8,6 +8,8 @@ using Microsoft.AspNetCore.Routing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Logging;
+using Pelican.EventEditor.Common;
 using Xunit;
 
 namespace Pelican.EventEditor.Tests;
@@ -16,6 +18,7 @@ public sealed class InfoAuthorizationTests : IClassFixture<EventEditorApplicatio
 {
     private readonly HttpClient _client;
     private readonly EventEditorApplicationFactory _factory;
+    private static readonly SemaphoreSlim UsersHandlerLock = new(1, 1);
 
     public InfoAuthorizationTests(EventEditorApplicationFactory factory)
     {
@@ -61,6 +64,77 @@ public sealed class InfoAuthorizationTests : IClassFixture<EventEditorApplicatio
         using var response = await _client.SendAsync(new HttpRequestMessage(new HttpMethod(method), path));
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task MissingBearerTokenRejectionProducesSafeRequestDiagnostics()
+    {
+        using var response = await _client.GetAsync("/api/events?secret=must-not-be-logged");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        var entries = _factory.LogProvider.Entries.ToArray();
+        Assert.Contains(entries, entry => entry.Message.Contains("GET api/Events", StringComparison.Ordinal) &&
+            entry.Message.Contains("StatusCode=401", StringComparison.Ordinal));
+        Assert.DoesNotContain("must-not-be-logged", string.Join(Environment.NewLine, entries.Select(entry => entry.Message)), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task BearerTokenValidationTimeoutReturnsServiceUnavailableWithoutLeakingExceptionText()
+    {
+        await UsersHandlerLock.WaitAsync();
+        _factory.UsersHandler.Mode = UsersHandlerMode.Timeout;
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/events");
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "users-timeout-token");
+            using var response = await _client.SendAsync(request);
+            var diagnosticMessages = string.Join(Environment.NewLine, _factory.AuthorizationLogProvider.Entries.Select(entry => entry.Message));
+
+            Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
+            Assert.DoesNotContain("users-sensitive-timeout-message", diagnosticMessages, StringComparison.Ordinal);
+            Assert.DoesNotContain("users-timeout-token", diagnosticMessages, StringComparison.Ordinal);
+        }
+        finally
+        {
+            _factory.UsersHandler.Mode = UsersHandlerMode.Success;
+            UsersHandlerLock.Release();
+        }
+    }
+
+    [Fact]
+    public async Task BearerTokenValidationClientCancellationIsNotReportedAsTimeout()
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/events");
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "users-cancel-token");
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => _client.SendAsync(request, cancellation.Token));
+        var diagnosticMessages = string.Join(Environment.NewLine, _factory.AuthorizationLogProvider.Entries.Select(entry => entry.Message));
+        Assert.DoesNotContain("category Timeout", diagnosticMessages, StringComparison.Ordinal);
+        Assert.DoesNotContain("users-cancel-token", diagnosticMessages, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task BearerTokenValidationDownstreamFailureReturnsUnauthorizedAndDoesNotLogResponseBody()
+    {
+        await UsersHandlerLock.WaitAsync();
+        _factory.UsersHandler.Mode = UsersHandlerMode.Failure;
+        try
+        {
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/events");
+            request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", "users-failure-token");
+            using var response = await _client.SendAsync(request);
+            var diagnosticMessages = string.Join(Environment.NewLine, _factory.AuthorizationLogProvider.Entries.Select(entry => entry.Message));
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+            Assert.DoesNotContain("users-downstream-secret", diagnosticMessages, StringComparison.Ordinal);
+            Assert.DoesNotContain("users-failure-token", diagnosticMessages, StringComparison.Ordinal);
+        }
+        finally
+        {
+            _factory.UsersHandler.Mode = UsersHandlerMode.Success;
+            UsersHandlerLock.Release();
+        }
     }
 
     [Theory]
@@ -131,6 +205,10 @@ public sealed class InfoAuthorizationTests : IClassFixture<EventEditorApplicatio
 
 public sealed class EventEditorApplicationFactory : WebApplicationFactory<Program>
 {
+    public EventEditorTestLogProvider LogProvider { get; } = new();
+    public EventEditorTestLogProvider AuthorizationLogProvider { get; } = new();
+    public SuccessfulUsersHandler UsersHandler { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -142,17 +220,69 @@ public sealed class EventEditorApplicationFactory : WebApplicationFactory<Progra
             }));
         builder.ConfigureServices(services =>
         {
+            services.AddLogging();
+            services.AddSingleton<ILogger<RequestDiagnosticsMiddleware>>(
+                _ => new EventEditorTestLogger<RequestDiagnosticsMiddleware>(LogProvider.Entries));
+            services.AddSingleton<ILogger<JwtAuthorizationMiddleware>>(
+                _ => new EventEditorTestLogger<JwtAuthorizationMiddleware>(AuthorizationLogProvider.Entries));
             services.RemoveAll<IServer>();
-            services.AddHttpClient("UsersService").ConfigurePrimaryHttpMessageHandler(() => new SuccessfulUsersHandler());
+            services.AddHttpClient("UsersService").ConfigurePrimaryHttpMessageHandler(() => UsersHandler);
         });
     }
 }
 
-internal sealed class SuccessfulUsersHandler : HttpMessageHandler
+public sealed class EventEditorTestLogProvider : ILoggerProvider
 {
-    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-        Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+    public System.Collections.Concurrent.ConcurrentQueue<EventEditorTestLogEntry> Entries { get; } = new();
+
+    public ILogger CreateLogger(string categoryName) => new EventEditorTestLogger<object>(Entries);
+
+    public void Dispose()
+    {
+    }
+}
+
+public sealed record EventEditorTestLogEntry(LogLevel Level, string Message, IReadOnlyList<KeyValuePair<string, object?>> Properties);
+
+internal sealed class EventEditorTestLogger<TCategory>(System.Collections.Concurrent.ConcurrentQueue<EventEditorTestLogEntry> entries) : ILogger<TCategory>
+{
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+    public bool IsEnabled(LogLevel logLevel) => logLevel >= LogLevel.Information;
+
+    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter)
+    {
+        if (!IsEnabled(logLevel))
         {
-            Content = new StringContent("{}", Encoding.UTF8, "application/json")
-        });
+            return;
+        }
+
+        var properties = state is IEnumerable<KeyValuePair<string, object?>> values ? values.ToArray() : [];
+        entries.Enqueue(new EventEditorTestLogEntry(logLevel, formatter(state, exception), properties));
+    }
+}
+
+public enum UsersHandlerMode
+{
+    Success,
+    Timeout,
+    Failure
+}
+
+public sealed class SuccessfulUsersHandler : HttpMessageHandler
+{
+    public UsersHandlerMode Mode { get; set; }
+
+    protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
+        Mode == UsersHandlerMode.Timeout
+            ? Task.FromException<HttpResponseMessage>(new TaskCanceledException(
+                "users-sensitive-timeout-message", new TimeoutException("users-sensitive-timeout-message")))
+            : Mode == UsersHandlerMode.Failure
+                ? Task.FromResult(new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                {
+                    Content = new StringContent("users-downstream-secret")
+                })
+            : Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("{}", Encoding.UTF8, "application/json")
+            });
 }

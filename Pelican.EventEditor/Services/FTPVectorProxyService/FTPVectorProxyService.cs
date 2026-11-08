@@ -54,9 +54,9 @@ public class ProxyFileService : IProxyFileService
     public async Task<string> UploadFileAsync(Stream fileStream, string remotePath)
     {
         var correlationId = _httpContextAccessor.HttpContext?.Items["CorrelationId"]?.ToString() ?? "unknown";
-        _logger.Information("[{CorrelationId}] Uploading file to FTP: {RemotePath}", correlationId, remotePath);
+        _logger.Information("[{CorrelationId}] FTP upload started", correlationId);
         
-        var request = new HttpRequestMessage(HttpMethod.Post, $"/api/files?path={remotePath}");
+        using var request = new HttpRequestMessage(HttpMethod.Post, $"/api/files?path={Uri.EscapeDataString(remotePath)}");
         
         var token = GetAuthToken();
         if (!string.IsNullOrEmpty(token))
@@ -69,26 +69,33 @@ public class ProxyFileService : IProxyFileService
 
         try
         {
-            var response = await _httpClient.SendAsync(request);
+            using var response = await _httpClient.SendAsync(request, _httpContextAccessor.HttpContext?.RequestAborted ?? CancellationToken.None);
             
             if (response.IsSuccessStatusCode)
             {
-                _logger.Information("[{CorrelationId}] File uploaded successfully: {RemotePath}", correlationId, remotePath);
+                _logger.Information("[{CorrelationId}] FTP upload completed", correlationId);
                 return remotePath;
             }
             
-            var errorContent = await response.Content.ReadAsStringAsync();
-            _logger.Error("[{CorrelationId}] FTP upload failed: {StatusCode} - {Error}", correlationId, response.StatusCode, errorContent);
-            throw new HttpRequestException($"FTP upload failed: {(int)response.StatusCode} {response.ReasonPhrase}");
+            throw new HttpRequestException($"Pelican.Proxy FTP upload failed with status {(int)response.StatusCode}.", null, response.StatusCode);
         }
-        catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException)
+        catch (OperationCanceledException) when (_httpContextAccessor.HttpContext?.RequestAborted.IsCancellationRequested == true)
         {
-            _logger.Error(ex, "[{CorrelationId}] Timeout uploading file to FTP: {RemotePath}", correlationId, remotePath);
             throw;
         }
-        catch (HttpRequestException ex)
+        catch (OperationCanceledException exception)
         {
-            _logger.Error(ex, "[{CorrelationId}] HTTP error uploading file to FTP: {RemotePath}", correlationId, remotePath);
+            _logger.Error("[{CorrelationId}] Pelican.Proxy FTP upload failed with category Timeout and type {ErrorType} TraceId={TraceId}",
+                correlationId, exception.GetType().Name, System.Diagnostics.Activity.Current?.TraceId.ToString());
+            throw;
+        }
+        catch (HttpRequestException exception)
+        {
+            _logger.Error("[{CorrelationId}] Pelican.Proxy FTP upload failed with category {ErrorCategory} and type {ErrorType} TraceId={TraceId}",
+                correlationId,
+                exception.StatusCode.HasValue ? "HttpStatus" : "HttpRequest",
+                exception.GetType().Name,
+                System.Diagnostics.Activity.Current?.TraceId.ToString());
             throw;
         }
     }

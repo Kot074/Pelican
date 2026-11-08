@@ -34,6 +34,9 @@ public sealed class JwtAuthorizationMiddleware
             !string.Equals(authorization.Scheme, "Bearer", StringComparison.OrdinalIgnoreCase) ||
             string.IsNullOrWhiteSpace(authorization.Parameter))
         {
+            _logger.LogWarning(
+                "Request authorization rejected because bearer credentials are missing or malformed TraceId={TraceId}",
+                System.Diagnostics.Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier);
             await WriteUnauthorizedAsync(context);
             return;
         }
@@ -46,13 +49,35 @@ public sealed class JwtAuthorizationMiddleware
                 .SendAsync(request, context.RequestAborted);
             if (!response.IsSuccessStatusCode)
             {
+                _logger.LogWarning(
+                    "Pelican.Users token validation failed with status {StatusCode} TraceId={TraceId}",
+                    (int)response.StatusCode,
+                    System.Diagnostics.Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier);
                 await WriteUnauthorizedAsync(context);
                 return;
             }
         }
+        catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException exception)
+        {
+            _logger.LogError(
+                "Pelican.Users token validation failed with category Timeout and type {ErrorType} TraceId={TraceId}",
+                exception.GetType().Name,
+                System.Diagnostics.Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier);
+            context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+            await context.Response.WriteAsJsonAsync(
+                new { error = "Authorization service unavailable" },
+                context.RequestAborted);
+            return;
+        }
         catch (HttpRequestException exception)
         {
-            _logger.LogError(exception, "Unable to validate bearer token with Pelican.Users");
+            _logger.LogError("Unable to validate bearer token with Pelican.Users; error category HttpRequest, type {ErrorType}, TraceId={TraceId}",
+                exception.GetType().Name,
+                System.Diagnostics.Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier);
             context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
             await context.Response.WriteAsJsonAsync(
                 new { error = "Authorization service unavailable" },

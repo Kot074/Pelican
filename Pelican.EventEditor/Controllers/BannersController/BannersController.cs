@@ -6,7 +6,7 @@ namespace Pelican.Banners.Controllers.BannersController;
 
 [ApiController]
 [Route("api/banners")]
-public class BannersController(IBannersService bannersService) : ControllerBase
+public class BannersController(IBannersService bannersService, ILogger<BannersController> logger) : ControllerBase
 {
     [HttpGet]
     public async Task<ActionResult<List<BannerDto>>> GetBanners([FromQuery] int side = 80)
@@ -19,7 +19,12 @@ public class BannersController(IBannersService bannersService) : ControllerBase
         catch (HttpRequestException ex)
         {
             var statusCode = ex.StatusCode ?? System.Net.HttpStatusCode.BadGateway;
-            return StatusCode((int)statusCode, new { error = ex.Message, status = (int)statusCode });
+            logger.LogError("Banner dependency request failed with status {StatusCode}, error category {ErrorCategory}, type {ErrorType}, TraceId={TraceId}",
+                (int)statusCode,
+                ex.InnerException is OperationCanceledException ? "Timeout" : "HttpRequest",
+                ex.GetType().Name,
+                System.Diagnostics.Activity.Current?.TraceId.ToString());
+            return StatusCode((int)statusCode, new { error = $"Banner dependency request failed with status {(int)statusCode}", status = (int)statusCode });
         }
     }
 
@@ -35,7 +40,8 @@ public class BannersController(IBannersService bannersService) : ControllerBase
         catch (HttpRequestException ex)
         {
             var statusCode = ex.StatusCode ?? System.Net.HttpStatusCode.BadGateway;
-            return StatusCode((int)statusCode, new { error = ex.Message, status = (int)statusCode });
+            logger.LogError("Banner dependency request failed with status {StatusCode} and error type {ErrorType}", (int)statusCode, ex.GetType().Name);
+            return StatusCode((int)statusCode, new { error = $"Banner dependency request failed with status {(int)statusCode}", status = (int)statusCode });
         }
     }
 
@@ -50,7 +56,8 @@ public class BannersController(IBannersService bannersService) : ControllerBase
         catch (HttpRequestException ex)
         {
             var statusCode = ex.StatusCode ?? System.Net.HttpStatusCode.BadGateway;
-            return StatusCode((int)statusCode, new { error = ex.Message, status = (int)statusCode });
+            logger.LogError("Banner dependency request failed with status {StatusCode} and error type {ErrorType}", (int)statusCode, ex.GetType().Name);
+            return StatusCode((int)statusCode, new { error = $"Banner dependency request failed with status {(int)statusCode}", status = (int)statusCode });
         }
     }
 
@@ -66,11 +73,14 @@ public class BannersController(IBannersService bannersService) : ControllerBase
         catch (HttpRequestException ex)
         {
             var statusCode = ex.StatusCode ?? System.Net.HttpStatusCode.BadGateway;
-            return StatusCode((int)statusCode, new { error = ex.Message, status = (int)statusCode });
+            logger.LogError("Banner dependency request failed with status {StatusCode} and error type {ErrorType}", (int)statusCode, ex.GetType().Name);
+            return StatusCode((int)statusCode, new { error = $"Banner dependency request failed with status {(int)statusCode}", status = (int)statusCode });
         }
         catch (InvalidOperationException ex)
         {
-            return StatusCode(500, new { error = ex.Message, status = 500 });
+            logger.LogError("Banner update operation failed after prior step; error type {ErrorType}, TraceId={TraceId}",
+                ex.GetType().Name, System.Diagnostics.Activity.Current?.TraceId.ToString());
+            return StatusCode(500, new { error = "Banner update operation failed", status = 500 });
         }
     }
 
@@ -86,7 +96,8 @@ public class BannersController(IBannersService bannersService) : ControllerBase
         catch (HttpRequestException ex)
         {
             var statusCode = ex.StatusCode ?? System.Net.HttpStatusCode.BadGateway;
-            return StatusCode((int)statusCode, new { error = ex.Message, status = (int)statusCode });
+            logger.LogError("Banner dependency request failed with status {StatusCode} and error type {ErrorType}", (int)statusCode, ex.GetType().Name);
+            return StatusCode((int)statusCode, new { error = $"Banner dependency request failed with status {(int)statusCode}", status = (int)statusCode });
         }
     }
 
@@ -101,7 +112,8 @@ public class BannersController(IBannersService bannersService) : ControllerBase
         catch (HttpRequestException ex)
         {
             var statusCode = ex.StatusCode ?? System.Net.HttpStatusCode.BadGateway;
-            return StatusCode((int)statusCode, new { error = ex.Message, status = (int)statusCode });
+            logger.LogError("Banner dependency request failed with status {StatusCode} and error type {ErrorType}", (int)statusCode, ex.GetType().Name);
+            return StatusCode((int)statusCode, new { error = "Banner dependency request failed", status = (int)statusCode });
         }
     }
 }

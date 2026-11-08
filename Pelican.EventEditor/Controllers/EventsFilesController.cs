@@ -11,13 +11,10 @@ public class FilesController : ControllerBase
 {
     private readonly IFtpUploadService _ftpUploadService;
     private readonly ILogger<FilesController> _logger;
-    private readonly IProxyExceptionHandler _exceptionHandler;
-
-    public FilesController(IFtpUploadService ftpUploadService, ILogger<FilesController> logger, IProxyExceptionHandler exceptionHandler)
+    public FilesController(IFtpUploadService ftpUploadService, ILogger<FilesController> logger)
     {
         _ftpUploadService = ftpUploadService;
         _logger = logger;
-        _exceptionHandler = exceptionHandler;
     }
 
     // POST /api/files/upload
@@ -30,7 +27,7 @@ public class FilesController : ControllerBase
                 return BadRequest("File name is required (provide fileName query parameter)");
 
             using var ms = new MemoryStream();
-            await Request.Body.CopyToAsync(ms);
+            await Request.Body.CopyToAsync(ms, HttpContext.RequestAborted);
             var fileBytes = ms.ToArray();
 
             if (fileBytes.Length == 0)
@@ -44,10 +41,24 @@ public class FilesController : ControllerBase
                 FileName = Path.GetFileName(filePath)
             });
         }
+        catch (OperationCanceledException) when (HttpContext.RequestAborted.IsCancellationRequested)
+        {
+            throw;
+        }
         catch (Exception ex)
         {
-            var (statusCode, message) = _exceptionHandler.HandleException("Pelican.Proxy", ex);
-            return StatusCode(statusCode, message);
+            var errorCategory = ex is OperationCanceledException ? "Timeout" : ex is HttpRequestException ? "HttpRequest" : "Unexpected";
+            _logger.LogError("FTP upload request failed; error category {ErrorCategory} and type {ErrorType} TraceId={TraceId}",
+                errorCategory,
+                ex.GetType().Name,
+                System.Diagnostics.Activity.Current?.TraceId.ToString());
+
+            if (ex is HttpRequestException { StatusCode: { } downstreamStatus })
+            {
+                return StatusCode((int)downstreamStatus, new { error = "FTP upload request failed" });
+            }
+
+            return StatusCode(StatusCodes.Status500InternalServerError, new { error = "FTP upload request failed" });
         }
     }
 }
