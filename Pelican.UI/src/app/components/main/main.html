@@ -1,7 +1,18 @@
 <div class="header">
   <div class="header-left">
-    <button class="burger-btn" (click)="toggleMenu()" [class.open]="isMenuOpen" type="button">
-      ☰
+    <button
+      class="burger-btn"
+      type="button"
+      aria-controls="main-navigation"
+      [attr.aria-expanded]="isMenuOpen"
+      [attr.aria-label]="isMenuOpen ? 'Закрыть меню' : 'Открыть меню'"
+      (click)="toggleMenu()"
+    >
+      <span class="burger-btn__icon" aria-hidden="true">
+        <span class="burger-btn__bar"></span>
+        <span class="burger-btn__bar"></span>
+        <span class="burger-btn__bar"></span>
+      </span>
     </button>
     <div class="logo">
       <img src="/PelicanLogo.png" alt="Pelican Logo" />
@@ -12,7 +23,7 @@
     <a (click)="logout()">Выход</a>
   </div>
 </div>
-<nav class="menu" [class.open]="isMenuOpen">
+<nav id="main-navigation" class="menu" [class.open]="isMenuOpen">
   <a routerLink="/banners" routerLinkActive="active" (click)="closeMenu()">Афиши</a>
   <a routerLink="/events" routerLinkActive="active" (click)="closeMenu()">Мероприятия</a>
   <a routerLink="/tools" routerLinkActive="active" (click)="closeMenu()">Инструменты</a>
