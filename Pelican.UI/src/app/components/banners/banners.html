@@ -2,14 +2,30 @@
   <div class="banners-header">
     <h2>Афиши</h2>
     <div class="header-controls">
-      <div class="filters">
+      <button type="button" class="btn-create banners-header__create-mobile" (click)="createBanner()">
+        Добавить
+      </button>
+      <button
+        type="button"
+        class="banners-header__filter-toggle"
+        aria-controls="banner-filters"
+        [attr.aria-expanded]="filtersOpen()"
+        (click)="filtersOpen.set(!filtersOpen())"
+      >
+        Фильтры
+        @if (activeFilterCount(); as count) {
+          ({{ count }})
+        }
+      </button>
+      <div id="banner-filters" class="filters" [class.banners-header__filters--open]="filtersOpen()">
         <input
           type="text"
+          aria-label="Поиск по заголовку или типу"
           placeholder="Поиск по заголовку или типу..."
           [(ngModel)]="searchQuery"
           class="search-input"
         />
-        <select [(ngModel)]="selectedSide">
+        <select aria-label="Сторона" [(ngModel)]="selectedSide">
           <option [ngValue]="null">Все стороны</option>
           <option [ngValue]="80">Левая</option>
           <option [ngValue]="74">Правая</option>
@@ -19,7 +35,9 @@
           Только завершенные
         </label>
       </div>
-      <button class="btn-create" (click)="createBanner()">Добавить</button>
+      <button type="button" class="btn-create banners-header__create-desktop" (click)="createBanner()">
+        Добавить
+      </button>
     </div>
   </div>
   <!-- Лоадер -->

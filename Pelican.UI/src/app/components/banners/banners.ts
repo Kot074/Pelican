@@ -22,6 +22,12 @@ export class Banners implements OnInit {
   protected searchQuery = signal('');
   protected selectedSide = signal<number | null>(null);
   protected showExpiredOnly = signal(false);
+  protected filtersOpen = signal(false);
+  protected activeFilterCount = computed(() => [
+    this.searchQuery().trim() !== '',
+    this.selectedSide() !== null,
+    this.showExpiredOnly(),
+  ].filter(Boolean).length);
   protected isChecking = signal(true);
 
   // API color values
