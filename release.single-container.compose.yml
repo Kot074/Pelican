@@ -1,0 +1,9 @@
+services:
+  pelican-all-in-one:
+    image: kot074/pelican-all-in-one:${PELICAN_CONTAINER_VERSION:?Load the version from pelican-container.version}
+    platform: linux/amd64
+    build:
+      context: .
+      dockerfile: Dockerfile.test-single
+      args:
+        PELICAN_CONTAINER_VERSION: ${PELICAN_CONTAINER_VERSION:?Load the version from pelican-container.version}

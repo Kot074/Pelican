@@ -30,9 +30,15 @@
 
 ## Сборка единого образа для выпуска
 
-После согласования плана публикации передай согласованную SemVer-версию в `PELICAN_CONTAINER_VERSION` и используй то же значение в теге образа. Dockerfile запишет версию в метаданные для страницы мониторинга.
+Версия единого образа хранится в `pelican-container.version`. Перед планированием публикации прочитай её из корня репозитория.
 
 ```powershell
-$releaseVersion = '<согласованная версия>'
-docker build --platform linux/amd64 --file Dockerfile.test-single --build-arg "PELICAN_CONTAINER_VERSION=$releaseVersion" --tag "kot074/pelican-all-in-one:$releaseVersion" .
+$env:PELICAN_CONTAINER_VERSION = & ./scripts/Get-PelicanContainerVersion.ps1
+if (-not $? -or -not $env:PELICAN_CONTAINER_VERSION) {
+    throw 'Не удалось прочитать версию единого образа Pelican.'
+}
 ```
+
+Сохраняй это значение для всей последовательности. После согласования плана сборки и публикации выполни из корня репозитория `docker compose -f release.single-container.compose.yml -p pelican-release build`. Compose использует версию для тега `kot074/pelican-all-in-one:<версия>` и аргумента сборки. Dockerfile записывает её в OCI-метку `org.opencontainers.image.version` и в JSON для страницы мониторинга.
+
+Опубликованный тег `0.1.2` сохраняется. Для следующего изменённого образа требуется отдельно согласованная новая версия. Подтверждения сборки, публикации тегов и применения Dockhost-манифеста описаны в `skills/dockerhub-publish-skill.md` и `skills/dockhost-publish-skill.md`.

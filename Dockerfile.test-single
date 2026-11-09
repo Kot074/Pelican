@@ -49,9 +49,15 @@ RUN tr -d '\r' < /tmp/pelican-all-in-one > /usr/local/bin/pelican-all-in-one \
     && rm /tmp/pelican-all-in-one
 ARG PELICAN_CONTAINER_VERSION
 RUN case "$PELICAN_CONTAINER_VERSION" in \
-        '') ;; \
-        *[!0-9A-Za-z.+-]*) echo 'Invalid PELICAN_CONTAINER_VERSION' >&2; exit 1 ;; \
-        *) printf '{"version":"%s"}\n' "$PELICAN_CONTAINER_VERSION" > /usr/share/nginx/html/pelican-container-version.json ;; \
-    esac
+        ''|*[!0-9A-Za-z.-]*) echo 'Missing or invalid PELICAN_CONTAINER_VERSION' >&2; exit 1 ;; \
+    esac; \
+    number='0|[1-9][0-9]*'; \
+    identifier="$number|[0-9]*[A-Za-z-][0-9A-Za-z-]*"; \
+    if [ "${#PELICAN_CONTAINER_VERSION}" -gt 128 ] || \
+        ! printf '%s\n' "$PELICAN_CONTAINER_VERSION" | LC_ALL=C grep -Eq "^($number)\.($number)\.($number)(-($identifier)(\.($identifier))*)?$"; then \
+        echo 'PELICAN_CONTAINER_VERSION must be a Docker-compatible SemVer' >&2; exit 1; \
+    fi; \
+    printf '{"version":"%s"}\n' "$PELICAN_CONTAINER_VERSION" > /usr/share/nginx/html/pelican-container-version.json
+LABEL org.opencontainers.image.version="$PELICAN_CONTAINER_VERSION"
 EXPOSE 80 7400 7401 7406
 ENTRYPOINT ["/usr/local/bin/pelican-all-in-one"]

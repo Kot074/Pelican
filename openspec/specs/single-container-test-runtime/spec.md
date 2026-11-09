@@ -43,9 +43,9 @@ Test runtime MUST сообщать healthy только когда UI gateway и
 
 ### Requirement: Single-container runtime is the standard test target
 
-The single-container Compose runtime MUST be the standard Pelican test deployment, use isolated test resources and local `test-*:SemVer` images built from current source, and expose the UI at the documented test URL.
+Стандартный тестовый деплой Pelican MUST использовать single-container Compose, изолированные тестовые ресурсы и локальный образ `test-*:SemVer`, собранный из актуальных исходников. Семантическая версия тестового тега и аргумент сборки MUST браться из `pelican-container.version`. UI MUST быть доступен по документированному тестовому URL.
 
 #### Scenario: Test deployment builds the current source
 
-- **WHEN** the test deployment is run
-- **THEN** Compose builds the all-in-one application image locally with a test-prefixed SemVer tag and starts it without pulling or rebuilding during `up`
+- **WHEN** выполняется тестовый деплой
+- **THEN** Compose собирает локальный единый образ с тестовым префиксом и SemVer из канонического файла, затем запускает его без загрузки или повторной сборки на этапе `up`

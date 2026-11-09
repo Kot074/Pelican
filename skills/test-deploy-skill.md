@@ -10,11 +10,21 @@ description: Когда нужно провести тестовый депло�
 ## Тестовый деплой
 
 1. Используй единственный test target: `test.single-container.compose.yml`, project name `test-pelican`, внешний env-файл `D:\Laboratory\pelican-secrets.env` и UI `http://localhost:7470`. Передавай `--env-file` каждой команде Compose, включая `ps` и `logs`. Не выводи и не копируй секреты.
-2. Выполняй строго по порядку `config --quiet`, `build --no-cache --progress plain`, `up --pull never -d --no-build --remove-orphans`, затем `ps --all`. Переходи дальше только после успешного завершения предыдущего шага. Не используй `down` и не удаляй volumes.
-3. All-in-one application image MUST иметь локальное имя `test-*` с SemVer-тегом, например `test-pelican-all-in-one:0.1.0`. Не используй registry namespace `kot074/`, не публикуй test images и не выполняй `docker pull` Pelican app images. `build` обязан собирать image из текущих исходников.
-4. После запуска проверь, что контейнер не в состояниях `exited`, `dead` или `restarting`, healthcheck healthy и UI на `http://localhost:7470` отвечает HTTP-успешным статусом. Сообщи URL и результат. В стандартном процессе главный агент передаёт отчёт координатору и URL разработчику для ручной приёмки.
-7. В случае провала останови переход к следующему шагу текущей последовательности, собери безопасную диагностику через Docker CLI и определи область причины (application code, test, migration, infrastructure/configuration, external dependency). Не продолжай `up` после ошибки config/build.
-8. Если пользователь просил только деплой, сообщи причину и нужного владельца области; не исправляй её самовольно.
+2. Перед первой командой Compose прочитай версию из `pelican-container.version` командой из корня репозитория:
+
+   ```powershell
+   $env:PELICAN_CONTAINER_VERSION = & ./scripts/Get-PelicanContainerVersion.ps1
+   if (-not $? -or -not $env:PELICAN_CONTAINER_VERSION) {
+       throw 'Не удалось прочитать версию единого образа Pelican.'
+   }
+   ```
+
+   Передавай всем командам Compose одной последовательности это же значение `PELICAN_CONTAINER_VERSION`. Если команды выполняются в отдельных процессах, передавай каждому процессу сохранённое значение. При ошибке чтения остановись до запуска Compose.
+3. Выполняй строго по порядку `config --quiet`, `--progress plain build --no-cache`, `up --pull never -d --no-build --remove-orphans`, затем `ps --all`. Переходи дальше только после успешного завершения предыдущего шага. Не используй `down` и не удаляй volumes.
+4. Локальный образ должен иметь имя `test-pelican-all-in-one:<версия>`. Compose использует одну версию для тега и аргумента сборки. Не используй registry namespace `kot074/`, не публикуй test images и не выполняй `docker pull` Pelican app images. `build` обязан собирать image из текущих исходников.
+5. После запуска проверь, что контейнер не в состояниях `exited`, `dead` или `restarting`, healthcheck healthy и UI на `http://localhost:7470` отвечает HTTP-успешным статусом. Сверь версию в `/pelican-container-version.json`, OCI-метке `org.opencontainers.image.version` и теге запущенного тестового образа с сохранённым значением. Сообщи URL и результат. В стандартном процессе главный агент передаёт отчёт координатору и URL разработчику для ручной приёмки.
+6. В случае провала останови переход к следующему шагу текущей последовательности, собери безопасную диагностику через Docker CLI и определи область причины (application code, test, migration, infrastructure/configuration, external dependency). Не продолжай `up` после ошибки config/build.
+7. Если пользователь просил только деплой, сообщи причину и нужного владельца области, а исправление выполняй только по отдельному запросу.
 
 ## Запрос на исправление ошибок тестового деплоя
 
@@ -23,7 +33,7 @@ description: Когда нужно провести тестовый депло�
 1. Считай исправление первопричины частью запроса, а не только сбор диагностики. Создай или используй OpenSpec change до изменения файлов.
 2. Для application code/tests/migrations выполни handoff backend/frontend навыку; для Docker/Compose/deployment config — DevOps-навыку. Каждый навык изменяет только принадлежащие ему файлы и выполняет свои проверки.
 3. Если исправление не требует защищённых операций, не запрашивай повторное разрешение на сам handoff в пределах согласованного OpenSpec scope. Если требуются DDL/data changes, production/Dockhost, image publication или destructive actions, остановись до отдельного разрешения.
-4. После успешных проверок владельца области начни deploy-последовательность заново с `config --quiet`, затем сборки и `up`; не перескакивай через обязательные шаги.
+4. После успешных проверок владельца области начни deploy-последовательность заново с чтения версии и `config --quiet`, затем выполни сборку и `up` в установленном порядке.
 5. Повторяй цикл диагностика → профильное исправление → профильные проверки → test deployment, пока все критерии успешного test deployment не выполнены либо не обнаружен блокер, требующий отдельного решения/разрешения.
 6. После запуска проверь `ps --all`, health status и HTTP `http://localhost:7470`. Обнови OpenSpec tasks только по факту. Не объявляй test deployment успешным при наличии `exited`, `dead`, `restarting`, unhealthy приложений или неуспешной UI-проверки.
 
