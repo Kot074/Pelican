@@ -2,16 +2,33 @@
   <div class="events-header">
     <h2>Мероприятия</h2>
     <div class="header-controls">
-      <div class="search-container">
+      @if (!isChecking()) {
+        <button type="button" class="btn-create events-header__create-mobile" (click)="createEvent()">
+          Добавить
+        </button>
+      }
+      <button
+        type="button"
+        class="events-header__search-toggle"
+        aria-controls="event-search"
+        [attr.aria-expanded]="searchOpen()"
+        (click)="searchOpen.set(!searchOpen())"
+      >
+        Поиск
+      </button>
+      <div id="event-search" class="search-container" [class.events-header__search--open]="searchOpen()">
         <input
           type="text"
+          aria-label="Поиск по названию или разделу"
           placeholder="Поиск по названию или разделу..."
           [(ngModel)]="searchQuery"
           class="search-input"
         />
       </div>
-      @if(!isChecking()){
-        <button class="btn-create" (click)="createEvent()">Добавить</button>
+      @if (!isChecking()) {
+        <button type="button" class="btn-create events-header__create-desktop" (click)="createEvent()">
+          Добавить
+        </button>
       }
     </div>
   </div>

@@ -20,6 +20,7 @@ export class Events implements OnInit {
   protected selectedEventId: number | null = null;
   protected isEditorOpen = false;
   protected searchQuery = signal('');
+  protected searchOpen = signal(false);
   protected isChecking = signal(true);
 
   protected filteredEvents = computed(() => {
