@@ -31,3 +31,5 @@ Pelican.Proxy/Pelican.Proxy/**/appsettings*.json
 !Pelican.UI/src/**
 !Pelican.UI/public/
 !Pelican.UI/public/**
+**/bin
+**/obj

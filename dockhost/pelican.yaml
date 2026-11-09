@@ -3,193 +3,33 @@ project: pelican
 
 timezone: UTC
 
-# Resource limits are a starting point for a low-traffic deployment.
-environment:
-    configs:
-        nginx.conf: |
-            server {
-                listen 80 default_server;
-                server_name _;
-
-                root /usr/share/nginx/html;
-                index index.html index.htm;
-                client_max_body_size 50M;
-
-                proxy_connect_timeout 300s;
-                proxy_send_timeout 300s;
-                proxy_read_timeout 300s;
-                proxy_set_header Host $host;
-                proxy_set_header X-Real-IP $remote_addr;
-                proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-                proxy_set_header X-Forwarded-Proto $scheme;
-
-                location /usersApi/ {
-                    proxy_pass http://pelican-users:7400/api/;
-                    proxy_http_version 1.1;
-                    proxy_set_header Connection "";
-                }
-
-                location /mysqlApi/ {
-                    proxy_pass http://pelican-proxy:7401/api/;
-                    proxy_http_version 1.1;
-                    proxy_set_header Connection "";
-                }
-
-                location /ftpApi/ {
-                    proxy_pass http://pelican-proxy:7401/api/;
-                    proxy_http_version 1.1;
-                    proxy_set_header Connection "";
-                }
-
-                location /eventEditorApi/ {
-                    proxy_pass http://pelican-event-editor:7406/api/;
-                    proxy_http_version 1.1;
-                    proxy_set_header Connection "";
-                }
-
-                location / {
-                    add_header Pragma "no-cache" always;
-                    add_header Expires "0" always;
-                    try_files $uri $uri/ /index.html;
-                    add_header Cache-Control "no-cache, no-store, must-revalidate" always;
-                }
-
-                location = /index.html {
-                    add_header Cache-Control "no-cache, no-store, must-revalidate" always;
-                    add_header Pragma "no-cache" always;
-                    add_header Expires "0" always;
-                }
-
-                # Only content-hashed Angular bundles have immutable URLs.
-                location ~* "-[0-9A-Za-z]{8,}\\.(js|css)$" {
-                    try_files $uri @ui_asset_not_found;
-                    add_header Cache-Control "public, max-age=31536000, immutable";
-                }
-
-                # Stable public URLs and assets with non-hashed names expire within four hours.
-                location ~* \.(png|jpg|jpeg|gif|ico|svg|woff|woff2|ttf|eot|json)$ {
-                    try_files $uri @ui_asset_not_found;
-                    add_header Cache-Control "public, max-age=14400, must-revalidate";
-                }
-
-                # Other files, including JS/CSS without a content hash, must be revalidated.
-                location ~* \.(js|css)$ {
-                    try_files $uri @ui_asset_not_found;
-                    add_header Cache-Control "no-cache, must-revalidate";
-                }
-
-                location @ui_asset_not_found {
-                    add_header Cache-Control "no-store" always;
-                    add_header Pragma "no-cache" always;
-                    return 404;
-                }
-
-                location ~ /\. {
-                    deny all;
-                }
-            }
-
-# Persistent application data. Increase the HDD allocation to match the
-# production database and logs; 1 GiB is only a starting point.
-volumes:
-    pelican-data:
-        type: hdd
-        size: 10Gib
-
 containers:
-    pelican-db:
-        image: postgres:16-alpine
+    pelican-all-in-one:
+        image: kot074/pelican-all-in-one:0.1.2
         replicas: 1
         resources:
-            memory: 1GiB
+            memory: 768MiB
             cpu: 1
             cpuFraction: 10
-        variables:
-            POSTGRES_USER: $POSTGRES_USER
-            POSTGRES_PASSWORD: $POSTGRES_PASSWORD
-        # Register PostgreSQL for internal service-to-service connections.
-        # No public network port is configured for the database.
-        ports:
-        - 5432
-        volumes:
-        -   name: pelican-data
-            mountPath: /var/lib/postgresql/data
-            subPath: postgres
-
-    pelican-users:
-        image: kot074/pelican-users:0.0.3
-        replicas: 1
-        resources:
-            memory: 512MiB
-            cpu: 1
-            cpuFraction: 20
         variables:
             ASPNETCORE_ENVIRONMENT: Production
             JwtSettings__Secret: $JWT_SECRET_KEY
-            ConnectionStrings__DefaultConnection: Host=pelican-db;Port=5432;Database=pelican_users;Username=$POSTGRES_USER;Password=$POSTGRES_PASSWORD
-        ports:
-        - 7400
-
-    pelican-proxy:
-        image: kot074/pelican-proxy:0.0.1
-        replicas: 1
-        resources:
-            memory: 256MiB
-            cpu: 1
-            cpuFraction: 10
-        variables:
-            ASPNETCORE_ENVIRONMENT: Production
-            ASPNETCORE_ENVIRONMENT: Production
+            JwtSettings__Issuer: Pelican.Users
+            JwtSettings__Audience: Pelican.Users.Client
+            ServiceAuthentication__Key: $SERVICE_AUTHENTICATION_KEY
+            InitialAdmin__Name: $INITIAL_ADMIN_NAME
+            InitialAdmin__LastName: $INITIAL_ADMIN_LAST_NAME
+            InitialAdmin__Email: $INITIAL_ADMIN_EMAIL
+            InitialAdmin__Phone: $INITIAL_ADMIN_PHONE
+            InitialAdmin__Password: $INITIAL_ADMIN_PASSWORD
             ConnectionStrings__MySQL: $MYSQL_CONNECTION_STRING
             FtpService__Host: ftp.soft123.nichost.ru
             FtpService__Port: "21"
             FtpService__Username: $FTP_USERNAME
             FtpService__Password: $FTP_PASSWORD
             FtpService__RootPath: /xn--80adjnibthssp.xn--p1ai/docs/
-            UsersService__BaseUrl: http://pelican-users:7400
-        ports:
-        - 7401
-        volumes:
-        -   name: pelican-data
-            mountPath: /app/Logs
-            subPath: proxy-logs
-
-    pelican-event-editor:
-        image: kot074/pelican-event-editor:0.1.0
-        replicas: 1
-        resources:
-            memory: 512MiB
-            cpu: 1
-            cpuFraction: 20
-        variables:
-            ASPNETCORE_ENVIRONMENT: Production
-            ASPNETCORE_URLS: http://+:7406
-            POSTGRESQL_CONNECTION_STRING: Host=pelican-db;Port=5432;Database=Pelican_Events;Username=$POSTGRES_USER;Password=$POSTGRES_PASSWORD
-            ProxyService__BaseUrl: http://pelican-proxy:7401
-            UsersService__BaseUrl: http://pelican-users:7400
-        ports:
-        - 7406
-
-    pelican-ui:
-        image: kot074/pelican-ui:0.4.2
-        replicas: 1
-        resources:
-            memory: 128MiB
-            cpu: 1
-            cpuFraction: 10
+            ProxyService__BaseUrl: http://127.0.0.1:7401
+            UsersService__BaseUrl: http://127.0.0.1:7400
+            ASPNETCORE_URLS: http://+:7400
         ports:
         - 80
-        configs:
-        -   name: nginx.conf
-            mountPath: /etc/nginx/conf.d/default.conf
-
-network:
-    domains:
-        pelican: ~
-
-    routes:
-        pelican-ui:
-            domain: pelican
-            path: /
-            service: pelican-ui
-            port: 80/TCP

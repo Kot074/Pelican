@@ -7,7 +7,7 @@
 
 ### Requirement: Предоставлять UI и backend Pelican одним контейнером
 
-Альтернативное Dockhost-развёртывание MUST обслуживать UI, Users, Proxy и EventEditor одним Pelican app-container, сохранять действующие публичные HTTP-префиксы и отдавать Pelican UI для корневого HTTP-маршрута вместо страницы приветствия базового Nginx.
+Основной production-манифест `dockhost/pelican.yaml` MUST обслуживать UI, Users, Proxy и EventEditor одним Pelican app-container с закреплённым SemVer-тегом. Развёртывание MUST сохранять действующие публичные HTTP-префиксы и отдавать Pelican UI для корневого HTTP-маршрута вместо страницы приветствия базового Nginx.
 
 #### Scenario: Запросы через публичный UI gateway
 
@@ -21,21 +21,21 @@
 
 ### Requirement: Не использовать volumes
 
-Альтернативный Dockhost-манифест MUST NOT объявлять или монтировать volumes.
+Основной production-манифест MUST NOT объявлять или монтировать volumes.
 
 #### Scenario: Создание ресурсов по альтернативному манифесту
 
-- **WHEN** манифест развёрнут в выделенном Dockhost-проекте
+- **WHEN** манифест развёрнут в Dockhost-проекте
 - **THEN** для этого развёртывания не создаются или монтируются persistent либо ephemeral volumes
 
 ### Requirement: Сохранять внешние подключения данных
 
-Единый контейнер MUST получать MySQL через Proxy и обращаться к внешнему FTP, не включая базу данных или FTP-сервер в app-container.
+Единый контейнер MUST получать MySQL через Proxy и обращаться к внешнему FTP. Production-манифест MUST NOT создавать PostgreSQL или задавать параметры подключения к нему.
 
 #### Scenario: Вызов внешней MySQL или FTP операции
 
 - **WHEN** Pelican выполняет операцию с MySQL или FTP
-- **THEN** её обрабатывает настроенный Proxy с внешними подключениями, а локальная база контейнера не используется
+- **THEN** её обрабатывает настроенный Proxy с внешними подключениями
 
 ### Requirement: Хранить секреты вне манифеста
 
@@ -45,3 +45,17 @@ Dockhost-манифест MUST ссылаться на секреты через
 
 - **WHEN** Dockhost создаёт контейнер из манифеста
 - **THEN** сервисы получают необходимые credentials из настроенных переменных проекта, а в конфигурации нет inline-секретов
+
+### Requirement: Сохранять окружение запуска backend
+
+Entrypoint единого контейнера MUST передавать backend-процессам заданный `ASPNETCORE_ENVIRONMENT`. Production-манифест MUST задавать `Production`.
+
+#### Scenario: Единый контейнер запускается на Dockhost
+
+- **WHEN** Dockhost запускает production-контейнер с `ASPNETCORE_ENVIRONMENT=Production`
+- **THEN** Users, Proxy и EventEditor запускаются в окружении `Production`
+
+#### Scenario: Тестовый контейнер запускается локально
+
+- **WHEN** тестовый контейнер запускается с `ASPNETCORE_ENVIRONMENT=Development`
+- **THEN** Users, Proxy и EventEditor запускаются в окружении `Development`

@@ -11,7 +11,7 @@ stop_children() {
 }
 trap stop_children INT TERM
 
-export ASPNETCORE_ENVIRONMENT=Development
+export ASPNETCORE_ENVIRONMENT="${ASPNETCORE_ENVIRONMENT:-Development}"
 export ProxyService__BaseUrl=http://127.0.0.1:7401
 export UsersService__BaseUrl=http://127.0.0.1:7400
 export ASPNETCORE_URLS=http://+:7400
