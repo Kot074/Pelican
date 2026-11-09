@@ -1,6 +1,9 @@
 <div class="monitoring-container">
   <div class="header">
-    <h2>Мониторинг системы</h2>
+    <h2>Мониторинг системы{{ containerVersion() ? ' · v' + containerVersion() : '' }}</h2>
+    @if (loadingContainerVersion()) {
+      <span class="monitoring-container__version-spinner" role="status" aria-label="Загрузка версии контейнера"></span>
+    }
     <div class="header-actions">
       <button class="btn-refresh" (click)="checkAllServices()" [disabled]="checking()">
         {{ checking() ? 'Проверка...' : 'Обновить' }}
@@ -19,7 +22,6 @@
       <tr>
         <th>Сервис</th>
         <th>Статус</th>
-        <th>Версия</th>
         <th>Логи</th>
       </tr>
     </thead>
@@ -36,7 +38,6 @@
               }
             </span>
           </td>
-          <td>{{ service.version || '-' }}</td>
           <td>
             <div class="logs-cell">
               @if(service.status === 'online' && supportsLogDownload(service.name)) {

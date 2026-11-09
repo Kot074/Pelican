@@ -47,5 +47,11 @@ COPY test-single/entrypoint.sh /tmp/pelican-all-in-one
 RUN tr -d '\r' < /tmp/pelican-all-in-one > /usr/local/bin/pelican-all-in-one \
     && chmod 755 /usr/local/bin/pelican-all-in-one \
     && rm /tmp/pelican-all-in-one
+ARG PELICAN_CONTAINER_VERSION
+RUN case "$PELICAN_CONTAINER_VERSION" in \
+        '') ;; \
+        *[!0-9A-Za-z.+-]*) echo 'Invalid PELICAN_CONTAINER_VERSION' >&2; exit 1 ;; \
+        *) printf '{"version":"%s"}\n' "$PELICAN_CONTAINER_VERSION" > /usr/share/nginx/html/pelican-container-version.json ;; \
+    esac
 EXPOSE 80 7400 7401 7406
 ENTRYPOINT ["/usr/local/bin/pelican-all-in-one"]

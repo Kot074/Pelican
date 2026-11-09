@@ -1,4 +1,5 @@
-import { Component, OnInit, inject, effect, signal } from '@angular/core';
+import { Component, DestroyRef, OnInit, inject, effect, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { MonitoringService } from '../../services/monitoring.service';
@@ -19,8 +20,11 @@ export class Monitoring implements OnInit {
   private loginService = inject(LoginService);
   private router = inject(Router);
   private toastService = inject(ToastService);
+  private destroyRef = inject(DestroyRef);
 
   protected services = signal<ServiceInfo[]>([]);
+  protected containerVersion = signal<string | null>(null);
+  protected loadingContainerVersion = signal(false);
   protected lastUpdate = signal<Date | null>(null);
   protected checking = signal<boolean>(false);
   protected selectedDates = new Map<string, string>();
@@ -49,6 +53,13 @@ export class Monitoring implements OnInit {
       return;
     }
 
+    this.loadingContainerVersion.set(true);
+    this.monitoringService.getContainerVersion().pipe(
+      takeUntilDestroyed(this.destroyRef)
+    ).subscribe(version => {
+      this.containerVersion.set(version);
+      this.loadingContainerVersion.set(false);
+    });
     this.checkAllServices();
   }
 

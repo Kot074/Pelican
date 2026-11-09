@@ -1,7 +1,6 @@
 import { Injectable, inject, signal, WritableSignal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { of, catchError, map } from 'rxjs';
-import { APP_VERSION } from '../config/version';
 import { ServiceInfo } from '../models/service-info.model';
 
 // Префиксы сервисов для nginx проксирования
@@ -15,6 +14,8 @@ const SERVICE_INFO_PATHS: Record<string, string> = {
   'Pelican.EventEditor': '/info'
 };
 
+const SEMVER_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?$/;
+
 @Injectable({ providedIn: 'root' })
 export class MonitoringService {
   private http = inject(HttpClient);
@@ -22,23 +23,19 @@ export class MonitoringService {
   private services: WritableSignal<ServiceInfo[]> = signal<ServiceInfo[]>([
     {
       name: 'Users',
-      status: 'checking',
-      version: undefined
+      status: 'checking'
     },
     {
       name: 'Pelican.Proxy',
-      status: 'checking',
-      version: undefined
+      status: 'checking'
     },
     {
       name: 'Pelican.EventEditor',
-      status: 'checking',
-      version: undefined
+      status: 'checking'
     },
     {
       name: 'UI',
-      status: 'online',
-      version: APP_VERSION
+      status: 'online'
     }
   ]);
 
@@ -48,6 +45,20 @@ export class MonitoringService {
 
   getServicesSignal() {
     return this.services;
+  }
+
+  getContainerVersion() {
+    return this.http.get<{ version?: unknown }>('/pelican-container-version.json', {
+      timeout: 5000
+    }).pipe(
+      map(metadata => {
+        const version = metadata?.version;
+        return typeof version === 'string' && version === version.trim() && SEMVER_PATTERN.test(version)
+          ? version
+          : null;
+      }),
+      catchError(() => of(null))
+    );
   }
 
   checkAllServices(): Promise<ServiceInfo[]> {
@@ -83,8 +94,7 @@ export class MonitoringService {
         console.log(`Response for ${service.name}:`, response);
         return {
           ...service,
-          status: 'online' as const,
-          version: (response as any)?.version
+          status: 'online' as const
         };
       }),
       catchError(err => {

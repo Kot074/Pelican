@@ -27,3 +27,12 @@
 - При повышении версии или отсутствии записи применяй критерии и процедуру из `skills/dockerhub-publish-skill.md`.
 - После подтверждённого успешного push обнови версию и дату проверки в этом файле.
 - Не считай отсутствие записи доказательством отсутствия репозитория в Docker Hub: проверь registry по процедуре навыка, если это влияет на решение о публикации.
+
+## Сборка единого образа для выпуска
+
+После согласования плана публикации передай согласованную SemVer-версию в `PELICAN_CONTAINER_VERSION` и используй то же значение в теге образа. Dockerfile запишет версию в метаданные для страницы мониторинга.
+
+```powershell
+$releaseVersion = '<согласованная версия>'
+docker build --platform linux/amd64 --file Dockerfile.test-single --build-arg "PELICAN_CONTAINER_VERSION=$releaseVersion" --tag "kot074/pelican-all-in-one:$releaseVersion" .
+```

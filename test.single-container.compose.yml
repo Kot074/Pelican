@@ -1,9 +1,11 @@
 services:
   pelican-all-in-one:
-    image: test-pelican-all-in-one:0.1.0
+    image: test-pelican-all-in-one:${PELICAN_CONTAINER_VERSION:-0.1.0}
     build:
       context: .
       dockerfile: Dockerfile.test-single
+      args:
+        PELICAN_CONTAINER_VERSION: ${PELICAN_CONTAINER_VERSION:-0.1.0}
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
       - JwtSettings__Secret=${TEST_JWTSETTINGS__SECRET:?Set TEST_JWTSETTINGS__SECRET in D:/Laboratory/pelican-secrets.env}

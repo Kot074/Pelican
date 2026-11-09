@@ -1,9 +1,83 @@
 import { TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { provideRouter } from '@angular/router';
+import { of } from 'rxjs';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { Monitoring } from './monitoring';
 import { MonitoringService } from '../../services/monitoring.service';
 import { LoginService } from '../../services/login.service';
 import { ToastService } from '../../services/toast.service';
+
+describe('Monitoring container version', () => {
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      imports: [Monitoring],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: LoginService, useValue: { whoAmI: () => () => ({ role: 'Admin' }) } },
+      ],
+    });
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => {
+    http.verify();
+  });
+
+  function openMonitoring() {
+    const fixture = TestBed.createComponent(Monitoring);
+    fixture.detectChanges();
+    for (const prefix of ['/usersApi/Info', '/mysqlApi/Info', '/eventEditorApi/info']) {
+      http.expectOne(window.location.origin + prefix).flush({ version: '9.9.9' });
+    }
+
+    const metadataRequest = http.expectOne({ method: 'GET', url: '/pelican-container-version.json' });
+    return { fixture, metadataRequest };
+  }
+
+  it('shows the image version in the heading and only status and log actions alongside service names', async () => {
+    const { fixture, metadataRequest } = openMonitoring();
+    metadataRequest.flush({ version: '1.2.3-rc.1+build.4' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelector('h2')?.textContent).toBe('Мониторинг системы · v1.2.3-rc.1+build.4');
+    expect(Array.from(page.querySelectorAll('th'), cell => cell.textContent)).toEqual([
+      'Сервис', 'Статус', 'Логи',
+    ]);
+    expect(page.textContent).not.toContain('9.9.9');
+    expect(page.querySelectorAll('.btn-logs')).toHaveLength(3);
+  });
+
+  it('keeps the base heading when the image metadata is absent', async () => {
+    const { fixture, metadataRequest } = openMonitoring();
+    metadataRequest.flush(null, { status: 404, statusText: 'Not Found' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page: HTMLElement = fixture.nativeElement;
+    expect(page.querySelector('h2')?.textContent).toBe('Мониторинг системы');
+    expect(page.querySelectorAll('.btn-logs')).toHaveLength(3);
+  });
+
+  it.each([null, 123, 'latest', '1.02.3', '1.2.3-01'])(
+    'keeps the base heading for invalid image metadata %s',
+    version => {
+      const { fixture, metadataRequest } = openMonitoring();
+      metadataRequest.flush({ version });
+      fixture.detectChanges();
+
+      const page: HTMLElement = fixture.nativeElement;
+      expect(page.querySelector('h2')?.textContent).toBe('Мониторинг системы');
+    },
+  );
+});
 
 describe('Monitoring log downloads', () => {
   let toastService: { error: ReturnType<typeof vi.fn> };
@@ -46,6 +120,7 @@ describe('Monitoring log downloads', () => {
         { provide: ToastService, useValue: toastService },
         { provide: MonitoringService, useValue: {
           getServicesSignal: () => () => [{ name: 'Users', status: 'online' }],
+          getContainerVersion: () => of(null),
           checkAllServices: () => Promise.resolve([]),
         } },
         { provide: LoginService, useValue: { getToken: () => null, whoAmI: () => () => ({ role: 'Admin' }) } },
