@@ -133,8 +133,37 @@
   position: relative;
 }
 
+.navigation {
+  flex-shrink: 0;
+}
+
+.navigation__backdrop {
+  display: none;
+}
+
 /* Responsive menu */
 @media (max-width: 768px) {
+  .navigation {
+    position: relative;
+  }
+
+  .navigation--open {
+    z-index: 1100;
+  }
+
+  .navigation__backdrop,
+  .menu {
+    position: absolute;
+    inset: 100% 0 auto;
+  }
+
+  .navigation__backdrop {
+    display: block;
+    height: calc(100dvh - 100%);
+    background-color: rgb(18 28 38 / 48%);
+    touch-action: none;
+  }
+
   .burger-btn {
     display: flex;
   }
@@ -142,16 +171,20 @@
   .menu {
     display: none;
     flex-direction: column;
+    justify-content: flex-start;
     height: auto;
-    max-height: 0;
-    overflow: hidden;
-    padding: 0;
-    transition: max-height 0.3s ease;
+    max-height: calc(100dvh - 100%);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background-color: white;
+    border: 0;
+    border-radius: 0 0 12px 12px;
+    box-shadow: 0 6px 16px rgb(18 28 38 / 18%);
+    z-index: 1;
   }
 
   .menu.open {
     display: flex;
-    max-height: 500px;
     padding: 10px 20px;
   }
 
@@ -161,5 +194,21 @@
     min-height: 44px;
     display: flex;
     align-items: center;
+  }
+}
+
+@media (max-width: 768px) and (prefers-reduced-motion: no-preference) {
+  .menu.open {
+    animation: mobile-menu-unfold 220ms ease-out;
+  }
+
+  @keyframes mobile-menu-unfold {
+    from {
+      clip-path: inset(0 0 100%);
+    }
+
+    to {
+      clip-path: inset(0);
+    }
   }
 }
