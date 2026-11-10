@@ -43,4 +43,4 @@ if (-not $? -or -not $env:PELICAN_CONTAINER_VERSION) {
 
 Сохраняй это значение для всей последовательности. После согласования плана сборки и публикации выполни из корня репозитория `docker compose -f release.single-container.compose.yml -p pelican-release build`. Compose использует версию для тега `kot074/pelican-all-in-one:<версия>` и аргумента сборки. Dockerfile записывает её в OCI-метку `org.opencontainers.image.version` и в JSON для страницы мониторинга.
 
-Опубликованный тег `0.1.2` сохраняется. Версию следующего изменённого образа согласуют при тестовой публикации с `develop` и используют для production. Подтверждения сборки, публикации тегов и применения Dockhost-манифеста описаны в `skills/dockerhub-publish-skill.md` и `skills/dockhost-publish-skill.md`.
+Опубликованный тег `0.1.2` сохраняется. Версию следующего изменённого образа согласуют перед тестовой публикацией с рабочей ветки и используют для production после приёмки и слияния в `develop`. Подтверждения сборки, публикации тегов и применения Dockhost-манифеста описаны в `skills/dockerhub-publish-skill.md` и `skills/dockhost-publish-skill.md`.
