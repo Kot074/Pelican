@@ -19,7 +19,10 @@ describe('Monitoring container version', () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        { provide: LoginService, useValue: { whoAmI: () => () => ({ role: 'Admin' }) } },
+        { provide: LoginService, useValue: {
+          whoAmI: () => () => ({ role: 'Admin' }),
+          getToken: () => 'test-token',
+        } },
       ],
     });
     http = TestBed.inject(HttpTestingController);
@@ -40,7 +43,7 @@ describe('Monitoring container version', () => {
     return { fixture, metadataRequest };
   }
 
-  it('shows the image version in the heading and only status and log actions alongside service names', async () => {
+  it('shows the image version in the heading and a card for each service', async () => {
     const { fixture, metadataRequest } = openMonitoring();
     metadataRequest.flush({ version: '1.2.3-rc.1+build.4' });
     await fixture.whenStable();
@@ -48,11 +51,13 @@ describe('Monitoring container version', () => {
 
     const page: HTMLElement = fixture.nativeElement;
     expect(page.querySelector('h2')?.textContent).toBe('Мониторинг системы · v1.2.3-rc.1+build.4');
-    expect(Array.from(page.querySelectorAll('th'), cell => cell.textContent)).toEqual([
-      'Сервис', 'Статус', 'Логи',
+    expect(Array.from(page.querySelectorAll('.service-card h3'), heading => heading.textContent)).toEqual([
+      'Users', 'Proxy', 'EventEditor', 'UI',
     ]);
     expect(page.textContent).not.toContain('9.9.9');
-    expect(page.querySelectorAll('.btn-logs')).toHaveLength(3);
+    expect(page.querySelectorAll('.service-card .status-online')).toHaveLength(4);
+    expect(page.querySelectorAll('.service-card__download')).toHaveLength(3);
+    expect(page.querySelector('.service-card:last-child input[type="date"]')).toBeNull();
   });
 
   it('keeps the base heading when the image metadata is absent', async () => {
@@ -63,7 +68,43 @@ describe('Monitoring container version', () => {
 
     const page: HTMLElement = fixture.nativeElement;
     expect(page.querySelector('h2')?.textContent).toBe('Мониторинг системы');
-    expect(page.querySelectorAll('.btn-logs')).toHaveLength(3);
+    expect(page.querySelectorAll('.service-card__download')).toHaveLength(3);
+  });
+
+  it('downloads logs for the date selected in the service card', async () => {
+    const { fixture, metadataRequest } = openMonitoring();
+    metadataRequest.flush({ version: '1.2.3' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page: HTMLElement = fixture.nativeElement;
+    const date = page.querySelector<HTMLInputElement>('[aria-label="Дата логов Proxy"]')!;
+    const download = page.querySelector<HTMLButtonElement>('[aria-label="Скачать логи Proxy"]')!;
+    const open = vi.spyOn(XMLHttpRequest.prototype, 'open');
+    const setRequestHeader = vi.spyOn(XMLHttpRequest.prototype, 'setRequestHeader');
+    const send = vi.spyOn(XMLHttpRequest.prototype, 'send').mockImplementation(() => undefined);
+
+    try {
+      date.value = '';
+      date.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      expect(download.disabled).toBe(true);
+
+      date.value = '2026-11-04';
+      date.dispatchEvent(new Event('input'));
+      fixture.detectChanges();
+      download.click();
+
+      expect(open).toHaveBeenCalledExactlyOnceWith(
+        'GET', window.location.origin + '/mysqlApi/info/logs/2026-11-04'
+      );
+      expect(setRequestHeader).toHaveBeenCalledWith('Authorization', 'Bearer test-token');
+      expect(send).toHaveBeenCalledOnce();
+    } finally {
+      open.mockRestore();
+      setRequestHeader.mockRestore();
+      send.mockRestore();
+    }
   });
 
   it.each([null, 123, 'latest', '1.02.3', '1.2.3-01'])(

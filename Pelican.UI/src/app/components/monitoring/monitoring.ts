@@ -71,6 +71,10 @@ export class Monitoring implements OnInit {
     });
   }
 
+  protected getServiceLabel(serviceName: string): string {
+    return serviceName.replace(/^Pelican\./, '');
+  }
+
   protected getStatusClass(status: string): string {
     switch (status) {
       case 'online': return 'status-online';

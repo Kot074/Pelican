@@ -17,50 +17,45 @@
     </div>
   }
 
-  <table class="services-table">
-    <thead>
-      <tr>
-        <th>Сервис</th>
-        <th>Статус</th>
-        <th>Логи</th>
-      </tr>
-    </thead>
-    <tbody>
-      @for(service of services(); track service.name) {
-        <tr>
-          <td class="service-name">{{ service.name }}</td>
-          <td>
-            <span class="status-badge" [class]="getStatusClass(service.status)">
-              @switch(service.status) {
-                @case('online') {✅ Онлайн}
-                @case('offline') {❌ Оффлайн}
-                @case('checking') {⏳ Проверка...}
-              }
-            </span>
-          </td>
-          <td>
-            <div class="logs-cell">
-              @if(service.status === 'online' && supportsLogDownload(service.name)) {
-                <div class="logs-section">
-                  <input
-                    type="date"
-                    [ngModel]="selectedDates.get(service.name)"
-                    (ngModelChange)="onDateChange(service.name, $event)"
-                    class="logs-date-input"
-                  />
-                  <button
-                    class="btn-logs"
-                    (click)="downloadLogs(service.name)"
-                    [disabled]="!selectedDates.get(service.name)"
-                  >
-                    📄 Скачать
-                  </button>
-                </div>
-              }
-            </div>
-          </td>
-        </tr>
-      }
-    </tbody>
-  </table>
+  <ul class="monitoring-container__services" role="list">
+    @for (service of services(); track service.name) {
+      @let serviceLabel = getServiceLabel(service.name);
+      <li class="service-card">
+        <div class="service-card__header">
+          <h3 class="service-card__name">{{ serviceLabel }}</h3>
+          <span class="status-badge" [class]="getStatusClass(service.status)">
+            @switch (service.status) {
+              @case ('online') {✅ Онлайн}
+              @case ('offline') {❌ Оффлайн}
+              @case ('checking') {⏳ Проверка...}
+            }
+          </span>
+        </div>
+
+        @if (service.status === 'online' && supportsLogDownload(service.name)) {
+          <div class="service-card__logs">
+            <label class="service-card__date">
+              Дата логов
+              <input
+                type="date"
+                [attr.aria-label]="'Дата логов ' + serviceLabel"
+                [ngModel]="selectedDates.get(service.name)"
+                (ngModelChange)="onDateChange(service.name, $event)"
+                class="service-card__date-input"
+              />
+            </label>
+            <button
+              type="button"
+              class="service-card__download"
+              [attr.aria-label]="'Скачать логи ' + serviceLabel"
+              (click)="downloadLogs(service.name)"
+              [disabled]="!selectedDates.get(service.name)"
+            >
+              Скачать
+            </button>
+          </div>
+        }
+      </li>
+    }
+  </ul>
 </div>
