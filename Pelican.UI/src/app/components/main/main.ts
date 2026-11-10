@@ -3,13 +3,15 @@ import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/rou
 import { LoginService } from '../../services/login.service';
 import { HealthCheckService } from '../../services/health-check.service';
 import { ShortnamePipe } from '../../pipes/shortname.pipe';
+import { PelicanLogo } from '../common/pelican-logo/pelican-logo';
 
 @Component({
   imports: [
     RouterLinkActive,
     RouterLink,
     RouterOutlet,
-    ShortnamePipe
+    ShortnamePipe,
+    PelicanLogo,
   ],
   selector: 'app-main',
   styleUrl: './main.css',

@@ -10,9 +10,10 @@ import { PhoneMaskDirective } from '../../directives/phone-mask.directive';
 import { LoginService, AuthError } from '../../services/login.service';
 import { LoginDto } from '../../models/LoginDto';
 import { ToastService } from '../../services/toast.service';
+import { PelicanLogo } from '../common/pelican-logo/pelican-logo';
 
 @Component({
-  imports: [ReactiveFormsModule, PhoneMaskDirective],
+  imports: [ReactiveFormsModule, PhoneMaskDirective, PelicanLogo],
   selector: 'app-login',
   styleUrl: './login.css',
   templateUrl: './login.html',

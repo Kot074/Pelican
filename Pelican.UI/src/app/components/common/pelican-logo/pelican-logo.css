@@ -1,0 +1,45 @@
+@font-face {
+  font-family: 'Exo 2 Brand';
+  src: url('/fonts/exo-2-bold-italic-brand.woff2') format('woff2');
+  font-style: italic;
+  font-weight: 700;
+  font-display: swap;
+}
+
+:host {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  min-width: 0;
+}
+
+:host(.logo--inline) {
+  flex-direction: row;
+  gap: 8px;
+}
+
+.logo__image {
+  height: var(--pelican-logo-height, 40px);
+  max-width: 100%;
+  object-fit: contain;
+}
+
+.logo__caption {
+  color: #142b49;
+  font-family: 'Exo 2 Brand', Arial, sans-serif;
+  font-size: var(--pelican-logo-caption-size, 0.8125rem);
+  font-style: italic;
+  font-weight: 700;
+  letter-spacing: 0.025em;
+  line-height: 1.2;
+  text-align: center;
+}
+
+:host(.logo--inline) .logo__caption {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-align: start;
+  /* Align with the lettering, which sits below the image center. */
+  translate: 0 4px;
+}
