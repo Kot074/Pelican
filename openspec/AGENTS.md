@@ -10,9 +10,9 @@ OpenSpec is the source of truth for every planned change to project files. Follo
 4. Discuss/confirm material ambiguities before implementation. Do not treat proposal as authorization for production deploy, external publication, destructive actions, or other actions requiring explicit permission under project rules.
 5. In Codex, handle the task in the current chat without subagents. Apply the relevant skills in order, implement against the change artifacts, and mark tasks complete based on verified results. If deployment reveals a defect, apply the skill for the affected domain, verify the fix, and resume within the originally authorized target.
 6. Run applicable builds/tests and report actual results. Do not claim success for checks not run.
-7. In the standard Codex workflow, deploy the current task worktree to the test target under `rules/skill-composition.md`. After verifying startup, share the test URL with the developer for manual acceptance. Keep the change active until the developer explicitly confirms successful manual verification of the current result.
-8. Archive the change after implementation, required checks, and required user validation are complete. The standard Codex workflow requires both verified test deployment and manual acceptance. Use `openspec archive <change-name>` and inspect the generated specs/archive diff.
-9. In Codex, after acceptance and archiving, commit the task worktree changes, merge the branch into local `master`, and verify the result under `rules/skill-composition.md`, subject to user limits, access, and required checks.
+7. Archive the change after implementation and required checks. Use `openspec archive <change-name>` and inspect the generated specs/archive diff.
+8. Commit the task files, merge the task branch into local `develop`, and verify the result under `rules/skill-composition.md`.
+9. Deploy test releases from clean `develop` with the version committed there before building. Obtain acceptance of the deployed commit before merging it into `master` for production. Production uses the accepted test version.
 
 ## Scope and specs
 

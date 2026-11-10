@@ -50,7 +50,7 @@ description: Безопасная подготовка и публикация D
 
 ## Единый образ Pelican
 
-До согласования плана сборки и публикации получи версию из `pelican-container.version`, выполнив из корня репозитория:
+До согласования плана сборки и публикации получи версию из `pelican-container.version`, выполнив из корня `master` после продвижения принятого тестового релиза из `develop`:
 
 ```powershell
 $env:PELICAN_CONTAINER_VERSION = & ./scripts/Get-PelicanContainerVersion.ps1
@@ -59,7 +59,7 @@ if (-not $? -or -not $env:PELICAN_CONTAINER_VERSION) {
 }
 ```
 
-Зафиксируй это значение для проверки тега, сборки и публикации. Если исходная версия изменилась до завершения, остановись и заново согласуй точные теги. Включи в план `kot074/pelican-all-in-one:<версия>` и `kot074/pelican-all-in-one:latest` для `linux/amd64`. Уже опубликованный `0.1.2` сохраняется. Для изменённого образа согласуй новую версию и подтверди, что её тег свободен.
+Зафиксируй это значение для проверки тега, сборки и публикации. Если исходная версия изменилась до завершения, остановись и заново согласуй точные теги. Включи в план `kot074/pelican-all-in-one:<версия>` и `kot074/pelican-all-in-one:latest` для `linux/amd64`. Уже опубликованный `0.1.2` сохраняется. Для изменённого образа используй версию, согласованную при тестовой публикации, и подтверди, что её тег свободен.
 
 После предусмотренного выше подтверждения сборки выполни `docker compose -f release.single-container.compose.yml -p pelican-release build` из корня репозитория. Compose выставляет версионный тег и аргумент сборки из `PELICAN_CONTAINER_VERSION`. Перед тегированием `latest` и публикацией проверь, что версия в теге совпадает с OCI-меткой `org.opencontainers.image.version` и полем `version` файла `/usr/share/nginx/html/pelican-container-version.json` внутри собранного образа. Для метки используй `docker image inspect`, а для JSON — `docker run --rm --network none --entrypoint cat <версионный-образ> /usr/share/nginx/html/pelican-container-version.json`. При несовпадении или ошибке проверки остановись. Выполни push обоих согласованных тегов по основному порядку и зафиксируй подтверждённые результаты в `dockerhub-images.md`.
 

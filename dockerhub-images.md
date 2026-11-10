@@ -32,7 +32,7 @@
 
 ## Сборка единого образа для выпуска
 
-Версия единого образа хранится в `pelican-container.version`. Перед планированием публикации прочитай её из корня репозитория.
+Версия единого образа хранится в `pelican-container.version`. Для production прочитай версию из корня `master` после продвижения принятого тестового релиза из `develop`.
 
 ```powershell
 $env:PELICAN_CONTAINER_VERSION = & ./scripts/Get-PelicanContainerVersion.ps1
@@ -43,4 +43,4 @@ if (-not $? -or -not $env:PELICAN_CONTAINER_VERSION) {
 
 Сохраняй это значение для всей последовательности. После согласования плана сборки и публикации выполни из корня репозитория `docker compose -f release.single-container.compose.yml -p pelican-release build`. Compose использует версию для тега `kot074/pelican-all-in-one:<версия>` и аргумента сборки. Dockerfile записывает её в OCI-метку `org.opencontainers.image.version` и в JSON для страницы мониторинга.
 
-Опубликованный тег `0.1.2` сохраняется. Для следующего изменённого образа требуется отдельно согласованная новая версия. Подтверждения сборки, публикации тегов и применения Dockhost-манифеста описаны в `skills/dockerhub-publish-skill.md` и `skills/dockhost-publish-skill.md`.
+Опубликованный тег `0.1.2` сохраняется. Версию следующего изменённого образа согласуют при тестовой публикации с `develop` и используют для production. Подтверждения сборки, публикации тегов и применения Dockhost-манифеста описаны в `skills/dockerhub-publish-skill.md` и `skills/dockhost-publish-skill.md`.
