@@ -73,6 +73,12 @@
 .row.buttons input {
   height: 30px;
   width: 120px;
+}
+
+.row.buttons input[type='submit']:enabled {
+  background-color: royalblue;
+  border-color: royalblue;
+  color: white;
   cursor: pointer;
 }
 
