@@ -10,9 +10,9 @@ OpenSpec is the source of truth for every planned change to project files. Follo
 4. Discuss/confirm material ambiguities before implementation. Do not treat proposal as authorization for production deploy, external publication, destructive actions, or other actions requiring explicit permission under project rules.
 5. In Codex, handle the task in the current chat without subagents. Apply the relevant skills in order, implement against the change artifacts, and mark tasks complete based on verified results. If deployment reveals a defect, apply the skill for the affected domain, verify the fix, and resume within the originally authorized target.
 6. Run applicable builds/tests and report actual results. Do not claim success for checks not run.
-7. For changes requiring test deployment, commit the release inputs and approved version on the task branch, deploy from that branch, and obtain manual acceptance of the deployed release.
+7. For changes requiring test deployment, commit the sources on the task branch, deploy with its current version, and obtain manual acceptance of the deployed commit. After acceptance, agree and commit the new version on the task branch.
 8. After required checks and any required acceptance, use `openspec archive <change-name>` and inspect the generated specs/archive diff. Commit the closure, merge the task branch into local `develop`, and verify the result under `rules/skill-composition.md`.
-9. For an authorized production release, verify the release inputs and version on `develop` against the accepted test build, merge `develop` into `master`, and deploy from `master` with the accepted version.
+9. For an authorized production release, verify the sources against the accepted test commit and the version against the version agreed after acceptance. Merge `develop` into `master` and verify the version tag points to the final `master` commit before deployment.
 
 ## Scope and specs
 
