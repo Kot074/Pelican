@@ -2,16 +2,33 @@
   <div class="users-header">
     <h2>Пользователи</h2>
     <div class="header-controls">
-      <div class="search-container">
+      @if (!isChecking()) {
+        <button type="button" class="btn-create users-header__create-mobile" (click)="createUser()">
+          Добавить
+        </button>
+      }
+      <button
+        type="button"
+        class="users-header__search-toggle"
+        aria-controls="user-search"
+        [attr.aria-expanded]="searchOpen()"
+        (click)="searchOpen.set(!searchOpen())"
+      >
+        Поиск
+      </button>
+      <div id="user-search" class="search-container" [class.users-header__search--open]="searchOpen()">
         <input
           type="text"
+          aria-label="Поиск по ФИО, телефону или email"
           placeholder="Поиск по ФИО, телефону или email..."
           [(ngModel)]="searchQuery"
           class="search-input"
         />
       </div>
-      @if(!isChecking()){
-        <button class="btn-create" (click)="createUser()">Добавить</button>
+      @if (!isChecking()) {
+        <button type="button" class="btn-create users-header__create-desktop" (click)="createUser()">
+          Добавить
+        </button>
       }
     </div>
   </div>

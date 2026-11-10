@@ -22,6 +22,7 @@ export class Users {
   protected users = signal<UserDto[]>([]);
   protected selectedUser: UserDto | undefined;
   protected searchQuery = signal('');
+  protected searchOpen = signal(false);
   protected isEditorOpen = false;
   protected isChecking = signal(true);
 

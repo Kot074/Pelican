@@ -79,6 +79,11 @@
   border-color: #357abd;
 }
 
+.users-header__create-mobile,
+.users-header__search-toggle {
+  display: none;
+}
+
 .users-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
@@ -228,4 +233,53 @@
 .btn-retry:hover {
   background-color: #357abd;
   border-color: #357abd;
+}
+
+@media (max-width: 768px) {
+  .users-header {
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .header-controls {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+    width: 100%;
+  }
+
+  .users-header__create-desktop,
+  .search-container {
+    display: none;
+  }
+
+  .users-header__create-mobile,
+  .users-header__search-toggle {
+    display: block;
+    min-height: 44px;
+  }
+
+  .users-header__search-toggle {
+    padding: 10px 16px;
+    border: 1px solid #4a90e2;
+    border-radius: 8px;
+    background-color: white;
+    color: #245b96;
+    font-size: 0.95rem;
+    cursor: pointer;
+  }
+
+  .search-container.users-header__search--open {
+    display: block;
+    flex: 0 0 100%;
+    max-width: none;
+  }
+
+  .search-input {
+    box-sizing: border-box;
+  }
+
+  .users-grid {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  }
 }
