@@ -15,6 +15,7 @@
 }
 
 :host(.logo--inline) {
+  flex: 1;
   flex-direction: row;
   gap: 8px;
 }
@@ -36,10 +37,15 @@
   text-align: center;
 }
 
+:host(.logo--inline) .logo__image {
+  flex-shrink: 0;
+}
+
 :host(.logo--inline) .logo__caption {
+  flex: 1;
+  font-size: 1.4rem;
   min-width: 0;
   overflow-wrap: anywhere;
-  text-align: start;
   /* Align with the lettering, which sits below the image center. */
   translate: 0 4px;
 }
