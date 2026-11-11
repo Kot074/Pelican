@@ -49,9 +49,9 @@ $releaseImage = "kot074/pelican-all-in-one:$env:PELICAN_CONTAINER_VERSION"
 
 ## Применение
 
-8. После фиксации манифеста и записей выпуска и их продвижения в `master` проверь чистоту рабочего дерева и итоговый коммит. Для нового выпуска версия из `pelican-container.version` должна совпадать с версией пина. Git-тег `Pelican.AllInOne/v<SemVer>` должен соответствовать версии развёртываемого образа и указывать на итоговый коммит `master`. Если тег отсутствует, его можно создать на этом коммите после явного согласования по `skills/service-version-bump-skill.md`. Существующий тег не перемещай.
+8. После фиксации манифеста и записей выпуска и их продвижения в `master` проверь чистоту рабочего дерева и итоговый коммит. Для нового выпуска версия из `pelican-container.version` должна совпадать с версией пина. Git-тег `v<SemVer>` должен соответствовать версии развёртываемого образа и указывать на итоговый коммит `master`. При согласованном production-деплое создай отсутствующий аннотированный тег на этом коммите. Существующий тег не перемещай и не отправляй тег в удалённый репозиторий без отдельного запроса.
 
-   Непосредственно перед `dockhost compose apply` проверь ветку и цель тега. В `$deployVersion` используй подтверждённый SemVer развёртываемого образа из манифеста:
+   После явной команды на production-деплой и непосредственно перед `dockhost compose apply` проверь ветку и цель тега. В `$deployVersion` используй подтверждённый SemVer развёртываемого образа из манифеста:
 
    ```powershell
    $branch = git symbolic-ref --quiet --short HEAD
@@ -62,8 +62,19 @@ $releaseImage = "kot074/pelican-all-in-one:$env:PELICAN_CONTAINER_VERSION"
    if ($LASTEXITCODE -ne 0) {
        throw 'Не удалось определить текущий коммит master.'
    }
-   $releaseTag = "Pelican.AllInOne/v$deployVersion"
-   $taggedCommit = git rev-parse --verify --quiet "refs/tags/$releaseTag^{commit}"
+   $releaseTag = "v$deployVersion"
+   $tagRef = "refs/tags/$releaseTag"
+   git show-ref --verify --quiet $tagRef
+   $tagStatus = $LASTEXITCODE
+   if ($tagStatus -eq 1) {
+       git tag -a -m "Release $deployVersion" -- $releaseTag $releaseCommit
+       if ($LASTEXITCODE -ne 0) {
+           throw "Не удалось создать Git-тег $releaseTag."
+       }
+   } elseif ($tagStatus -ne 0) {
+       throw "Не удалось проверить наличие Git-тега $releaseTag."
+   }
+   $taggedCommit = git rev-parse --verify --quiet "${tagRef}^{commit}"
    if ($LASTEXITCODE -ne 0 -or $taggedCommit -cne $releaseCommit) {
        throw "Git-тег $releaseTag должен указывать на текущий коммит master $releaseCommit."
    }
