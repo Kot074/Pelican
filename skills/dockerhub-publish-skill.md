@@ -50,7 +50,7 @@ description: Безопасная подготовка и публикация D
 
 ## Единый образ Pelican
 
-До согласования плана сборки и публикации получи версию из `pelican-container.version`, выполнив из корня `master` после продвижения принятого тестового релиза из `develop`:
+До согласования плана сборки и публикации получи версию из `pelican-container.version`, выполнив из корня `master` с уже продвинутым принятым тестовым релизом. Продвижение `develop` в `master` выполняется только по отдельной явной команде.
 
 ```powershell
 $env:PELICAN_CONTAINER_VERSION = & ./scripts/Get-PelicanContainerVersion.ps1

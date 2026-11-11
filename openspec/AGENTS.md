@@ -12,7 +12,7 @@ OpenSpec is the source of truth for every planned change to project files. Follo
 6. Run applicable builds/tests and report actual results. Do not claim success for checks not run.
 7. For changes requiring test deployment, commit the sources on the task branch, deploy with its current version, and obtain manual acceptance of the deployed commit. After acceptance, agree and commit the new version on the task branch.
 8. After required checks and any required acceptance, use `openspec archive <change-name>` and inspect the generated specs/archive diff. Commit the closure, merge the task branch into local `develop`, and verify the result under `rules/skill-composition.md`.
-9. For an authorized production release, verify the sources against the accepted test commit and the version against the version agreed after acceptance. Merge `develop` into `master` and verify the version tag points to the final `master` commit before deployment.
+9. For an authorized production release, verify the sources against the accepted test commit and the version against the version agreed after acceptance. Merge `develop` into `master` only on a separate explicit request. Deploy from the current `master` and verify the version tag points to its final commit. If the requested release is absent from `master`, pause deployment until the developer requests promotion separately.
 
 ## Scope and specs
 

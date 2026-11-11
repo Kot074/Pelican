@@ -34,7 +34,7 @@
 
 ## Сборка единого образа для выпуска
 
-Версия единого образа хранится в `pelican-container.version`. Для production прочитай версию из корня `master` после продвижения принятого тестового релиза из `develop`.
+Версия единого образа хранится в `pelican-container.version`. Для production прочитай версию из корня `master` с уже продвинутым принятым тестовым релизом. Слияние `develop` в `master` выполняется по отдельной явной команде.
 
 ```powershell
 $env:PELICAN_CONTAINER_VERSION = & ./scripts/Get-PelicanContainerVersion.ps1
