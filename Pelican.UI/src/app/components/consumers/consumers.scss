@@ -131,7 +131,8 @@
     align-items: end;
     gap: .5rem;
 
-    label {
+    input {
+      min-width: 0;
       flex: 1;
     }
   }
@@ -160,6 +161,15 @@
 
   &__group--contacts .consumers__fields {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  &__phone-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .25rem .75rem;
+    margin-bottom: -.4rem;
   }
 
   &__fields .consumers__primary-phone {
@@ -292,6 +302,7 @@
 
     &__group--contacts {
       grid-area: contacts;
+      align-self: stretch;
     }
 
     &__group--address {

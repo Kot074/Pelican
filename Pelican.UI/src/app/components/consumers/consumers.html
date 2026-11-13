@@ -48,11 +48,17 @@
             }
             @if (group.key === 'contacts') {
               @for (phone of draft.phones; track $index; let index = $index) {
-                <div class="consumers__phone">
-                  <label>
-                    Телефон {{ index + 1 }}
-                    <input type="tel" [name]="'phone' + index" required maxlength="64" [(ngModel)]="draft.phones[index]">
+                <div class="consumers__phone-heading">
+                  <label [attr.for]="'consumer-phone-' + index">Телефон {{ index + 1 }}</label>
+                  <label class="consumers__primary-phone">
+                    Основной
+                    <input type="radio" name="primaryPhoneIndex" [value]="index"
+                           [ngModel]="draft.primaryPhoneIndex ?? 0" (ngModelChange)="draft.primaryPhoneIndex = $event">
                   </label>
+                </div>
+                <div class="consumers__phone">
+                  <input type="tel" [id]="'consumer-phone-' + index" [name]="'phone' + index"
+                         required maxlength="64" [(ngModel)]="draft.phones[index]">
                   @if (draft.phones.length > 1) {
                     <button class="consumers__button consumers__button--danger" type="button"
                             [attr.aria-label]="'Убрать телефон ' + (index + 1)"
@@ -63,11 +69,6 @@
                             aria-label="Добавить телефон" (click)="draft.phones.push('')">+</button>
                   }
                 </div>
-                <label class="consumers__primary-phone">
-                  <input type="radio" name="primaryPhoneIndex" [value]="index"
-                         [ngModel]="draft.primaryPhoneIndex ?? 0" (ngModelChange)="draft.primaryPhoneIndex = $event">
-                  Основной телефон для рассылки
-                </label>
               }
             }
           </div>
