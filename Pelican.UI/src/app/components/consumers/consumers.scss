@@ -80,7 +80,7 @@
     --accent: #4a90e2;
     --accent-hover: #357abd;
     --border: #ddd;
-    width: min(600px, calc(100% - 2rem));
+    width: min(1080px, calc(100% - 2rem));
     max-height: 90dvh;
     margin: auto;
     padding: 2rem;
@@ -201,6 +201,26 @@
   &__error {
     margin-block: 1rem;
     color: #c82333;
+  }
+
+  @media (min-width: 900px) {
+    &__dialog {
+      padding: 1.5rem;
+
+      h2 {
+        margin-bottom: 1rem;
+        padding-bottom: .75rem;
+      }
+
+      .consumers__toolbar {
+        margin-top: 1rem;
+      }
+    }
+
+    &__fields {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: .75rem 1rem;
+    }
   }
 
   @media (max-width: 600px) {
