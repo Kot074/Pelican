@@ -20,14 +20,14 @@ const fieldGroups = [
     {key: 'email', label: 'Email', required: true},
   ]},
   {key: 'address', label: 'Почтовый адрес', fields: [
-    {key: 'recipient', label: 'Получатель', required: false},
-    {key: 'country', label: 'Страна', required: false},
     {key: 'postalCode', label: 'Индекс', required: false},
+    {key: 'country', label: 'Страна', required: false},
     {key: 'region', label: 'Область', required: false},
     {key: 'city', label: 'Город', required: false},
     {key: 'street', label: 'Улица', required: false},
-    {key: 'houseNumber', label: 'Номер дома', required: false},
-    {key: 'apartmentNumber', label: 'Номер квартиры', required: false},
+    {key: 'houseNumber', label: 'Дом', required: false},
+    {key: 'apartmentNumber', label: 'Квартира', required: false},
+    {key: 'recipient', label: 'Получатель', required: false},
   ]},
 ] as const;
 

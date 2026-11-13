@@ -179,6 +179,10 @@
     input {
       width: auto;
       accent-color: var(--accent);
+
+      &:enabled {
+        cursor: pointer;
+      }
       border-radius: 50%;
 
       &:focus-visible {
@@ -310,7 +314,36 @@
     }
   }
 
+  @media (min-width: 601px) {
+    &__group--address .consumers__fields {
+      grid-template-columns: repeat(12, minmax(0, 1fr));
+
+      label {
+        grid-column: span 6;
+      }
+
+      .consumers__address-street {
+        grid-column: span 8;
+      }
+
+      .consumers__address-number {
+        grid-column: span 2;
+
+        input {
+          padding-inline: .375rem;
+        }
+      }
+
+      .consumers__address-recipient {
+        grid-column: 1 / -1;
+      }
+    }
+  }
+
   @media (max-width: 600px) {
+    &__group--address .consumers__fields {
+      grid-template-columns: minmax(0, 1fr);
+    }
     padding: 16px;
 
     &__header .consumers__toolbar {

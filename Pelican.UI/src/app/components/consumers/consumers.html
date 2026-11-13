@@ -40,7 +40,9 @@
           <legend>{{ group.label }}</legend>
           <div class="consumers__fields">
             @for (field of group.fields; track field.key) {
-              <label>
+              <label [class.consumers__address-street]="field.key === 'street'"
+                     [class.consumers__address-number]="field.key === 'houseNumber' || field.key === 'apartmentNumber'"
+                     [class.consumers__address-recipient]="field.key === 'recipient'">
                 {{ field.label }}
                 <input [type]="field.key === 'email' ? 'email' : 'text'" [name]="field.key"
                        [required]="field.required" maxlength="255" [(ngModel)]="draft[field.key]">
