@@ -110,9 +110,20 @@ export class Consumers {
       next: () => this.finish(dialog),
       error: error => {
         this.saving.set(false);
-        this.editError.set(error.status === 400
-          ? 'Проверьте фамилию, имя, email и номера телефонов.'
-          : 'Не удалось сохранить клиента.');
+        if (error.status === 400 && error.error?.errors) {
+          for (const key of Object.keys(error.error.errors)) {
+            const field = key.charAt(0).toLowerCase() + key.slice(1);
+            const controls = field === 'phones' || field === 'primaryPhoneIndex'
+              ? Object.keys(form.controls).filter(name => /^phone[0-9]+$/.test(name))
+              : [field];
+            for (const name of controls) {
+              form.controls[name]?.setErrors({server: true});
+              form.controls[name]?.markAsTouched();
+            }
+          }
+          return;
+        }
+        this.editError.set('Не удалось сохранить клиента.');
       },
     });
   }
