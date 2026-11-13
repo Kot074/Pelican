@@ -1,15 +1,17 @@
 <section class="consumers">
-  <h1>Клиенты</h1>
+  <header class="consumers__header">
+    <h1>Клиенты</h1>
   <div class="consumers__toolbar">
     <input type="search" aria-label="Поиск клиентов" placeholder="Поиск клиентов"
            [ngModel]="query" (ngModelChange)="search($event)">
-    <button type="button" (click)="open(editor)">Добавить клиента</button>
+    <button class="consumers__button consumers__button--primary" type="button" (click)="open(editor)">Добавить клиента</button>
   </div>
+  </header>
   @if (loading()) {
     <p role="status">Загрузка клиентов…</p>
   } @else if (listError()) {
-    <p role="alert">{{ listError() }}</p>
-    <button type="button" (click)="search(query)">Повторить</button>
+    <p class="consumers__error" role="alert">{{ listError() }}</p>
+    <button class="consumers__button" type="button" (click)="search(query)">Повторить</button>
   } @else if (!cards().length) {
     <p>Клиенты не найдены.</p>
   } @else {
@@ -46,17 +48,17 @@
           <input type="tel" [name]="'phone' + index" required maxlength="64" [(ngModel)]="draft.phones[index]">
         </label>
         @if (draft.phones.length > 1) {
-          <button type="button" (click)="draft.phones.splice(index, 1)">Убрать телефон {{ index + 1 }}</button>
+          <button class="consumers__button" type="button" (click)="draft.phones.splice(index, 1)">Убрать телефон {{ index + 1 }}</button>
         }
       }
-      <button type="button" (click)="draft.phones.push('')">Добавить телефон</button>
+      <button class="consumers__button" type="button" (click)="draft.phones.push('')">Добавить телефон</button>
     </fieldset>
-    @if (editError()) { <p role="alert">{{ editError() }}</p> }
+    @if (editError()) { <p class="consumers__error" role="alert">{{ editError() }}</p> }
     <div class="consumers__toolbar">
-      <button type="submit" [disabled]="form.invalid || saving()">Сохранить</button>
-      <button type="button" [disabled]="saving()" (click)="editor.close()">Отмена</button>
+      <button class="consumers__button consumers__button--primary" type="submit" [disabled]="form.invalid || saving()">Сохранить</button>
+      <button class="consumers__button" type="button" [disabled]="saving()" (click)="editor.close()">Отмена</button>
       @if (draft.id) {
-        <button type="button" [disabled]="saving()" (click)="remove(editor)">Удалить</button>
+        <button class="consumers__button consumers__button--danger" type="button" [disabled]="saving()" (click)="remove(editor)">Удалить</button>
       }
     </div>
   </form>
