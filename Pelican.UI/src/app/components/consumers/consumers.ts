@@ -4,26 +4,34 @@ import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormsModule} from '@angular/forms';
 import {Subject, catchError, map, of, startWith, switchMap, timer} from 'rxjs';
 
-const fields = [
-  {key: 'lastName', label: 'Фамилия', required: true},
-  {key: 'firstName', label: 'Имя', required: true},
-  {key: 'patronymic', label: 'Отчество', required: false},
-  {key: 'academicDegree', label: 'Учёная степень', required: false},
-  {key: 'academicTitle', label: 'Учёное звание', required: false},
-  {key: 'workplace', label: 'Место работы', required: false},
-  {key: 'position', label: 'Должность', required: false},
-  {key: 'country', label: 'Страна', required: false},
-  {key: 'postalCode', label: 'Индекс', required: false},
-  {key: 'region', label: 'Область', required: false},
-  {key: 'city', label: 'Город', required: false},
-  {key: 'street', label: 'Улица', required: false},
-  {key: 'houseNumber', label: 'Номер дома', required: false},
-  {key: 'apartmentNumber', label: 'Номер квартиры', required: false},
-  {key: 'email', label: 'Email', required: true},
-  {key: 'recipient', label: 'Получатель', required: false},
+const fieldGroups = [
+  {key: 'personal', label: 'Личные данные', fields: [
+    {key: 'lastName', label: 'Фамилия', required: true},
+    {key: 'firstName', label: 'Имя', required: true},
+    {key: 'patronymic', label: 'Отчество', required: false},
+  ]},
+  {key: 'contacts', label: 'Контакты', fields: [
+    {key: 'email', label: 'Email', required: true},
+  ]},
+  {key: 'professional', label: 'Профессиональные сведения', fields: [
+    {key: 'academicDegree', label: 'Учёная степень', required: false},
+    {key: 'academicTitle', label: 'Учёное звание', required: false},
+    {key: 'workplace', label: 'Место работы', required: false},
+    {key: 'position', label: 'Должность', required: false},
+  ]},
+  {key: 'address', label: 'Почтовый адрес', fields: [
+    {key: 'recipient', label: 'Получатель', required: false},
+    {key: 'country', label: 'Страна', required: false},
+    {key: 'postalCode', label: 'Индекс', required: false},
+    {key: 'region', label: 'Область', required: false},
+    {key: 'city', label: 'Город', required: false},
+    {key: 'street', label: 'Улица', required: false},
+    {key: 'houseNumber', label: 'Номер дома', required: false},
+    {key: 'apartmentNumber', label: 'Номер квартиры', required: false},
+  ]},
 ] as const;
 
-type Consumer = Partial<Record<(typeof fields)[number]['key'], string | null>> & {
+type Consumer = Partial<Record<(typeof fieldGroups)[number]['fields'][number]['key'], string | null>> & {
   id?: string;
   phones: string[];
 };
@@ -40,7 +48,7 @@ export class Consumers {
   private readonly endpoint = '/consumersApi/consumers';
   private readonly searches = new Subject<string>();
 
-  protected readonly fields = fields;
+  protected readonly fieldGroups = fieldGroups;
   protected readonly cards = signal<Consumer[]>([]);
   protected readonly loading = signal(true);
   protected readonly listError = signal('');

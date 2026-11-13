@@ -108,8 +108,37 @@
     }
   }
 
+  &__groups {
+    display: grid;
+    align-items: start;
+    gap: 1rem;
+  }
+
+  &__group {
+    min-width: 0;
+    padding: .75rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+
+    legend {
+      padding-inline: .35rem;
+      font-weight: 600;
+    }
+  }
+
+  &__phone {
+    display: flex;
+    align-items: end;
+    gap: .5rem;
+
+    label {
+      flex: 1;
+    }
+  }
+
   &__fields {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+    gap: .75rem;
     padding: 0;
     border: 0;
 
@@ -217,9 +246,16 @@
       }
     }
 
+    &__groups {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
     &__fields {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    &__group:last-child .consumers__fields {
       grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: .75rem 1rem;
     }
   }
 

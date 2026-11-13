@@ -34,25 +34,41 @@
         (cancel)="saving() && $event.preventDefault()">
   <h2 id="consumer-editor-title">{{ draft.id ? 'Редактирование клиента' : 'Новый клиент' }}</h2>
   <form #form="ngForm" (ngSubmit)="save(editor)">
-    <fieldset class="consumers__fields" [disabled]="saving()">
-      @for (field of fields; track field.key) {
-        <label>
-          {{ field.label }}
-          <input [type]="field.key === 'email' ? 'email' : 'text'" [name]="field.key"
-                 [required]="field.required" maxlength="255" [(ngModel)]="draft[field.key]">
-        </label>
+    <div class="consumers__groups">
+      @for (group of fieldGroups; track group.key) {
+        <fieldset class="consumers__group" [disabled]="saving()">
+          <legend>{{ group.label }}</legend>
+          <div class="consumers__fields">
+            @for (field of group.fields; track field.key) {
+              <label>
+                {{ field.label }}
+                <input [type]="field.key === 'email' ? 'email' : 'text'" [name]="field.key"
+                       [required]="field.required" maxlength="255" [(ngModel)]="draft[field.key]">
+              </label>
+            }
+            @if (group.key === 'contacts') {
+              @for (phone of draft.phones; track $index; let index = $index) {
+                <div class="consumers__phone">
+                  <label>
+                    Телефон {{ index + 1 }}
+                    <input type="tel" [name]="'phone' + index" required maxlength="64" [(ngModel)]="draft.phones[index]">
+                  </label>
+                  @if (draft.phones.length > 1) {
+                    <button class="consumers__button consumers__button--danger" type="button"
+                            [attr.aria-label]="'Убрать телефон ' + (index + 1)"
+                            title="Убрать телефон" (click)="draft.phones.splice(index, 1)">−</button>
+                  }
+                  @if (index === draft.phones.length - 1) {
+                    <button class="consumers__add-phone" type="button" title="Добавить телефон"
+                            aria-label="Добавить телефон" (click)="draft.phones.push('')">+</button>
+                  }
+                </div>
+              }
+            }
+          </div>
+        </fieldset>
       }
-      @for (phone of draft.phones; track $index; let index = $index) {
-        <label>
-          Телефон {{ index + 1 }}
-          <input type="tel" [name]="'phone' + index" required maxlength="64" [(ngModel)]="draft.phones[index]">
-        </label>
-        @if (draft.phones.length > 1) {
-          <button class="consumers__button" type="button" (click)="draft.phones.splice(index, 1)">Убрать телефон {{ index + 1 }}</button>
-        }
-      }
-      <button class="consumers__add-phone" type="button" title="Добавить телефон" aria-label="Добавить телефон" (click)="draft.phones.push('')">+</button>
-    </fieldset>
+    </div>
     @if (editError()) { <p class="consumers__error" role="alert">{{ editError() }}</p> }
     <div class="consumers__toolbar">
       <button class="consumers__button consumers__button--primary" type="submit" [disabled]="form.invalid || saving()">Сохранить</button>
