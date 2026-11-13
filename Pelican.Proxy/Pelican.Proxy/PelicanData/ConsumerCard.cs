@@ -53,10 +53,17 @@ public sealed class ConsumerCard : IValidatableObject
     [StringLength(255)]
     public string? Recipient { get; set; }
 
+    public int PrimaryPhoneIndex { get; set; }
+
     public List<string> Phones { get; set; } = [];
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
+        if (Phones is { Count: > 0 } && (PrimaryPhoneIndex < 0 || PrimaryPhoneIndex >= Phones.Count))
+        {
+            yield return new ValidationResult("Выберите основной телефон из списка.", [nameof(PrimaryPhoneIndex)]);
+        }
+
         if (Phones is null || Phones.Count == 0 || Phones.Any(phone => string.IsNullOrWhiteSpace(phone) || phone.Length > 64))
         {
             yield return new ValidationResult("Укажите хотя бы один телефон. Каждый номер должен содержать от 1 до 64 символов.", [nameof(Phones)]);

@@ -34,6 +34,19 @@ public sealed class ConsumerCardTests
         Assert.False(IsValid(card));
     }
 
+    [Theory]
+    [InlineData(-1, false)]
+    [InlineData(0, true)]
+    [InlineData(1, true)]
+    [InlineData(2, false)]
+    public void Validates_primary_phone_index(int index, bool expected)
+    {
+        var card = CreateCard();
+        card.PrimaryPhoneIndex = index;
+
+        Assert.Equal(expected, IsValid(card));
+    }
+
     private static ConsumerCard CreateCard() => new()
     {
         LastName = "Иванов",

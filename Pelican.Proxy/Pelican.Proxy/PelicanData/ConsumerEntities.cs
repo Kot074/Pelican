@@ -19,6 +19,7 @@ public sealed class ConsumerEntity
     public string? ApartmentNumber { get; set; }
     public string Email { get; set; } = string.Empty;
     public string? Recipient { get; set; }
+    public int PrimaryPhoneIndex { get; set; }
     public List<ConsumerPhoneEntity> Phones { get; set; } = [];
 }
 

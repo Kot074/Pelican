@@ -158,6 +158,19 @@
     font: inherit;
   }
 
+  &__group--contacts .consumers__fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  &__fields .consumers__primary-phone {
+    display: flex;
+    align-items: center;
+
+    input {
+      width: auto;
+    }
+  }
+
   &__fields input {
     width: 100%;
   }
@@ -252,6 +265,10 @@
 
     &__fields {
       grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    &__group--personal .consumers__fields {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 
     &__group:last-child .consumers__fields {

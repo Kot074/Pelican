@@ -36,7 +36,8 @@
   <form #form="ngForm" (ngSubmit)="save(editor)">
     <div class="consumers__groups">
       @for (group of fieldGroups; track group.key) {
-        <fieldset class="consumers__group" [disabled]="saving()">
+        <fieldset class="consumers__group" [class.consumers__group--personal]="group.key === 'personal'"
+                  [class.consumers__group--contacts]="group.key === 'contacts'" [disabled]="saving()">
           <legend>{{ group.label }}</legend>
           <div class="consumers__fields">
             @for (field of group.fields; track field.key) {
@@ -56,13 +57,18 @@
                   @if (draft.phones.length > 1) {
                     <button class="consumers__button consumers__button--danger" type="button"
                             [attr.aria-label]="'Убрать телефон ' + (index + 1)"
-                            title="Убрать телефон" (click)="draft.phones.splice(index, 1)">−</button>
+                            title="Убрать телефон" (click)="removePhone(index)">−</button>
                   }
                   @if (index === draft.phones.length - 1) {
                     <button class="consumers__add-phone" type="button" title="Добавить телефон"
                             aria-label="Добавить телефон" (click)="draft.phones.push('')">+</button>
                   }
                 </div>
+                <label class="consumers__primary-phone">
+                  <input type="radio" name="primaryPhoneIndex" [value]="index"
+                         [ngModel]="draft.primaryPhoneIndex ?? 0" (ngModelChange)="draft.primaryPhoneIndex = $event">
+                  Основной телефон для рассылки
+                </label>
               }
             }
           </div>

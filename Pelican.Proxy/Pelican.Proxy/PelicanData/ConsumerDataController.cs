@@ -105,6 +105,7 @@ public sealed class ConsumerDataController(PelicanDataDbContext database) : Cont
         entity.ApartmentNumber = card.ApartmentNumber?.Trim();
         entity.Email = card.Email!.Trim();
         entity.Recipient = card.Recipient?.Trim();
+        entity.PrimaryPhoneIndex = card.PrimaryPhoneIndex;
         entity.Phones = card.Phones.Select(phone => new ConsumerPhoneEntity { Number = phone.Trim() }).ToList();
     }
 
@@ -127,6 +128,7 @@ public sealed class ConsumerDataController(PelicanDataDbContext database) : Cont
         ApartmentNumber = entity.ApartmentNumber,
         Email = entity.Email,
         Recipient = entity.Recipient,
+        PrimaryPhoneIndex = entity.PrimaryPhoneIndex,
         Phones = entity.Phones.OrderBy(phone => phone.Id).Select(phone => phone.Number).ToList()
     };
 }

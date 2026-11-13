@@ -34,6 +34,7 @@ const fieldGroups = [
 type Consumer = Partial<Record<(typeof fieldGroups)[number]['fields'][number]['key'], string | null>> & {
   id?: string;
   phones: string[];
+  primaryPhoneIndex?: number;
 };
 
 @Component({
@@ -86,6 +87,12 @@ export class Consumers {
     this.draft = card ? {...card, phones: [...card.phones]} : {phones: ['']};
     this.editError.set('');
     dialog.showModal();
+  }
+
+  protected removePhone(index: number): void {
+    const selected = this.draft.primaryPhoneIndex ?? 0;
+    this.draft.phones.splice(index, 1);
+    this.draft.primaryPhoneIndex = selected === index ? 0 : selected > index ? selected - 1 : selected;
   }
 
   protected save(dialog: HTMLDialogElement): void {

@@ -88,6 +88,9 @@ namespace Pelican.Proxy.PelicanData.Migrations
                         .HasColumnType("varchar(255)")
                         .HasAnnotation("MySQL:Charset", "utf8mb4");
 
+                    b.Property<int>("PrimaryPhoneIndex")
+                        .HasColumnType("int");
+
                     b.Property<string>("Recipient")
                         .HasMaxLength(255)
                         .HasColumnType("varchar(255)")
