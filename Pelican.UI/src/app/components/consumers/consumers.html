@@ -43,7 +43,7 @@
               <label [class.consumers__address-street]="field.key === 'street'"
                      [class.consumers__address-number]="field.key === 'houseNumber' || field.key === 'apartmentNumber'"
                      [class.consumers__address-recipient]="field.key === 'recipient'">
-                <span>{{ field.label }} @if (field.required) { <span class="consumers__required" aria-hidden="true">*</span> }</span>
+                <span>{{ field.label }}@if (field.required) {&nbsp;<span class="consumers__required" aria-hidden="true">*</span> }</span>
                 <input [type]="field.key === 'email' ? 'email' : 'text'" [name]="field.key"
                        [required]="field.required" [email]="field.key === 'email'"
                        [pattern]="field.required ? '.*[^\\s].*' : ''" maxlength="255"
@@ -56,7 +56,7 @@
             @if (group.key === 'contacts') {
               @for (phone of draft.phones; track $index; let index = $index) {
                 <div class="consumers__phone-heading">
-                  <label [attr.for]="'consumer-phone-' + index">Телефон {{ index + 1 }} <span class="consumers__required" aria-hidden="true">*</span></label>
+                  <label [attr.for]="'consumer-phone-' + index"><span>Телефон {{ index + 1 }}&nbsp;<span class="consumers__required" aria-hidden="true">*</span></span></label>
                   <label class="consumers__primary-phone">
                     Основной
                     <input type="radio" name="primaryPhoneIndex" [value]="index"
