@@ -1,7 +1,7 @@
 import {HttpClient} from '@angular/common/http';
 import {Component, DestroyRef, inject, signal} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
-import {FormsModule} from '@angular/forms';
+import {FormsModule, NgForm} from '@angular/forms';
 import {Subject, catchError, map, of, startWith, switchMap, timer} from 'rxjs';
 
 const fieldGroups = [
@@ -83,7 +83,8 @@ export class Consumers {
     this.searches.next(query);
   }
 
-  protected open(dialog: HTMLDialogElement, card?: Consumer): void {
+  protected open(dialog: HTMLDialogElement, form: NgForm, card?: Consumer): void {
+    form.resetForm();
     this.draft = card ? {...card, phones: [...card.phones]} : {phones: ['']};
     this.editError.set('');
     dialog.showModal();
@@ -95,8 +96,12 @@ export class Consumers {
     this.draft.primaryPhoneIndex = selected === index ? 0 : selected > index ? selected - 1 : selected;
   }
 
-  protected save(dialog: HTMLDialogElement): void {
+  protected save(dialog: HTMLDialogElement, form: NgForm): void {
     if (this.saving()) return;
+    if (form.invalid) {
+      form.form.markAllAsTouched();
+      return;
+    }
     const {id, ...card} = this.draft;
     this.saving.set(true);
     this.editError.set('');

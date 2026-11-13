@@ -261,6 +261,18 @@
     }
   }
 
+  &__actions {
+    justify-content: flex-end;
+  }
+
+  &__required {
+    color: #c82333;
+  }
+
+  &__fields input:not([type="radio"]).ng-invalid.ng-touched {
+    border-color: #c82333;
+  }
+
   &__error {
     margin-block: 1rem;
     color: #c82333;

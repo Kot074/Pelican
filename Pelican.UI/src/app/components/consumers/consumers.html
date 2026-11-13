@@ -4,7 +4,7 @@
   <div class="consumers__toolbar">
     <input type="search" aria-label="Поиск клиентов" placeholder="Поиск клиентов"
            [ngModel]="query" (ngModelChange)="search($event)">
-    <button class="consumers__button consumers__button--primary" type="button" (click)="open(editor)">Добавить клиента</button>
+    <button class="consumers__button consumers__button--primary" type="button" (click)="open(editor, form)">Добавить клиента</button>
   </div>
   </header>
   @if (loading()) {
@@ -17,7 +17,7 @@
   } @else {
     <div class="consumers__cards">
       @for (card of cards(); track card.id) {
-        <button class="consumers__card" type="button" (click)="open(editor, card)">
+        <button class="consumers__card" type="button" (click)="open(editor, form, card)">
           <strong>{{ card.lastName }} {{ card.firstName }} {{ card.patronymic }}</strong>
           @if (card.city) { <span>{{ card.city }}</span> }
           <span>{{ card.phones.join(', ') }}</span>
@@ -33,7 +33,7 @@
 <dialog class="consumers__dialog" #editor aria-labelledby="consumer-editor-title"
         (cancel)="saving() && $event.preventDefault()">
   <h2 id="consumer-editor-title">{{ draft.id ? 'Редактирование клиента' : 'Новый клиент' }}</h2>
-  <form #form="ngForm" (ngSubmit)="save(editor)">
+  <form #form="ngForm" (ngSubmit)="save(editor, form)">
     <div class="consumers__groups">
       @for (group of fieldGroups; track group.key) {
         <fieldset [class]="'consumers__group consumers__group--' + group.key" [disabled]="saving()">
@@ -43,15 +43,20 @@
               <label [class.consumers__address-street]="field.key === 'street'"
                      [class.consumers__address-number]="field.key === 'houseNumber' || field.key === 'apartmentNumber'"
                      [class.consumers__address-recipient]="field.key === 'recipient'">
-                {{ field.label }}
+                <span>{{ field.label }} @if (field.required) { <span class="consumers__required" aria-hidden="true">*</span> }</span>
                 <input [type]="field.key === 'email' ? 'email' : 'text'" [name]="field.key"
-                       [required]="field.required" maxlength="255" [(ngModel)]="draft[field.key]">
+                       [required]="field.required" [email]="field.key === 'email'"
+                       [pattern]="field.required ? '.*[^\\s].*' : ''" maxlength="255"
+                       [(ngModel)]="draft[field.key]" #value="ngModel">
+                @if (value.touched && value.invalid) {
+                  <small class="consumers__required">{{ value.hasError('email') ? 'Введите корректный email.' : 'Заполните поле.' }}</small>
+                }
               </label>
             }
             @if (group.key === 'contacts') {
               @for (phone of draft.phones; track $index; let index = $index) {
                 <div class="consumers__phone-heading">
-                  <label [attr.for]="'consumer-phone-' + index">Телефон {{ index + 1 }}</label>
+                  <label [attr.for]="'consumer-phone-' + index">Телефон {{ index + 1 }} <span class="consumers__required" aria-hidden="true">*</span></label>
                   <label class="consumers__primary-phone">
                     Основной
                     <input type="radio" name="primaryPhoneIndex" [value]="index"
@@ -60,7 +65,7 @@
                 </div>
                 <div class="consumers__phone">
                   <input type="tel" [id]="'consumer-phone-' + index" [name]="'phone' + index"
-                         required maxlength="64" [(ngModel)]="draft.phones[index]">
+                         required pattern=".*\S.*" maxlength="64" [(ngModel)]="draft.phones[index]" #number="ngModel">
                   @if (draft.phones.length > 1) {
                     <button class="consumers__button consumers__button--danger" type="button"
                             [attr.aria-label]="'Убрать телефон ' + (index + 1)"
@@ -71,6 +76,9 @@
                             aria-label="Добавить телефон" (click)="draft.phones.push('')">+</button>
                   }
                 </div>
+                @if (number.touched && number.invalid) {
+                  <small class="consumers__required">Введите номер телефона.</small>
+                }
               }
             }
           </div>
@@ -78,8 +86,8 @@
       }
     </div>
     @if (editError()) { <p class="consumers__error" role="alert">{{ editError() }}</p> }
-    <div class="consumers__toolbar">
-      <button class="consumers__button consumers__button--primary" type="submit" [disabled]="form.invalid || saving()">Сохранить</button>
+    <div class="consumers__toolbar consumers__actions">
+      <button class="consumers__button consumers__button--primary" type="submit" [disabled]="saving()">Сохранить</button>
       <button class="consumers__button" type="button" [disabled]="saving()" (click)="editor.close()">Отмена</button>
       @if (draft.id) {
         <button class="consumers__button consumers__button--danger" type="button" [disabled]="saving()" (click)="remove(editor)">Удалить</button>
