@@ -167,6 +167,37 @@
     }
   }
 
+  &__add-phone {
+    justify-self: start;
+    min-width: 36px;
+    padding: 8px 12px;
+    border: 1px solid #28a745;
+    border-radius: 6px;
+    background: #28a745;
+    color: white;
+    cursor: pointer;
+    font-size: 1.2rem;
+    font-weight: bold;
+    line-height: 1;
+    transition: background-color .2s, border-color .2s;
+
+    &:hover:not(:disabled) {
+      background: #218838;
+      border-color: #218838;
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    &:disabled {
+      background: #ccc;
+      border-color: #ccc;
+      cursor: not-allowed;
+    }
+  }
+
   &__error {
     margin-block: 1rem;
     color: #c82333;

@@ -51,7 +51,7 @@
           <button class="consumers__button" type="button" (click)="draft.phones.splice(index, 1)">Убрать телефон {{ index + 1 }}</button>
         }
       }
-      <button class="consumers__button" type="button" (click)="draft.phones.push('')">Добавить телефон</button>
+      <button class="consumers__add-phone" type="button" title="Добавить телефон" aria-label="Добавить телефон" (click)="draft.phones.push('')">+</button>
     </fieldset>
     @if (editError()) { <p class="consumers__error" role="alert">{{ editError() }}</p> }
     <div class="consumers__toolbar">
