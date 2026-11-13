@@ -33,6 +33,7 @@
     <!-- <a routerLink="/news" routerLinkActive="active" (click)="closeMenu()">Новости</a> -->
     <!-- <a routerLink="/files" routerLinkActive="active" (click)="closeMenu()">Файловый менеджер</a> -->
     @if(isAdmin()){
+      <a routerLink="/consumers" routerLinkActive="active" (click)="closeMenu()">Клиенты</a>
       <a routerLink="/users" routerLinkActive="active" (click)="closeMenu()"
          [class.disabled]="!usersServiceAvailable"
          [title]="usersServiceAvailable ? '' : 'Сервис пользователей недоступен'">

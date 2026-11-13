@@ -10,6 +10,31 @@ namespace Pelican.Proxy.Tests;
 
 public sealed class PelicanDataStorageTests
 {
+    [Theory]
+    [InlineData("company")]
+    [InlineData("456")]
+    [InlineData("recipient")]
+    public async Task Consumer_search_matches_hidden_fields_and_each_phone(string term)
+    {
+        await using var database = await CreateContextAsync();
+        database.Context.Add(new ConsumerEntity
+        {
+            Id = Guid.NewGuid(),
+            LastName = "Иванов",
+            FirstName = "Иван",
+            Email = "test@example.com",
+            Workplace = "Company",
+            Recipient = "Recipient",
+            Phones = [new() { Number = "123" }, new() { Number = "456" }]
+        });
+        await database.Context.SaveChangesAsync();
+        var controller = new ConsumerDataController(database.Context);
+
+        Assert.Single(await controller.List(term, CancellationToken.None));
+        Assert.Empty(await controller.List("missing", CancellationToken.None));
+    }
+
+
     [Fact]
     public async Task Model_maps_pelican_tables_without_renaming_joomla_tables()
     {

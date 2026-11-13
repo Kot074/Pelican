@@ -1,0 +1,47 @@
+using System.ComponentModel.DataAnnotations;
+using Pelican.Consumers.Contracts;
+using Xunit;
+
+namespace Pelican.Proxy.Tests;
+
+public sealed class ConsumerCardTests
+{
+    [Fact]
+    public void Validates_a_card_with_multiple_phones_and_optional_fields_omitted()
+    {
+        Assert.True(IsValid(CreateCard()));
+    }
+
+    [Theory]
+    [InlineData(nameof(ConsumerCard.LastName))]
+    [InlineData(nameof(ConsumerCard.FirstName))]
+    [InlineData(nameof(ConsumerCard.Email))]
+    [InlineData(nameof(ConsumerCard.Phones))]
+    public void Rejects_each_missing_required_field(string field)
+    {
+        var card = CreateCard();
+        typeof(ConsumerCard).GetProperty(field)!.SetValue(card, null);
+
+        Assert.False(IsValid(card));
+    }
+
+    [Fact]
+    public void Rejects_blank_phone_numbers()
+    {
+        var card = CreateCard();
+        card.Phones.Add(" ");
+
+        Assert.False(IsValid(card));
+    }
+
+    private static ConsumerCard CreateCard() => new()
+    {
+        LastName = "Иванов",
+        FirstName = "Иван",
+        Email = "test@example.com",
+        Phones = ["12345", "67890"]
+    };
+
+    private static bool IsValid(ConsumerCard card) =>
+        Validator.TryValidateObject(card, new ValidationContext(card), [], validateAllProperties: true);
+}

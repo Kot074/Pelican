@@ -1,0 +1,63 @@
+<section class="consumers">
+  <h1>Клиенты</h1>
+  <div class="consumers__toolbar">
+    <input type="search" aria-label="Поиск клиентов" placeholder="Поиск клиентов"
+           [ngModel]="query" (ngModelChange)="search($event)">
+    <button type="button" (click)="open(editor)">Добавить клиента</button>
+  </div>
+  @if (loading()) {
+    <p role="status">Загрузка клиентов…</p>
+  } @else if (listError()) {
+    <p role="alert">{{ listError() }}</p>
+    <button type="button" (click)="search(query)">Повторить</button>
+  } @else if (!cards().length) {
+    <p>Клиенты не найдены.</p>
+  } @else {
+    <div class="consumers__cards">
+      @for (card of cards(); track card.id) {
+        <button class="consumers__card" type="button" (click)="open(editor, card)">
+          <strong>{{ card.lastName }} {{ card.firstName }} {{ card.patronymic }}</strong>
+          @if (card.city) { <span>{{ card.city }}</span> }
+          <span>{{ card.phones.join(', ') }}</span>
+          <span>{{ card.email }}</span>
+          @if (card.academicDegree) { <span>{{ card.academicDegree }}</span> }
+          @if (card.academicTitle) { <span>{{ card.academicTitle }}</span> }
+        </button>
+      }
+    </div>
+  }
+</section>
+
+<dialog class="consumers__dialog" #editor aria-labelledby="consumer-editor-title"
+        (cancel)="saving() && $event.preventDefault()">
+  <h2 id="consumer-editor-title">{{ draft.id ? 'Редактирование клиента' : 'Новый клиент' }}</h2>
+  <form #form="ngForm" (ngSubmit)="save(editor)">
+    <fieldset class="consumers__fields" [disabled]="saving()">
+      @for (field of fields; track field.key) {
+        <label>
+          {{ field.label }}
+          <input [type]="field.key === 'email' ? 'email' : 'text'" [name]="field.key"
+                 [required]="field.required" maxlength="255" [(ngModel)]="draft[field.key]">
+        </label>
+      }
+      @for (phone of draft.phones; track $index; let index = $index) {
+        <label>
+          Телефон {{ index + 1 }}
+          <input type="tel" [name]="'phone' + index" required maxlength="64" [(ngModel)]="draft.phones[index]">
+        </label>
+        @if (draft.phones.length > 1) {
+          <button type="button" (click)="draft.phones.splice(index, 1)">Убрать телефон {{ index + 1 }}</button>
+        }
+      }
+      <button type="button" (click)="draft.phones.push('')">Добавить телефон</button>
+    </fieldset>
+    @if (editError()) { <p role="alert">{{ editError() }}</p> }
+    <div class="consumers__toolbar">
+      <button type="submit" [disabled]="form.invalid || saving()">Сохранить</button>
+      <button type="button" [disabled]="saving()" (click)="editor.close()">Отмена</button>
+      @if (draft.id) {
+        <button type="button" [disabled]="saving()" (click)="remove(editor)">Удалить</button>
+      }
+    </div>
+  </form>
+</dialog>

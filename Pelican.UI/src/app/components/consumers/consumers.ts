@@ -1,0 +1,118 @@
+import {HttpClient} from '@angular/common/http';
+import {Component, DestroyRef, inject, signal} from '@angular/core';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
+import {FormsModule} from '@angular/forms';
+import {Subject, catchError, map, of, startWith, switchMap, timer} from 'rxjs';
+
+const fields = [
+  {key: 'lastName', label: 'Фамилия', required: true},
+  {key: 'firstName', label: 'Имя', required: true},
+  {key: 'patronymic', label: 'Отчество', required: false},
+  {key: 'academicDegree', label: 'Учёная степень', required: false},
+  {key: 'academicTitle', label: 'Учёное звание', required: false},
+  {key: 'workplace', label: 'Место работы', required: false},
+  {key: 'position', label: 'Должность', required: false},
+  {key: 'country', label: 'Страна', required: false},
+  {key: 'postalCode', label: 'Индекс', required: false},
+  {key: 'region', label: 'Область', required: false},
+  {key: 'city', label: 'Город', required: false},
+  {key: 'street', label: 'Улица', required: false},
+  {key: 'houseNumber', label: 'Номер дома', required: false},
+  {key: 'apartmentNumber', label: 'Номер квартиры', required: false},
+  {key: 'email', label: 'Email', required: true},
+  {key: 'recipient', label: 'Получатель', required: false},
+] as const;
+
+type Consumer = Partial<Record<(typeof fields)[number]['key'], string | null>> & {
+  id?: string;
+  phones: string[];
+};
+
+@Component({
+  selector: 'app-consumers',
+  imports: [FormsModule],
+  templateUrl: './consumers.html',
+  styleUrl: './consumers.scss',
+})
+export class Consumers {
+  private readonly http = inject(HttpClient);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly endpoint = '/consumersApi/consumers';
+  private readonly searches = new Subject<string>();
+
+  protected readonly fields = fields;
+  protected readonly cards = signal<Consumer[]>([]);
+  protected readonly loading = signal(true);
+  protected readonly listError = signal('');
+  protected readonly editError = signal('');
+  protected readonly saving = signal(false);
+  protected query = '';
+  protected draft: Consumer = {phones: ['']};
+
+  constructor() {
+    this.searches.pipe(
+      startWith(''),
+      switchMap(search => {
+        this.loading.set(true);
+        this.listError.set('');
+        return timer(200).pipe(
+          switchMap(() => this.http.get<Consumer[]>(this.endpoint, {params: {search}})),
+          map(cards => ({cards, error: ''})),
+          catchError(() => of({cards: [], error: 'Не удалось загрузить клиентов.'})),
+        );
+      }),
+      takeUntilDestroyed(this.destroyRef),
+    ).subscribe(({cards, error}) => {
+      this.cards.set(cards);
+      this.listError.set(error);
+      this.loading.set(false);
+    });
+  }
+
+  protected search(query: string): void {
+    this.query = query;
+    this.searches.next(query);
+  }
+
+  protected open(dialog: HTMLDialogElement, card?: Consumer): void {
+    this.draft = card ? {...card, phones: [...card.phones]} : {phones: ['']};
+    this.editError.set('');
+    dialog.showModal();
+  }
+
+  protected save(dialog: HTMLDialogElement): void {
+    if (this.saving()) return;
+    const {id, ...card} = this.draft;
+    this.saving.set(true);
+    this.editError.set('');
+    const request = id ? this.http.put(`${this.endpoint}/${id}`, card) : this.http.post(this.endpoint, card);
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => this.finish(dialog),
+      error: error => {
+        this.saving.set(false);
+        this.editError.set(error.status === 400
+          ? 'Проверьте фамилию, имя, email и номера телефонов.'
+          : 'Не удалось сохранить клиента.');
+      },
+    });
+  }
+
+  protected remove(dialog: HTMLDialogElement): void {
+    if (!this.draft.id || this.saving() || !confirm('Удалить клиента?')) return;
+    this.saving.set(true);
+    this.editError.set('');
+    this.http.delete(`${this.endpoint}/${this.draft.id}`).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => this.finish(dialog),
+      error: () => {
+        this.saving.set(false);
+        this.editError.set('Не удалось удалить клиента.');
+      },
+    });
+  }
+
+  private finish(dialog: HTMLDialogElement): void {
+    this.saving.set(false);
+    dialog.close();
+    this.search(this.query);
+  }
+}

@@ -12,6 +12,22 @@ public sealed class PelicanDataDbContext(DbContextOptions<PelicanDataDbContext> 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<ConsumerEntity>(entity =>
+        {
+            entity.ToTable("pelican_consumers_consumer");
+            foreach (var property in entity.Metadata.GetProperties().Where(property => property.ClrType == typeof(string)))
+            {
+                entity.Property(property.Name).HasMaxLength(255).ForMySQLHasCharset("utf8mb4");
+            }
+        });
+        modelBuilder.Entity<ConsumerPhoneEntity>(entity =>
+        {
+            entity.ToTable("pelican_consumers_phone");
+            entity.Property(phone => phone.Number).HasMaxLength(64).ForMySQLHasCharset("utf8mb4");
+            entity.HasOne<ConsumerEntity>().WithMany(card => card.Phones)
+                .HasForeignKey(phone => phone.ConsumerId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         modelBuilder.Entity<PelicanUserEntity>(entity =>
         {
             entity.ToTable("pelican_users_users");

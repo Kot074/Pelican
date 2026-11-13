@@ -19,6 +19,122 @@ namespace Pelican.Proxy.PelicanData.Migrations
                 .HasAnnotation("ProductVersion", "10.0.1")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
+            modelBuilder.Entity("Pelican.Proxy.PelicanData.ConsumerEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("AcademicDegree")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
+
+                    b.Property<string>("AcademicTitle")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
+
+                    b.Property<string>("ApartmentNumber")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
+
+                    b.Property<string>("City")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
+
+                    b.Property<string>("Country")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
+
+                    b.Property<string>("FirstName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
+
+                    b.Property<string>("HouseNumber")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
+
+                    b.Property<string>("LastName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
+
+                    b.Property<string>("Patronymic")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
+
+                    b.Property<string>("Position")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
+
+                    b.Property<string>("PostalCode")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
+
+                    b.Property<string>("Recipient")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
+
+                    b.Property<string>("Region")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
+
+                    b.Property<string>("Street")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
+
+                    b.Property<string>("Workplace")
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("pelican_consumers_consumer", (string)null);
+                });
+
+            modelBuilder.Entity("Pelican.Proxy.PelicanData.ConsumerPhoneEntity", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    b.Property<Guid>("ConsumerId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Number")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConsumerId");
+
+                    b.ToTable("pelican_consumers_phone", (string)null);
+                });
+
             modelBuilder.Entity("Pelican.Proxy.PelicanData.PelicanFileNameEntity", b =>
                 {
                     b.Property<int>("Id")
@@ -102,12 +218,14 @@ namespace Pelican.Proxy.PelicanData.Migrations
                     b.Property<string>("LastName")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
+                        .HasColumnType("varchar(255)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
 
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
+                        .HasColumnType("varchar(255)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
@@ -117,7 +235,8 @@ namespace Pelican.Proxy.PelicanData.Migrations
                     b.Property<string>("Patronymic")
                         .IsRequired()
                         .HasMaxLength(255)
-                        .HasColumnType("varchar(255)");
+                        .HasColumnType("varchar(255)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
 
                     b.Property<string>("Phone")
                         .IsRequired()
@@ -143,6 +262,15 @@ namespace Pelican.Proxy.PelicanData.Migrations
                     b.ToTable("pelican_users_users", (string)null);
                 });
 
+            modelBuilder.Entity("Pelican.Proxy.PelicanData.ConsumerPhoneEntity", b =>
+                {
+                    b.HasOne("Pelican.Proxy.PelicanData.ConsumerEntity", null)
+                        .WithMany("Phones")
+                        .HasForeignKey("ConsumerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Pelican.Proxy.PelicanData.PelicanRefreshTokenEntity", b =>
                 {
                     b.HasOne("Pelican.Proxy.PelicanData.PelicanUserEntity", "User")
@@ -152,6 +280,11 @@ namespace Pelican.Proxy.PelicanData.Migrations
                         .IsRequired();
 
                     b.Navigation("User");
+                });
+
+            modelBuilder.Entity("Pelican.Proxy.PelicanData.ConsumerEntity", b =>
+                {
+                    b.Navigation("Phones");
                 });
 
             modelBuilder.Entity("Pelican.Proxy.PelicanData.PelicanUserEntity", b =>

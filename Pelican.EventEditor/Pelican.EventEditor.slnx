@@ -1,4 +1,5 @@
 <Solution>
   <Project Path="Pelican.EventEditor.csproj" />
   <Project Path="..\Pelican.EventEditor.Tests\Pelican.EventEditor.Tests.csproj" />
+  <Project Path="../Pelican.Consumers/Pelican.Consumers.csproj" />
 </Solution>

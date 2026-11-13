@@ -22,4 +22,7 @@
     <ProjectReference Include="..\Pelican.EventEditor\Pelican.EventEditor.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="../Pelican.Consumers/Pelican.Consumers.csproj" Aliases="ConsumersApp" />
+  </ItemGroup>
 </Project>
