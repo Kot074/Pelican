@@ -91,6 +91,8 @@ export class Consumers {
   }
 
   protected removePhone(index: number): void {
+    if (!confirm('Удалить этот номер телефона?')) return;
+
     const selected = this.draft.primaryPhoneIndex ?? 0;
     this.draft.phones.splice(index, 1);
     this.draft.primaryPhoneIndex = selected === index ? 0 : selected > index ? selected - 1 : selected;
