@@ -36,8 +36,7 @@
   <form #form="ngForm" (ngSubmit)="save(editor)">
     <div class="consumers__groups">
       @for (group of fieldGroups; track group.key) {
-        <fieldset class="consumers__group" [class.consumers__group--personal]="group.key === 'personal'"
-                  [class.consumers__group--contacts]="group.key === 'contacts'" [disabled]="saving()">
+        <fieldset [class]="'consumers__group consumers__group--' + group.key" [disabled]="saving()">
           <legend>{{ group.label }}</legend>
           <div class="consumers__fields">
             @for (field of group.fields; track field.key) {

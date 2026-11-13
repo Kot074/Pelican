@@ -5,19 +5,19 @@ import {FormsModule} from '@angular/forms';
 import {Subject, catchError, map, of, startWith, switchMap, timer} from 'rxjs';
 
 const fieldGroups = [
-  {key: 'personal', label: 'Личные данные', fields: [
+  {key: 'personal', label: 'ФИО', fields: [
     {key: 'lastName', label: 'Фамилия', required: true},
     {key: 'firstName', label: 'Имя', required: true},
     {key: 'patronymic', label: 'Отчество', required: false},
-  ]},
-  {key: 'contacts', label: 'Контакты', fields: [
-    {key: 'email', label: 'Email', required: true},
   ]},
   {key: 'professional', label: 'Профессиональные сведения', fields: [
     {key: 'academicDegree', label: 'Учёная степень', required: false},
     {key: 'academicTitle', label: 'Учёное звание', required: false},
     {key: 'workplace', label: 'Место работы', required: false},
     {key: 'position', label: 'Должность', required: false},
+  ]},
+  {key: 'contacts', label: 'Контакты', fields: [
+    {key: 'email', label: 'Email', required: true},
   ]},
   {key: 'address', label: 'Почтовый адрес', fields: [
     {key: 'recipient', label: 'Получатель', required: false},
