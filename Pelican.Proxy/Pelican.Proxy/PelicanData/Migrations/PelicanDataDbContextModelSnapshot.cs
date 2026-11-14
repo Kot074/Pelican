@@ -138,6 +138,19 @@ namespace Pelican.Proxy.PelicanData.Migrations
                     b.ToTable("pelican_consumers_phone", (string)null);
                 });
 
+            modelBuilder.Entity("Pelican.Proxy.PelicanData.LegacyConsumerMapping", b =>
+                {
+                    b.Property<int>("SourceId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ConsumerId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("SourceId");
+
+                    b.ToTable("pelican_consumers_legacy_mapping", (string)null);
+                });
+
             modelBuilder.Entity("Pelican.Proxy.PelicanData.PelicanFileNameEntity", b =>
                 {
                     b.Property<int>("Id")

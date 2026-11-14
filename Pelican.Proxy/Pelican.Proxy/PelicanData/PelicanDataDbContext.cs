@@ -20,6 +20,12 @@ public sealed class PelicanDataDbContext(DbContextOptions<PelicanDataDbContext> 
                 entity.Property(property.Name).HasMaxLength(255).ForMySQLHasCharset("utf8mb4");
             }
         });
+        modelBuilder.Entity<LegacyConsumerMapping>(entity =>
+        {
+            entity.ToTable("pelican_consumers_legacy_mapping");
+            entity.HasKey(mapping => mapping.SourceId);
+            entity.Property(mapping => mapping.SourceId).ValueGeneratedNever();
+        });
         modelBuilder.Entity<ConsumerPhoneEntity>(entity =>
         {
             entity.ToTable("pelican_consumers_phone");

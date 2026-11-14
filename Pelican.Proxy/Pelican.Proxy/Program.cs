@@ -12,6 +12,12 @@ using Pelican.Proxy.PelicanData;
 using Pelican.Proxy.Ftp.Services.FtpService;
 using Serilog;
 
+if (args.FirstOrDefault() == "import-legacy-consumers")
+{
+    Environment.ExitCode = await LegacyConsumerImport.RunAsync(args.Skip(1).ToArray());
+    return;
+}
+
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseUrls("http://+:7401");
 

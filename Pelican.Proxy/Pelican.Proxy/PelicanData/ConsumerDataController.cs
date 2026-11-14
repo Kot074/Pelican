@@ -87,7 +87,7 @@ public sealed class ConsumerDataController(PelicanDataDbContext database) : Cont
         database.Set<ConsumerEntity>().Include(card => card.Phones)
             .SingleOrDefaultAsync(card => card.Id == id, cancellationToken);
 
-    private static void Apply(ConsumerEntity entity, ConsumerCard card)
+    internal static void Apply(ConsumerEntity entity, ConsumerCard card)
     {
         entity.LastName = card.LastName!.Trim();
         entity.FirstName = card.FirstName!.Trim();
