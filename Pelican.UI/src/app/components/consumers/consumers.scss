@@ -31,12 +31,16 @@
   }
 
   &__toolbar {
-    flex-wrap: wrap;
+    flex: 1;
+    min-width: 0;
 
     input {
-      flex: 1 1 14rem;
-      width: 100%;
+      flex: 1;
       min-width: 0;
+    }
+
+    button {
+      flex-shrink: 0;
     }
   }
 
@@ -426,7 +430,7 @@
     padding: 16px;
 
     &__header .consumers__toolbar {
-      width: 100%;
+      flex-basis: 100%;
     }
 
     &__dialog {
