@@ -4,7 +4,7 @@
   <div class="consumers__toolbar">
     <input type="search" aria-label="Поиск клиентов" placeholder="Поиск клиентов"
            [ngModel]="query" (ngModelChange)="search($event)">
-    <button class="consumers__button consumers__button--primary" type="button" (click)="open(editor, form)">Добавить клиента</button>
+    <button class="consumers__button consumers__button--primary" type="button" aria-label="Добавить клиента" (click)="open(editor, form)">Добавить</button>
   </div>
   </header>
   @if (loading()) {
