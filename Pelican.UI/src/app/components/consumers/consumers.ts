@@ -103,12 +103,13 @@ export class Consumers {
 
   protected open(dialog: HTMLDialogElement, form: NgForm, card?: Consumer): void {
     this.recipientEdited = false;
-    this.draft = card ? {...card, phones: [...card.phones],
+    const draft: Consumer = card ? {...card, phones: [...card.phones],
       primaryPhoneIndex: card.phones.length === 1 ? 0 : card.primaryPhoneIndex ?? 0} : {phones: [''], primaryPhoneIndex: 0};
 
-    const phoneValues = Object.fromEntries(this.draft.phones.map((phone, index) => ['phone' + index, phone]));
+    const phoneValues = Object.fromEntries(draft.phones.map((phone, index) => ['phone' + index, phone]));
     this.resetting = true;
-    form.resetForm({...this.draft, ...phoneValues});
+    form.resetForm({...draft, ...phoneValues});
+    this.draft = draft;
     this.resetting = false;
         this.editError.set('');
     dialog.showModal();
