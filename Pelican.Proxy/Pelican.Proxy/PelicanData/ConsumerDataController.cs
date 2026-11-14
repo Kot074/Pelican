@@ -103,9 +103,22 @@ public sealed class ConsumerDataController(PelicanDataDbContext database) : Cont
     [HttpDelete("{id:guid}")]
     public async Task<IActionResult> Delete(Guid id, CancellationToken cancellationToken)
     {
-        var count = await database.Set<ConsumerEntity>()
-            .Where(card => card.Id == id).ExecuteDeleteAsync(cancellationToken);
-        return count == 0 ? NotFound() : NoContent();
+        var entity = await database.Set<ConsumerEntity>().FindAsync([id], cancellationToken);
+        if (entity is null)
+        {
+            return NotFound();
+        }
+
+        database.Remove(entity);
+        try
+        {
+            await database.SaveChangesAsync(cancellationToken);
+            return NoContent();
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return NotFound();
+        }
     }
 
     private Task<ConsumerEntity?> FindAsync(Guid id, CancellationToken cancellationToken) =>
