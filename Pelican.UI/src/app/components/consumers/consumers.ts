@@ -51,7 +51,7 @@ export class Consumers {
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
   private readonly endpoint = '/consumersApi/consumers';
-  private readonly searches = new Subject<{search: string; page: number}>();
+  private readonly searches = new Subject<{search: string; page: number; debounce: boolean}>();
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly toast = inject(ToastService);
   private readonly pageToast = inject(ToastService, {skipSelf: true});
@@ -72,11 +72,11 @@ export class Consumers {
 
   constructor() {
     this.searches.pipe(
-      startWith({search: '', page: 1}),
-      switchMap(({search, page}) => {
+      startWith({search: '', page: 1, debounce: false}),
+      switchMap(({search, page, debounce}) => {
         this.loading.set(true);
         this.listError.set('');
-        return timer(200).pipe(
+        return (debounce ? timer(350) : of(0)).pipe(
           switchMap(() => this.http.get<{items: Consumer[]; page: number; pageCount: number}>(this.endpoint + "/page", {params: {search, page}})),
           map(result => ({...result, error: ''})),
           catchError(() => of({items: [], page, pageCount: this.pageCount(), error: 'Не удалось загрузить клиентов.'})),
@@ -94,11 +94,11 @@ export class Consumers {
 
   protected search(query: string): void {
     this.query = query;
-    this.loadPage(1);
+    this.searches.next({search: query, page: 1, debounce: true});
   }
 
   protected loadPage(page: number): void {
-    this.searches.next({search: this.query, page});
+    this.searches.next({search: this.query, page, debounce: false});
   }
 
   protected open(dialog: HTMLDialogElement, form: NgForm, card?: Consumer): void {
