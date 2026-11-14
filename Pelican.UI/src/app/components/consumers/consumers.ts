@@ -1,5 +1,5 @@
 import {HttpClient} from '@angular/common/http';
-import {Component, DestroyRef, inject, signal} from '@angular/core';
+import {ChangeDetectorRef, Component, DestroyRef, inject, signal} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormsModule, NgForm} from '@angular/forms';
 import {ConfirmService} from '../../services/confirm.service';
@@ -49,6 +49,7 @@ export class Consumers {
   private readonly destroyRef = inject(DestroyRef);
   private readonly endpoint = '/consumersApi/consumers';
   private readonly searches = new Subject<{search: string; page: number}>();
+  private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly confirmation = inject(ConfirmService);
   private recipientEdited = false;
   private resetting = false;
@@ -130,6 +131,7 @@ export class Consumers {
     const selected = this.draft.primaryPhoneIndex ?? 0;
     this.draft.phones.splice(index, 1);
     this.draft.primaryPhoneIndex = selected === index ? 0 : selected > index ? selected - 1 : selected;
+    this.changeDetector.markForCheck();
   }
 
   protected save(dialog: HTMLDialogElement, form: NgForm): void {
