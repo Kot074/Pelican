@@ -3,6 +3,8 @@ import {ChangeDetectorRef, Component, DestroyRef, inject, signal} from '@angular
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormsModule, NgForm} from '@angular/forms';
 import {ConfirmService} from '../../services/confirm.service';
+import {ToastService} from '../../services/toast.service';
+import {ToastContainer} from '../common/toast/toast-container';
 import {Subject, catchError, map, of, startWith, switchMap, timer} from 'rxjs';
 
 const fieldGroups = [
@@ -40,7 +42,8 @@ type Consumer = Partial<Record<(typeof fieldGroups)[number]['fields'][number]['k
 
 @Component({
   selector: 'app-consumers',
-  imports: [FormsModule],
+  imports: [FormsModule, ToastContainer],
+  providers: [ToastService],
   templateUrl: './consumers.html',
   styleUrl: './consumers.scss',
 })
@@ -50,6 +53,7 @@ export class Consumers {
   private readonly endpoint = '/consumersApi/consumers';
   private readonly searches = new Subject<{search: string; page: number}>();
   private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly toast = inject(ToastService);
   private readonly confirmation = inject(ConfirmService);
   private recipientEdited = false;
   private resetting = false;
@@ -174,7 +178,7 @@ export class Consumers {
       next: () => this.finish(dialog),
       error: () => {
         this.saving.set(false);
-        this.editError.set('Не удалось удалить клиента.');
+        this.toast.error('Не удалось удалить клиента.');
       },
     });
   }
