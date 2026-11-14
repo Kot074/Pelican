@@ -40,8 +40,20 @@
 
 <dialog class="consumers__dialog" #editor aria-labelledby="consumer-editor-title"
         (cancel)="saving() && $event.preventDefault()">
-  <h2 id="consumer-editor-title">{{ draft.id ? 'Редактирование клиента' : 'Новый клиент' }}</h2>
-  <form #form="ngForm" (ngSubmit)="save(editor, form)">
+  <header class="consumers__editor-header">
+    <h2 id="consumer-editor-title">{{ draft.id ? 'Редактирование клиента' : 'Новый клиент' }}</h2>
+    <div class="consumers__actions">
+      @if (draft.id) {
+        <button class="consumers__editor-action consumers__editor-action--delete" type="button"
+                title="Удалить" aria-label="Удалить клиента" [disabled]="saving()" (click)="remove(editor)">🗑</button>
+      }
+      <button class="consumers__editor-action consumers__editor-action--save" type="submit" form="consumer-editor-form"
+              title="Сохранить" aria-label="Сохранить клиента" [disabled]="saving()">💾</button>
+      <button class="consumers__editor-action consumers__editor-action--close" type="button"
+              title="Закрыть" aria-label="Закрыть редактор" [disabled]="saving()" (click)="editor.close()">✕</button>
+    </div>
+  </header>
+  <form id="consumer-editor-form" #form="ngForm" (ngSubmit)="save(editor, form)">
     <div class="consumers__groups">
       @for (group of fieldGroups; track group.key) {
         <fieldset [class]="'consumers__group consumers__group--' + group.key" [disabled]="saving()">
@@ -90,13 +102,6 @@
       }
     </div>
     @if (editError()) { <p class="consumers__error" role="alert">{{ editError() }}</p> }
-    <div class="consumers__toolbar consumers__actions">
-      <button class="consumers__button consumers__button--primary" type="submit" [disabled]="saving()">Сохранить</button>
-      <button class="consumers__button" type="button" [disabled]="saving()" (click)="editor.close()">Отмена</button>
-      @if (draft.id) {
-        <button class="consumers__button consumers__button--danger" type="button" [disabled]="saving()" (click)="remove(editor)">Удалить</button>
-      }
-    </div>
   </form>
   <app-toast-container></app-toast-container>
 </dialog>
