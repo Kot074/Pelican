@@ -70,9 +70,17 @@
       font-size: 1.1rem;
     }
 
+    transition: transform .2s, box-shadow .2s, border-color .2s;
+
+    @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+      &:hover {
+        transform: translateY(-4px);
+      }
+    }
+
     &:hover, &:focus-visible {
       border-color: var(--accent);
-      box-shadow: 0 6px 14px rgb(0 0 0 / .1);
+      box-shadow: 0 8px 15px rgb(0 0 0 / .1);
     }
   }
 
@@ -196,7 +204,17 @@
     width: 100%;
   }
 
-  &__toolbar input:focus, &__fields input:not([type="radio"]):focus, &__button:focus-visible {
+  &__toolbar input:focus, &__fields input:not([type="radio"]):focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgb(74 144 226 / .2);
+  }
+
+  &__fields input[aria-invalid="true"]:focus {
+    box-shadow: 0 0 0 3px rgb(231 76 62 / .2);
+  }
+
+  &__button:focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
