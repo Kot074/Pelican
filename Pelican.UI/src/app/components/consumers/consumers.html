@@ -2,7 +2,7 @@
   <header class="consumers__header">
     <h1>Клиенты</h1>
   <div class="consumers__toolbar">
-    <input type="search" aria-label="Поиск клиентов" placeholder="Поиск клиентов"
+    <input #searchInput (mouseenter)="updateInputHint(searchInput)" type="search" aria-label="Поиск клиентов" placeholder="Поиск клиентов"
            [ngModel]="query" (ngModelChange)="search($event)">
     <button class="consumers__button consumers__button--primary" type="button" aria-label="Добавить клиента" (click)="open(editor, form)">Добавить</button>
   </div>
@@ -64,7 +64,7 @@
                      [class.consumers__address-number]="field.key === 'houseNumber' || field.key === 'apartmentNumber'"
                      [class.consumers__address-recipient]="field.key === 'recipient'">
                 <span>{{ field.label }}@if (field.required) {&nbsp;<span class="consumers__required" aria-hidden="true">*</span> }</span>
-                <input [type]="field.key === 'email' ? 'email' : 'text'" [name]="field.key"
+                <input #fieldInput (mouseenter)="updateInputHint(fieldInput)" [type]="field.key === 'email' ? 'email' : 'text'" [name]="field.key"
                        [required]="field.required" [email]="field.key === 'email'"
                        [pattern]="field.required ? '.*[^\\s].*' : ''" maxlength="255"
                        [ngModel]="draft[field.key]" (ngModelChange)="changeField(field.key, $event)" #value="ngModel"
@@ -82,7 +82,7 @@
                   </label>
                 </div>
                 <div class="consumers__phone">
-                  <input type="tel" [id]="'consumer-phone-' + index" [name]="'phone' + index"
+                  <input #phoneInput (mouseenter)="updateInputHint(phoneInput)" type="tel" [id]="'consumer-phone-' + index" [name]="'phone' + index"
                          maxlength="64" [(ngModel)]="draft.phones[index]" #number="ngModel"
                        [attr.aria-invalid]="number.touched && number.invalid ? true : null">
                   @if (index < draft.phones.length - 1) {

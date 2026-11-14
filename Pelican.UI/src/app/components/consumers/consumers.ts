@@ -139,6 +139,10 @@ export class Consumers {
     this.changeDetector.markForCheck();
   }
 
+  protected updateInputHint(input: HTMLInputElement): void {
+    input.title = input.scrollWidth > input.clientWidth ? input.value : '';
+  }
+
   protected hasPhone(): boolean {
     return this.draft.phones.some(phone => !!phone?.trim());
   }
