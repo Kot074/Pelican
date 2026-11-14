@@ -48,6 +48,7 @@ export class Consumers {
   private readonly destroyRef = inject(DestroyRef);
   private readonly endpoint = '/consumersApi/consumers';
   private readonly searches = new Subject<string>();
+  private recipientEdited = false;
 
   protected readonly fieldGroups = fieldGroups;
   protected readonly cards = signal<Consumer[]>([]);
@@ -85,9 +86,25 @@ export class Consumers {
 
   protected open(dialog: HTMLDialogElement, form: NgForm, card?: Consumer): void {
     form.resetForm();
+    this.recipientEdited = false;
     this.draft = card ? {...card, phones: [...card.phones]} : {phones: ['']};
     this.editError.set('');
     dialog.showModal();
+  }
+
+  protected changeField(field: keyof Omit<Consumer, 'id' | 'phones' | 'primaryPhoneIndex'>, value: string): void {
+    this.draft[field] = value;
+    if (field === 'recipient') this.recipientEdited = true;
+    if (this.draft.id || this.recipientEdited) return;
+    if (field !== 'lastName' && field !== 'firstName' && field !== 'patronymic') return;
+
+    const {lastName, firstName, patronymic} = this.draft;
+    const initials = [firstName, patronymic]
+      .map(name => name?.trim().charAt(0).toUpperCase())
+      .filter(Boolean)
+      .map(initial => initial + '.')
+      .join('');
+    this.draft.recipient = [lastName?.trim(), initials].filter(Boolean).join(' ');
   }
 
   protected removePhone(index: number): void {

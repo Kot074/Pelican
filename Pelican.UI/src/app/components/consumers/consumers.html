@@ -47,7 +47,7 @@
                 <input [type]="field.key === 'email' ? 'email' : 'text'" [name]="field.key"
                        [required]="field.required" [email]="field.key === 'email'"
                        [pattern]="field.required ? '.*[^\\s].*' : ''" maxlength="255"
-                       [(ngModel)]="draft[field.key]" #value="ngModel"
+                       [ngModel]="draft[field.key]" (ngModelChange)="changeField(field.key, $event)" #value="ngModel"
                        [attr.aria-invalid]="value.touched && value.invalid ? true : null">
               </label>
             }
