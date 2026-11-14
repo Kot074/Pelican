@@ -44,23 +44,9 @@ public sealed class ConsumerDataController(PelicanDataDbContext database) : Cont
         {
             var term = search.Trim().ToLowerInvariant();
             query = query.Where(card =>
-                card.LastName.ToLower().Contains(term) ||
-                card.FirstName.ToLower().Contains(term) ||
-                (card.Patronymic != null && card.Patronymic.ToLower().Contains(term)) ||
-                (card.AcademicDegree != null && card.AcademicDegree.ToLower().Contains(term)) ||
-                (card.AcademicTitle != null && card.AcademicTitle.ToLower().Contains(term)) ||
-                (card.Workplace != null && card.Workplace.ToLower().Contains(term)) ||
-                (card.Position != null && card.Position.ToLower().Contains(term)) ||
-                (card.Country != null && card.Country.ToLower().Contains(term)) ||
+                (card.LastName + " " + card.FirstName + " " + (card.Patronymic ?? "")).ToLower().Contains(term) ||
                 (card.PostalCode != null && card.PostalCode.ToLower().Contains(term)) ||
-                (card.Region != null && card.Region.ToLower().Contains(term)) ||
-                (card.City != null && card.City.ToLower().Contains(term)) ||
-                (card.Street != null && card.Street.ToLower().Contains(term)) ||
-                (card.HouseNumber != null && card.HouseNumber.ToLower().Contains(term)) ||
-                (card.ApartmentNumber != null && card.ApartmentNumber.ToLower().Contains(term)) ||
-                card.Email.ToLower().Contains(term) ||
-                (card.Recipient != null && card.Recipient.ToLower().Contains(term)) ||
-                card.Phones.Any(phone => phone.Number.ToLower().Contains(term)));
+                card.Email.ToLower().Contains(term));
         }
 
         return query;

@@ -11,17 +11,23 @@ namespace Pelican.Proxy.Tests;
 public sealed class PelicanDataStorageTests
 {
     [Theory]
-    [InlineData("company")]
-    [InlineData("456")]
-    [InlineData("recipient")]
-    public async Task Consumer_search_matches_hidden_fields_and_each_phone(string term)
+    [InlineData("company", 0)]
+    [InlineData("456", 0)]
+    [InlineData("recipient", 0)]
+    [InlineData("Ivanov Ivan Ivanovich", 1)]
+    [InlineData("Ivanovich", 1)]
+    [InlineData("101000", 1)]
+    [InlineData("TEST@EXAMPLE.COM", 1)]
+    public async Task Consumer_search_matches_only_name_postal_code_and_email(string term, int count)
     {
         await using var database = await CreateContextAsync();
         database.Context.Add(new ConsumerEntity
         {
             Id = Guid.NewGuid(),
-            LastName = "Иванов",
-            FirstName = "Иван",
+            LastName = "Ivanov",
+            FirstName = "Ivan",
+            Patronymic = "Ivanovich",
+            PostalCode = "101000",
             Email = "test@example.com",
             Workplace = "Company",
             Recipient = "Recipient",
@@ -30,7 +36,7 @@ public sealed class PelicanDataStorageTests
         await database.Context.SaveChangesAsync();
         var controller = new ConsumerDataController(database.Context);
 
-        Assert.Single(await controller.List(term, CancellationToken.None));
+        Assert.Equal(count, (await controller.List(term, CancellationToken.None)).Count);
         Assert.Empty(await controller.List("missing", CancellationToken.None));
     }
 
