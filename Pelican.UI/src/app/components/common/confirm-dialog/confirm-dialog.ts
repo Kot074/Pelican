@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { afterRenderEffect, Component, ElementRef, inject, viewChild } from '@angular/core';
 import { ConfirmService } from '../../../services/confirm.service';
 
 @Component({
@@ -9,6 +9,17 @@ import { ConfirmService } from '../../../services/confirm.service';
 })
 export class ConfirmDialog {
   private confirmService = inject(ConfirmService);
+
+  private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
+
+  constructor() {
+    afterRenderEffect(() => {
+      const dialog = this.dialog().nativeElement;
+      const data = this.confirmService.getConfirmData()();
+      if (data && !dialog.open) dialog.showModal();
+      if (!data && dialog.open) dialog.close();
+    });
+  }
 
   protected getConfirmData() {
     return this.confirmService.getConfirmData();

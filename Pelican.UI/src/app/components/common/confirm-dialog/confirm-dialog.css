@@ -102,3 +102,12 @@
   from { transform: scale(0.9); opacity: 0; }
   to { transform: scale(1); opacity: 1; }
 }
+
+.confirm-layer {
+  padding: 0;
+  border: 0;
+}
+
+.confirm-layer::backdrop {
+  background: transparent;
+}

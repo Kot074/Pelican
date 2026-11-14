@@ -1,3 +1,4 @@
+<dialog #dialog class="confirm-layer" aria-label="Подтверждение" (cancel)="$event.preventDefault(); onCancel()">
 @if(getConfirmData()()){
   <div class="confirm-overlay" (click)="onCancel()">
     <div class="confirm-dialog">
@@ -15,3 +16,4 @@
     </div>
   </div>
 }
+</dialog>

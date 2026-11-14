@@ -2,6 +2,7 @@ import {HttpClient} from '@angular/common/http';
 import {Component, DestroyRef, inject, signal} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormsModule, NgForm} from '@angular/forms';
+import {ConfirmService} from '../../services/confirm.service';
 import {Subject, catchError, map, of, startWith, switchMap, timer} from 'rxjs';
 
 const fieldGroups = [
@@ -48,7 +49,9 @@ export class Consumers {
   private readonly destroyRef = inject(DestroyRef);
   private readonly endpoint = '/consumersApi/consumers';
   private readonly searches = new Subject<string>();
+  private readonly confirmation = inject(ConfirmService);
   private recipientEdited = false;
+  private resetting = false;
 
   protected readonly fieldGroups = fieldGroups;
   protected readonly cards = signal<Consumer[]>([]);
@@ -85,14 +88,18 @@ export class Consumers {
   }
 
   protected open(dialog: HTMLDialogElement, form: NgForm, card?: Consumer): void {
+    this.resetting = true;
     form.resetForm();
+    this.resetting = false;
     this.recipientEdited = false;
-    this.draft = card ? {...card, phones: [...card.phones]} : {phones: ['']};
+    this.draft = card ? {...card, phones: [...card.phones],
+      primaryPhoneIndex: card.phones.length === 1 ? 0 : card.primaryPhoneIndex ?? 0} : {phones: [''], primaryPhoneIndex: 0};
     this.editError.set('');
     dialog.showModal();
   }
 
   protected changeField(field: keyof Omit<Consumer, 'id' | 'phones' | 'primaryPhoneIndex'>, value: string): void {
+    if (this.resetting) return;
     this.draft[field] = value;
     if (field === 'recipient') this.recipientEdited = true;
     if (this.draft.id || this.recipientEdited) return;
@@ -107,8 +114,8 @@ export class Consumers {
     this.draft.recipient = [lastName?.trim(), initials].filter(Boolean).join(' ');
   }
 
-  protected removePhone(index: number): void {
-    if (!confirm('Удалить этот номер телефона?')) return;
+  protected async removePhone(index: number): Promise<void> {
+    if (index >= this.draft.phones.length - 1 || !await this.confirmation.open('Удалить этот номер телефона?')) return;
 
     const selected = this.draft.primaryPhoneIndex ?? 0;
     this.draft.phones.splice(index, 1);
@@ -147,8 +154,8 @@ export class Consumers {
     });
   }
 
-  protected remove(dialog: HTMLDialogElement): void {
-    if (!this.draft.id || this.saving() || !confirm('Удалить клиента?')) return;
+  protected async remove(dialog: HTMLDialogElement): Promise<void> {
+    if (!this.draft.id || this.saving() || !await this.confirmation.open('Удалить клиента?')) return;
     this.saving.set(true);
     this.editError.set('');
     this.http.delete(`${this.endpoint}/${this.draft.id}`).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({

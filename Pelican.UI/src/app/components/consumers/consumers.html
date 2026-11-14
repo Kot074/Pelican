@@ -8,7 +8,7 @@
   </div>
   </header>
   @if (loading()) {
-    <p role="status">Загрузка клиентов…</p>
+    <div class="consumers__loading" role="status" aria-label="Загрузка клиентов"><div class="consumers__spinner"></div></div>
   } @else if (listError()) {
     <p class="consumers__error" role="alert">{{ listError() }}</p>
     <button class="consumers__button" type="button" (click)="search(query)">Повторить</button>
@@ -58,14 +58,14 @@
                   <label class="consumers__primary-phone">
                     Основной
                     <input type="radio" name="primaryPhoneIndex" [value]="index"
-                           [ngModel]="draft.primaryPhoneIndex ?? 0" (ngModelChange)="draft.primaryPhoneIndex = $event">
+                           [checked]="index === draft.primaryPhoneIndex" (change)="draft.primaryPhoneIndex = index">
                   </label>
                 </div>
                 <div class="consumers__phone">
                   <input type="tel" [id]="'consumer-phone-' + index" [name]="'phone' + index"
                          required pattern=".*\S.*" maxlength="64" [(ngModel)]="draft.phones[index]" #number="ngModel"
                        [attr.aria-invalid]="number.touched && number.invalid ? true : null">
-                  @if (draft.phones.length > 1) {
+                  @if (index < draft.phones.length - 1) {
                     <button class="consumers__button consumers__button--danger" type="button"
                             [attr.aria-label]="'Убрать телефон ' + (index + 1)"
                             title="Убрать телефон" (click)="removePhone(index)">−</button>
