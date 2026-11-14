@@ -139,16 +139,25 @@ export class Consumers {
     this.changeDetector.markForCheck();
   }
 
+  protected hasPhone(): boolean {
+    return this.draft.phones.some(phone => !!phone?.trim());
+  }
+
   protected save(dialog: HTMLDialogElement, form: NgForm): void {
     if (this.saving()) return;
-    if (form.invalid) {
+    if (form.invalid || !this.hasPhone()) {
       form.form.markAllAsTouched();
       return;
     }
     const {id, ...card} = this.draft;
+    const phones = card.phones
+      .map((phone, index) => ({number: phone?.trim(), index}))
+      .filter(phone => !!phone.number);
+    const primaryPhoneIndex = Math.max(0, phones.findIndex(phone => phone.index === card.primaryPhoneIndex));
+    const payload = {...card, phones: phones.map(phone => phone.number), primaryPhoneIndex};
     this.saving.set(true);
     this.editError.set('');
-    const request = id ? this.http.put(`${this.endpoint}/${id}`, card) : this.http.post(this.endpoint, card);
+    const request = id ? this.http.put(`${this.endpoint}/${id}`, payload) : this.http.post(this.endpoint, payload);
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => this.finish(dialog),
       error: error => {
@@ -157,7 +166,7 @@ export class Consumers {
           for (const key of Object.keys(error.error.errors)) {
             const field = key.charAt(0).toLowerCase() + key.slice(1);
             const controls = field === 'phones' || field === 'primaryPhoneIndex'
-              ? Object.keys(form.controls).filter(name => /^phone[0-9]+$/.test(name))
+              ? Object.keys(form.controls).filter(name => /^phone[0-9]+$/.test(name) && !!form.controls[name].value?.trim())
               : [field];
             for (const name of controls) {
               form.controls[name]?.setErrors({server: true});

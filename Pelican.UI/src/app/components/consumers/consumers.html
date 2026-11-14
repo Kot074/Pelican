@@ -74,7 +74,7 @@
             @if (group.key === 'contacts') {
               @for (phone of draft.phones; track $index; let index = $index) {
                 <div class="consumers__phone-heading">
-                  <label [attr.for]="'consumer-phone-' + index"><span>Телефон {{ index + 1 }}&nbsp;<span class="consumers__required" aria-hidden="true">*</span></span></label>
+                  <label [attr.for]="'consumer-phone-' + index"><span>Телефон {{ index + 1 }}</span></label>
                   <label class="consumers__primary-phone">
                     Основной
                     <input type="radio" name="primaryPhoneIndex" [value]="index"
@@ -83,7 +83,7 @@
                 </div>
                 <div class="consumers__phone">
                   <input type="tel" [id]="'consumer-phone-' + index" [name]="'phone' + index"
-                         required pattern=".*\S.*" maxlength="64" [(ngModel)]="draft.phones[index]" #number="ngModel"
+                         maxlength="64" [(ngModel)]="draft.phones[index]" #number="ngModel"
                        [attr.aria-invalid]="number.touched && number.invalid ? true : null">
                   @if (index < draft.phones.length - 1) {
                     <button class="consumers__button consumers__button--danger" type="button"
@@ -95,6 +95,9 @@
                             aria-label="Добавить телефон" (click)="draft.phones.push('')">+</button>
                   }
                 </div>
+              }
+              @if (form.submitted && !hasPhone()) {
+                <p class="consumers__error" role="alert">Укажите хотя бы один номер телефона.</p>
               }
             }
           </div>
