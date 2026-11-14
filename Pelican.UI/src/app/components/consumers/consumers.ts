@@ -54,6 +54,7 @@ export class Consumers {
   private readonly searches = new Subject<{search: string; page: number}>();
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly toast = inject(ToastService);
+  private readonly pageToast = inject(ToastService, {skipSelf: true});
   private readonly confirmation = inject(ConfirmService);
   private recipientEdited = false;
   private resetting = false;
@@ -175,7 +176,10 @@ export class Consumers {
     this.saving.set(true);
     this.editError.set('');
     this.http.delete(`${this.endpoint}/${this.draft.id}`).pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
-      next: () => this.finish(dialog),
+      next: () => {
+        this.finish(dialog);
+        this.pageToast.success('Клиент удалён');
+      },
       error: () => {
         this.saving.set(false);
         this.toast.error('Не удалось удалить клиента.');
