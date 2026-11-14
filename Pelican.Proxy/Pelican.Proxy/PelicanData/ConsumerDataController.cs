@@ -40,11 +40,14 @@ public sealed class ConsumerDataController(PelicanDataDbContext database) : Cont
     private IQueryable<ConsumerEntity> Filter(string? search)
     {
         var query = database.Set<ConsumerEntity>().AsNoTracking();
-        if (!string.IsNullOrWhiteSpace(search))
+        var terms = (search ?? string.Empty).ToLowerInvariant()
+            .Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        foreach (var term in terms.Distinct())
         {
-            var term = search.Trim().ToLowerInvariant();
             query = query.Where(card =>
-                (card.LastName + " " + card.FirstName + " " + (card.Patronymic ?? "")).ToLower().Contains(term) ||
+                card.LastName.ToLower().Contains(term) ||
+                card.FirstName.ToLower().Contains(term) ||
+                (card.Patronymic != null && card.Patronymic.ToLower().Contains(term)) ||
                 (card.PostalCode != null && card.PostalCode.ToLower().Contains(term)) ||
                 card.Email.ToLower().Contains(term));
         }
