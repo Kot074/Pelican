@@ -76,7 +76,7 @@ export class Consumers {
       switchMap(({search, page, debounce}) => {
         this.loading.set(true);
         this.listError.set('');
-        return (debounce ? timer(350) : of(0)).pipe(
+        return (debounce ? timer(500) : of(0)).pipe(
           switchMap(() => this.http.get<{items: Consumer[]; page: number; pageCount: number}>(this.endpoint + "/page", {params: {search, page}})),
           map(result => ({...result, error: ''})),
           catchError(() => of({items: [], page, pageCount: this.pageCount(), error: 'Не удалось загрузить клиентов.'})),
