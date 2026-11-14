@@ -11,7 +11,7 @@
     <div class="consumers__loading" role="status" aria-label="Загрузка клиентов"><div class="consumers__spinner"></div></div>
   } @else if (listError()) {
     <p class="consumers__error" role="alert">{{ listError() }}</p>
-    <button class="consumers__button" type="button" (click)="search(query)">Повторить</button>
+    <button class="consumers__button" type="button" (click)="loadPage(page())">Повторить</button>
   } @else if (!cards().length) {
     <p>Клиенты не найдены.</p>
   } @else {
@@ -27,6 +27,14 @@
         </button>
       }
     </div>
+  }
+
+  @if (!loading() && !listError() && pageCount() > 1) {
+    <nav class="consumers__pagination" aria-label="Страницы клиентов">
+      <button class="consumers__button" type="button" [disabled]="page() <= 1" (click)="loadPage(page() - 1)">Назад</button>
+      <span>Страница {{ page() }} из {{ pageCount() }}</span>
+      <button class="consumers__button" type="button" [disabled]="page() >= pageCount()" (click)="loadPage(page() + 1)">Далее</button>
+    </nav>
   }
 </section>
 

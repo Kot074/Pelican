@@ -14,6 +14,15 @@ public sealed class ConsumersController(IHttpClientFactory clients, ILogger<Cons
     public Task<IActionResult> List([FromQuery] string? search, CancellationToken cancellationToken) =>
         ForwardAsync(HttpMethod.Get, ProxyPath + QueryString.Create("search", search ?? string.Empty), null, null, cancellationToken);
 
+    [HttpGet("page")]
+    public Task<IActionResult> Page([FromQuery] string? search, [FromQuery] int page = 1,
+        CancellationToken cancellationToken = default)
+    {
+        var query = QueryString.Create("search", search ?? string.Empty)
+            .Add("page", page.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        return ForwardAsync(HttpMethod.Get, ProxyPath + "/page" + query, null, null, cancellationToken);
+    }
+
     [HttpGet("{id:guid}")]
     public Task<IActionResult> Get(Guid id, CancellationToken cancellationToken) =>
         ForwardAsync(HttpMethod.Get, $"{ProxyPath}/{id}", id, null, cancellationToken);

@@ -11,6 +11,34 @@ public sealed class ConsumerDataController(PelicanDataDbContext database) : Cont
     [HttpGet]
     public async Task<IReadOnlyList<ConsumerCard>> List([FromQuery] string? search, CancellationToken cancellationToken)
     {
+        var cards = await Sort(Filter(search)).Include(card => card.Phones).ToListAsync(cancellationToken);
+        return cards.Select(ToCard).ToArray();
+    }
+
+    [HttpGet("page")]
+    public async Task<IActionResult> Page([FromQuery] string? search, [FromQuery] int page = 1,
+        CancellationToken cancellationToken = default)
+    {
+        const int pageSize = 50;
+        if (page < 1)
+        {
+            return BadRequest();
+        }
+
+        var query = Filter(search);
+        var total = await query.CountAsync(cancellationToken);
+        var pageCount = total == 0 ? 1 : (total - 1) / pageSize + 1;
+        page = Math.Min(page, pageCount);
+        var cards = await Sort(query).Skip((page - 1) * pageSize).Take(pageSize)
+            .Include(card => card.Phones).ToListAsync(cancellationToken);
+        return Ok(new { items = cards.Select(ToCard).ToArray(), page, pageCount, total });
+    }
+
+    private static IOrderedQueryable<ConsumerEntity> Sort(IQueryable<ConsumerEntity> query) =>
+        query.OrderBy(card => card.LastName).ThenBy(card => card.FirstName).ThenBy(card => card.Id);
+
+    private IQueryable<ConsumerEntity> Filter(string? search)
+    {
         var query = database.Set<ConsumerEntity>().AsNoTracking();
         if (!string.IsNullOrWhiteSpace(search))
         {
@@ -35,10 +63,7 @@ public sealed class ConsumerDataController(PelicanDataDbContext database) : Cont
                 card.Phones.Any(phone => phone.Number.ToLower().Contains(term)));
         }
 
-        var cards = await query.Include(card => card.Phones)
-            .OrderBy(card => card.LastName).ThenBy(card => card.FirstName).ThenBy(card => card.Id)
-            .ToListAsync(cancellationToken);
-        return cards.Select(ToCard).ToArray();
+        return query;
     }
 
     [HttpGet("{id:guid}")]

@@ -48,7 +48,7 @@ export class Consumers {
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
   private readonly endpoint = '/consumersApi/consumers';
-  private readonly searches = new Subject<string>();
+  private readonly searches = new Subject<{search: string; page: number}>();
   private readonly confirmation = inject(ConfirmService);
   private recipientEdited = false;
   private resetting = false;
@@ -56,6 +56,8 @@ export class Consumers {
   protected readonly fieldGroups = fieldGroups;
   protected readonly cards = signal<Consumer[]>([]);
   protected readonly loading = signal(true);
+  protected readonly page = signal(1);
+  protected readonly pageCount = signal(1);
   protected readonly listError = signal('');
   protected readonly editError = signal('');
   protected readonly saving = signal(false);
@@ -64,19 +66,21 @@ export class Consumers {
 
   constructor() {
     this.searches.pipe(
-      startWith(''),
-      switchMap(search => {
+      startWith({search: '', page: 1}),
+      switchMap(({search, page}) => {
         this.loading.set(true);
         this.listError.set('');
         return timer(200).pipe(
-          switchMap(() => this.http.get<Consumer[]>(this.endpoint, {params: {search}})),
-          map(cards => ({cards, error: ''})),
-          catchError(() => of({cards: [], error: 'Не удалось загрузить клиентов.'})),
+          switchMap(() => this.http.get<{items: Consumer[]; page: number; pageCount: number}>(this.endpoint + "/page", {params: {search, page}})),
+          map(result => ({...result, error: ''})),
+          catchError(() => of({items: [], page, pageCount: this.pageCount(), error: 'Не удалось загрузить клиентов.'})),
         );
       }),
       takeUntilDestroyed(this.destroyRef),
-    ).subscribe(({cards, error}) => {
-      this.cards.set(cards);
+    ).subscribe(({items, page, pageCount, error}) => {
+      this.cards.set(items);
+      this.page.set(page);
+      this.pageCount.set(pageCount);
       this.listError.set(error);
       this.loading.set(false);
     });
@@ -84,7 +88,11 @@ export class Consumers {
 
   protected search(query: string): void {
     this.query = query;
-    this.searches.next(query);
+    this.loadPage(1);
+  }
+
+  protected loadPage(page: number): void {
+    this.searches.next({search: this.query, page});
   }
 
   protected open(dialog: HTMLDialogElement, form: NgForm, card?: Consumer): void {
@@ -172,6 +180,6 @@ export class Consumers {
   private finish(dialog: HTMLDialogElement): void {
     this.saving.set(false);
     dialog.close();
-    this.search(this.query);
+    this.loadPage(this.page());
   }
 }

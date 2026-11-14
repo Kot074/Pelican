@@ -382,3 +382,12 @@
   animation: consumers-spin 1s linear infinite;
 }
 @keyframes consumers-spin { to { transform: rotate(360deg); } }
+
+.consumers__pagination {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
