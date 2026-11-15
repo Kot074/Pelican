@@ -20,7 +20,11 @@ namespace Pelican.Proxy.PelicanData.Migrations
                         Name varchar(255) NOT NULL,
                         Archived tinyint(1) NOT NULL,
                         CONSTRAINT PK_pelican_conferences PRIMARY KEY (Id)
-                    ) DEFAULT CHARSET=utf8mb4;
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+                    """);
+                migrationBuilder.Sql("""
+                    ALTER TABLE pelican_conferences ENGINE=InnoDB,
+                        CONVERT TO CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
                     """);
                 migrationBuilder.Sql("""
                     CREATE TABLE IF NOT EXISTS pelican_conference_papers (
@@ -38,7 +42,7 @@ namespace Pelican.Proxy.PelicanData.Migrations
                         CONSTRAINT FK_pelican_conference_papers_pelican_conferences_ConferenceId
                             FOREIGN KEY (ConferenceId) REFERENCES pelican_conferences (Id) ON DELETE CASCADE,
                         UNIQUE KEY IX_pelican_conference_papers_ConferenceId_IncomingNumber (ConferenceId, IncomingNumber)
-                    ) DEFAULT CHARSET=utf8mb4;
+                    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
                     """);
                 return;
             }
