@@ -40,13 +40,35 @@
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
 }
 
-.conferences__card, .conferences__form {
+.conferences__card, .conferences__dialog {
   padding: clamp(.75rem, 3vw, 1.5rem);
   border: 1px solid var(--border);
   border-radius: 12px;
   background: white;
   box-shadow: 0 4px 6px rgb(0 0 0 / .05);
   overflow-wrap: anywhere;
+}
+
+.conferences__dialog {
+  width: min(1080px, calc(100% - 2rem));
+  max-height: 90dvh;
+  margin: auto;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: inherit;
+  box-shadow: 0 10px 25px rgb(0 0 0 / .2);
+}
+
+.conferences__dialog::backdrop {
+  background: rgb(0 0 0 / .6);
+  backdrop-filter: blur(4px);
+}
+
+.conferences__dialog h2 {
+  margin: 0 0 1.5rem;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #eee;
+  font-size: 1.5rem;
 }
 
 .conferences__card {

@@ -106,7 +106,8 @@ export class Conferences {
   }
 
 
-  protected edit(paper?: Paper): void {
+  protected edit(dialog: HTMLDialogElement, paper?: Paper): void {
+    this.error.set('');
     this.matches.set([]);
     this.query = '';
     this.participant = 'author';
@@ -119,6 +120,7 @@ export class Conferences {
       extraCopies: [], authorId: '', authorName: '', processorName: this.processor(),
       receivedAt: this.localDate(new Date()),
     });
+    dialog.showModal();
     for (const id of paper?.details.coauthors ?? []) {
       if (this.names()[id]) continue;
       this.http.get<Client>(`${this.clientEndpoint}/${id}`).subscribe({
@@ -126,6 +128,15 @@ export class Conferences {
         error: () => {},
       });
     }
+  }
+
+  protected paperClosed(): void {
+    this.draft.set(null);
+    this.error.set('');
+  }
+
+  protected cancelPaper(event: Event): void {
+    if (this.busy()) event.preventDefault();
   }
 
   protected search(page = 1): Promise<void> {
@@ -173,7 +184,7 @@ export class Conferences {
     return {payment, extras, total: payment + extras + services};
   }
 
-  protected save(draft: Draft, item: Conference): Promise<void> {
+  protected save(dialog: HTMLDialogElement, draft: Draft, item: Conference): Promise<void> {
     return this.run(async () => {
       const body = {
         incomingNumber: draft.incomingNumber, authorId: draft.authorId, coauthors: draft.coauthors,
@@ -186,7 +197,7 @@ export class Conferences {
       const saved = await firstValueFrom(draft.id ? this.http.put<Paper>(`${path}/${draft.id}`, body)
         : this.http.post<Paper>(path, body));
       this.papers.update(papers => [saved, ...papers.filter(paper => paper.id !== saved.id)]);
-      this.edit(saved);
+      dialog.close();
     });
   }
 

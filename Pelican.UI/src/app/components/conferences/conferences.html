@@ -8,7 +8,7 @@
     }
   </header>
   @if (busy()) { <span class="conferences__spinner" role="status" aria-label="Выполняется операция"></span> }
-  @if (error()) { <p class="conferences__error" role="alert">{{ error() }}</p> }
+  @if (error() && !draft()) { <p class="conferences__error" role="alert">{{ error() }}</p> }
   @if (!conferenceId) {
     <div class="conferences__actions">
     <button class="conferences__button" type="button" [disabled]="busy()" [attr.aria-pressed]="!archived()" (click)="show(false)">Активные</button>
@@ -36,89 +36,97 @@
 
   @if (selected(); as item) {
     @if (canWrite() && !item.archived) {
-      <button class="conferences__button conferences__button--primary" type="button" [disabled]="busy()" (click)="edit()">Добавить доклад</button>
+      <button class="conferences__button conferences__button--primary" type="button" [disabled]="busy()" (click)="edit(editor)">Добавить доклад</button>
     }
     <ul class="conferences__list">
       @for (paper of papers(); track paper.id) {
-        <li><button class="conferences__button" type="button" [disabled]="busy()" (click)="edit(paper)">{{ paper.incomingNumber }} · {{ paper.details.title }} · {{ paper.authorName }}</button></li>
+        <li><button class="conferences__button" type="button" [disabled]="busy()" (click)="edit(editor, paper)">{{ paper.incomingNumber }} · {{ paper.details.title }} · {{ paper.authorName }}</button></li>
       } @empty { <li class="conferences__empty">Докладов нет</li> }
     </ul>
-    @if (draft(); as form) {
-      <h3>{{ form.id ? 'Доклад' : 'Новый доклад' }}</h3>
-      <form class="conferences__form" #paperForm="ngForm" (ngSubmit)="save(form, item)">
-        <fieldset class="conferences__group" [disabled]="busy() || !canWrite() || item.archived">
-          <legend>Регистрация и доклад</legend>
-          <div class="conferences__grid">
-            <label>Входящий номер <input name="incomingNumber" [(ngModel)]="form.incomingNumber" maxlength="150" required></label>
-            <label>Дата получения <input type="datetime-local" step="1" name="date" [(ngModel)]="form.receivedAt"></label>
-            <label>Название <input name="title" [(ngModel)]="form.title" maxlength="500" required></label>
-            <label>Число страниц <input type="number" name="pages" [(ngModel)]="form.pages" min="1" step="1" required></label>
-            <label>Секция <input name="section" [(ngModel)]="form.section" maxlength="255"></label>
-          </div>
-        </fieldset>
-        <fieldset class="conferences__group" [disabled]="busy() || !canWrite() || item.archived">
-          <legend>Участники</legend>
-          <p>Автор {{ form.authorName || 'не выбран' }}</p>
-          <label>Мобильный телефон <input type="tel" name="phone" [(ngModel)]="form.phone" maxlength="64"></label>
-          <p>Соавторы ({{ form.coauthors.length }})</p>
-          <ul class="conferences__list">
-            @for (id of form.coauthors; track id; let index = $index) {
-              <li>{{ names()[id] || id }} <button class="conferences__button" type="button" (click)="form.coauthors.splice(index, 1)">Удалить</button></li>
-            }
-          </ul>
-          @if (canWrite() && !item.archived) {
-            <div class="conferences__actions">
-              <label>Участник
-                <select name="participant" [(ngModel)]="participant">
-                  <option value="author">Автор</option><option value="coauthor">Соавтор</option>
-                </select>
-              </label>
-              <label>Поиск клиента <input name="query" [(ngModel)]="query" (keydown.enter)="$event.preventDefault(); search()"></label>
-              <button class="conferences__button" type="button" (click)="search()">Найти</button>
+    <dialog #editor class="conferences__dialog" aria-labelledby="conference-paper-title"
+            [attr.aria-busy]="busy()" (cancel)="cancelPaper($event)" (close)="paperClosed()">
+      @if (draft(); as form) {
+        <h2 id="conference-paper-title">{{ form.id ? 'Доклад' : 'Новый доклад' }}</h2>
+        @if (busy()) { <span class="conferences__spinner" role="status" aria-label="Выполняется операция"></span> }
+        @if (error()) { <p class="conferences__error" role="alert">{{ error() }}</p> }
+        <form #paperForm="ngForm" (ngSubmit)="save(editor, form, item)">
+          <fieldset class="conferences__group" [disabled]="busy() || !canWrite() || item.archived">
+            <legend>Регистрация и доклад</legend>
+            <div class="conferences__grid">
+              <label>Входящий номер <input name="incomingNumber" [(ngModel)]="form.incomingNumber" maxlength="150" required></label>
+              <label>Дата получения <input type="datetime-local" step="1" name="date" [(ngModel)]="form.receivedAt"></label>
+              <label>Название <input name="title" [(ngModel)]="form.title" maxlength="500" required></label>
+              <label>Число страниц <input type="number" name="pages" [(ngModel)]="form.pages" min="1" step="1" required></label>
+              <label>Секция <input name="section" [(ngModel)]="form.section" maxlength="255"></label>
             </div>
-            @if (matches().length && pageCount() > 1) {
-              <div class="conferences__actions">
-                <button class="conferences__button" type="button" [disabled]="page() === 1" (click)="search(page() - 1)">Назад</button>
-                <span>{{ page() }} из {{ pageCount() }}</span>
-                <button class="conferences__button" type="button" [disabled]="page() === pageCount()" (click)="search(page() + 1)">Вперёд</button>
-              </div>
-            }
+          </fieldset>
+          <fieldset class="conferences__group" [disabled]="busy() || !canWrite() || item.archived">
+            <legend>Участники</legend>
+            <p>Автор {{ form.authorName || 'не выбран' }}</p>
+            <label>Мобильный телефон <input type="tel" name="phone" [(ngModel)]="form.phone" maxlength="64"></label>
+            <p>Соавторы ({{ form.coauthors.length }})</p>
             <ul class="conferences__list">
-              @for (client of matches(); track client.id) {
-                <li><button class="conferences__button" type="button" (click)="choose(client, form)">{{ fullName(client) }}</button></li>
+              @for (id of form.coauthors; track id; let index = $index) {
+                <li>{{ names()[id] || id }} <button class="conferences__button" type="button" (click)="form.coauthors.splice(index, 1)">Удалить</button></li>
               }
             </ul>
-          }
-        </fieldset>
-        <fieldset class="conferences__group" [disabled]="busy() || !canWrite() || item.archived">
-          <legend>Оплата</legend>
-          <div class="conferences__grid">
-            @for (field of fields; track field[0]) {
-              <label>{{ field[1] }} <input type="number" min="0" max="1000000000" step="any" [name]="field[0]" [(ngModel)]="form.costs[field[0]]"></label>
+            @if (canWrite() && !item.archived) {
+              <div class="conferences__actions">
+                <label>Участник
+                  <select name="participant" [(ngModel)]="participant">
+                    <option value="author">Автор</option><option value="coauthor">Соавтор</option>
+                  </select>
+                </label>
+                <label>Поиск клиента <input name="query" [(ngModel)]="query" (keydown.enter)="$event.preventDefault(); search()"></label>
+                <button class="conferences__button" type="button" (click)="search()">Найти</button>
+              </div>
+              @if (matches().length && pageCount() > 1) {
+                <div class="conferences__actions">
+                  <button class="conferences__button" type="button" [disabled]="page() === 1" (click)="search(page() - 1)">Назад</button>
+                  <span>{{ page() }} из {{ pageCount() }}</span>
+                  <button class="conferences__button" type="button" [disabled]="page() === pageCount()" (click)="search(page() + 1)">Вперёд</button>
+                </div>
+              }
+              <ul class="conferences__list">
+                @for (client of matches(); track client.id) {
+                  <li><button class="conferences__button" type="button" (click)="choose(client, form)">{{ fullName(client) }}</button></li>
+                }
+              </ul>
             }
-          </div>
-          <p>Дополнительные экземпляры</p>
-          @for (cost of form.extraCopies; track $index; let index = $index) {
-            <div class="conferences__actions">
-              <label>Стоимость экземпляра {{ index + 1 }}
-                <input type="number" min="0" max="1000000000" step="any" [name]="'extra' + index" [(ngModel)]="form.extraCopies[index]">
-              </label>
-              <button class="conferences__button" type="button" (click)="form.extraCopies.splice(index, 1)">Удалить</button>
+          </fieldset>
+          <fieldset class="conferences__group" [disabled]="busy() || !canWrite() || item.archived">
+            <legend>Оплата</legend>
+            <div class="conferences__grid">
+              @for (field of fields; track field[0]) {
+                <label>{{ field[1] }} <input type="number" min="0" max="1000000000" step="any" [name]="field[0]" [(ngModel)]="form.costs[field[0]]"></label>
+              }
             </div>
-          }
-          <button class="conferences__button" type="button" (click)="form.extraCopies.push(null)">Добавить экземпляр</button>
-        </fieldset>
-        @let totals = amounts(form);
-        <dl class="conferences__totals">
-          <dt>Промежуточный расчёт по оплате</dt><dd>{{ formatMoney(totals.payment) }}</dd>
-          <dt>Сумма за дополнительные экземпляры</dt><dd>{{ formatMoney(totals.extras) }}</dd>
-          <dt>Общая сумма</dt><dd>{{ formatMoney(totals.total) }}</dd>
-          <dt>Обработал</dt><dd>{{ form.processorName }}</dd>
-        </dl>
-        @if (canWrite() && !item.archived) {
-          <button class="conferences__button conferences__button--primary" [disabled]="busy() || paperForm.invalid || !form.authorId">Сохранить доклад</button>
-        }
-      </form>
-    }
+            <p>Дополнительные экземпляры</p>
+            @for (cost of form.extraCopies; track $index; let index = $index) {
+              <div class="conferences__actions">
+                <label>Стоимость экземпляра {{ index + 1 }}
+                  <input type="number" min="0" max="1000000000" step="any" [name]="'extra' + index" [(ngModel)]="form.extraCopies[index]">
+                </label>
+                <button class="conferences__button" type="button" (click)="form.extraCopies.splice(index, 1)">Удалить</button>
+              </div>
+            }
+            <button class="conferences__button" type="button" (click)="form.extraCopies.push(null)">Добавить экземпляр</button>
+          </fieldset>
+          @let totals = amounts(form);
+          <dl class="conferences__totals">
+            <dt>Промежуточный расчёт по оплате</dt><dd>{{ formatMoney(totals.payment) }}</dd>
+            <dt>Сумма за дополнительные экземпляры</dt><dd>{{ formatMoney(totals.extras) }}</dd>
+            <dt>Общая сумма</dt><dd>{{ formatMoney(totals.total) }}</dd>
+            <dt>Обработал</dt><dd>{{ form.processorName }}</dd>
+          </dl>
+          <div class="conferences__actions">
+            @if (canWrite() && !item.archived) {
+              <button class="conferences__button conferences__button--primary" [disabled]="busy() || paperForm.invalid || !form.authorId">Сохранить доклад</button>
+            }
+            <button class="conferences__button" type="button" [disabled]="busy()" (click)="editor.close()">Закрыть</button>
+          </div>
+        </form>
+      }
+    </dialog>
   }
 </section>
