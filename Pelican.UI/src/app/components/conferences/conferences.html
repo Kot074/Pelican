@@ -41,7 +41,7 @@
         <fieldset [disabled]="busy() || !canWrite() || item.archived">
           <legend>Регистрация и доклад</legend>
           <div class="conferences__grid">
-            <label>Входящий номер <input name="incomingNumber" [(ngModel)]="form.incomingNumber" maxlength="191" required></label>
+            <label>Входящий номер <input name="incomingNumber" [(ngModel)]="form.incomingNumber" maxlength="150" required></label>
             <label>Дата получения <input type="datetime-local" step="1" name="date" [(ngModel)]="form.receivedAt"></label>
             <label>Название <input name="title" [(ngModel)]="form.title" maxlength="500" required></label>
             <label>Число страниц <input type="number" name="pages" [(ngModel)]="form.pages" min="1" step="1" required></label>

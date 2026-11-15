@@ -134,7 +134,7 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
 public sealed record ConferenceName([Required, StringLength(255)] string Name);
 public sealed record ConferenceStatus(bool Archived);
 public sealed record PaperInput(
-    [Required, StringLength(191)] string IncomingNumber, Guid AuthorId, [Required, MaxLength(1000)] Guid[] Coauthors,
+    [Required, StringLength(150)] string IncomingNumber, Guid AuthorId, [Required, MaxLength(1000)] Guid[] Coauthors,
     [Required, StringLength(500)] string Title, [StringLength(255)] string? Section, [Range(1, int.MaxValue)] int Pages,
     [StringLength(64)] string? Phone, DateTimeOffset? ReceivedAt,
     [Required] Dictionary<string, decimal> Costs, [Required, MaxLength(1000)] decimal[] ExtraCopies);

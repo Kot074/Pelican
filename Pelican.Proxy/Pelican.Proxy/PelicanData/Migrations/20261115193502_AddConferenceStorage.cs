@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -11,6 +11,38 @@ namespace Pelican.Proxy.PelicanData.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            if (ActiveProvider == "MySql.EntityFrameworkCore")
+            {
+                // MySQL DDL commits independently, so a retry may find an existing table.
+                migrationBuilder.Sql("""
+                    CREATE TABLE IF NOT EXISTS pelican_conferences (
+                        Id char(36) NOT NULL,
+                        Name varchar(255) NOT NULL,
+                        Archived tinyint(1) NOT NULL,
+                        CONSTRAINT PK_pelican_conferences PRIMARY KEY (Id)
+                    ) DEFAULT CHARSET=utf8mb4;
+                    """);
+                migrationBuilder.Sql("""
+                    CREATE TABLE IF NOT EXISTS pelican_conference_papers (
+                        Id char(36) NOT NULL,
+                        ConferenceId char(36) NOT NULL,
+                        IncomingNumber varchar(150) NOT NULL,
+                        AuthorId char(36) NOT NULL,
+                        AuthorName varchar(767) NOT NULL,
+                        ProcessorId char(36) NOT NULL,
+                        ProcessorName varchar(255) NOT NULL,
+                        ReceivedAt datetime(6) NOT NULL,
+                        PaidAt datetime(6) NULL,
+                        Details longtext NOT NULL,
+                        CONSTRAINT PK_pelican_conference_papers PRIMARY KEY (Id),
+                        CONSTRAINT FK_pelican_conference_papers_pelican_conferences_ConferenceId
+                            FOREIGN KEY (ConferenceId) REFERENCES pelican_conferences (Id) ON DELETE CASCADE,
+                        UNIQUE KEY IX_pelican_conference_papers_ConferenceId_IncomingNumber (ConferenceId, IncomingNumber)
+                    ) DEFAULT CHARSET=utf8mb4;
+                    """);
+                return;
+            }
+
             migrationBuilder.CreateTable(
                 name: "pelican_conferences",
                 columns: table => new
@@ -31,14 +63,14 @@ namespace Pelican.Proxy.PelicanData.Migrations
                 {
                     Id = table.Column<Guid>(type: "char(36)", nullable: false),
                     ConferenceId = table.Column<Guid>(type: "char(36)", nullable: false),
-                    IncomingNumber = table.Column<string>(type: "varchar(191)", maxLength: 191, nullable: false),
+                    IncomingNumber = table.Column<string>(type: "varchar(150)", maxLength: 150, nullable: false),
                     AuthorId = table.Column<Guid>(type: "char(36)", nullable: false),
                     AuthorName = table.Column<string>(type: "varchar(767)", maxLength: 767, nullable: false),
                     ProcessorId = table.Column<Guid>(type: "char(36)", nullable: false),
                     ProcessorName = table.Column<string>(type: "varchar(255)", maxLength: 255, nullable: false),
                     ReceivedAt = table.Column<DateTime>(type: "datetime(6)", nullable: false),
                     PaidAt = table.Column<DateTime>(type: "datetime(6)", nullable: true),
-                    Details = table.Column<string>(type: "json", nullable: false)
+                    Details = table.Column<string>(type: "longtext", nullable: false)
                 },
                 constraints: table =>
                 {

@@ -160,6 +160,12 @@ export class Conferences {
   protected formatMoney(amount: number): string { return this.money.format(amount); }
 
   protected amounts(draft: Draft): Paper['pricing'] {
+    const saved = this.papers().find(paper => paper.id === draft.id);
+    if (saved && this.fields.every(([key]) => (draft.costs[key] ?? 0) === (saved.details.costs[key] ?? 0))
+        && draft.extraCopies.length === saved.details.extraCopies.length
+        && draft.extraCopies.every((value, index) => (value ?? 0) === saved.details.extraCopies[index])) {
+      return saved.pricing;
+    }
     const payment = (draft.costs['payment1'] ?? 0) * (draft.costs['payment2'] ?? 0);
     const extras = draft.extraCopies.reduce<number>((sum, value) => sum + (value ?? 0), 0);
     const services = this.fields.slice(2).reduce((sum, [key]) => sum + (draft.costs[key] ?? 0), 0);
