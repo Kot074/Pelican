@@ -22,4 +22,4 @@ At viewport widths of 768 CSS pixels or less, the event list SHALL center the cr
 #### Scenario: Open the event list on a wide screen
 
 - **WHEN** the event list finishes loading at a viewport width greater than 768 CSS pixels
-- **THEN** the search field and create action are visible in the header
+- **THEN** the search field fills the available space between the page title and the create action, respecting the header gaps, and the header has a 20 CSS pixel top inset
