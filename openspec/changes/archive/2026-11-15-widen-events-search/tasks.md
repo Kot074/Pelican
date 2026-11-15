@@ -3,4 +3,4 @@
 - [x] Match the event list header top inset to the Clients page.
 
 ## 2. Test deployment
-- [ ] Verify that the test container starts and serves the expected UI version.
+- [x] Verify that the test container starts and serves the expected UI version.
