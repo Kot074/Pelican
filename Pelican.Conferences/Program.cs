@@ -12,6 +12,8 @@ var app = builder.Build();
 app.MapGet("/api/info", () => Results.Ok(new { name = "Pelican.Conferences" }));
 var conferences = app.MapGroup("/api/conferences");
 conferences.MapGet("", (HttpContext context, IHttpClientFactory clients) => Forward(context, clients, ""));
+conferences.MapGet("/{id:guid}", (HttpContext context, IHttpClientFactory clients, Guid id) =>
+    Forward(context, clients, $"/{id}"));
 conferences.MapPost("", (HttpContext context, IHttpClientFactory clients) => Forward(context, clients, ""));
 conferences.MapPut("/{id:guid}/status", (HttpContext context, IHttpClientFactory clients, Guid id) =>
     Forward(context, clients, $"/{id}/status"));

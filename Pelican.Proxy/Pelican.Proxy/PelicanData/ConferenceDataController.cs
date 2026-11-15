@@ -19,6 +19,13 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         Ok(await database.Set<ConferenceEntity>().AsNoTracking()
             .Where(item => item.Archived == archived).OrderBy(item => item.Name).ToListAsync(ct));
 
+    [HttpGet("{id:guid}")]
+    public async Task<IActionResult> Get(Guid id, CancellationToken ct)
+    {
+        var item = await database.Set<ConferenceEntity>().AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, ct);
+        return item is null ? NotFound() : Ok(item);
+    }
+
     [HttpPost]
     public async Task<IActionResult> Create(ConferenceName input, CancellationToken ct)
     {

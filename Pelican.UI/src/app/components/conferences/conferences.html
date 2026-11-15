@@ -1,8 +1,16 @@
 <section class="conferences" [attr.aria-busy]="busy()">
-  <header class="conferences__header"><h1>Конференции</h1></header>
+  <header class="conferences__header">
+    @if (conferenceId) {
+      <a routerLink="/conferences" [queryParams]="selected()?.archived ? {archived: true} : {}">К списку конференций</a>
+      @if (selected(); as conference) { <h1>{{ conference.name }}</h1> }
+    } @else {
+      <h1>Конференции</h1>
+    }
+  </header>
   @if (busy()) { <span class="conferences__spinner" role="status" aria-label="Выполняется операция"></span> }
   @if (error()) { <p class="conferences__error" role="alert">{{ error() }}</p> }
-  <div class="conferences__actions">
+  @if (!conferenceId) {
+    <div class="conferences__actions">
     <button class="conferences__button" type="button" [disabled]="busy()" [attr.aria-pressed]="!archived()" (click)="show(false)">Активные</button>
     <button class="conferences__button" type="button" [disabled]="busy()" [attr.aria-pressed]="archived()" (click)="show(true)">Архив</button>
   </div>
@@ -14,8 +22,8 @@
   }
   <ul class="conferences__cards">
     @for (item of conferences(); track item.id) {
-      <li class="conferences__card" [class.conferences__card--selected]="selected()?.id === item.id">
-        <button class="conferences__title" type="button" [disabled]="busy()" (click)="select(item)">{{ item.name }}</button>
+      <li class="conferences__card">
+        <a class="conferences__title" [routerLink]="['/conferences', item.id]">{{ item.name }}</a>
         @if (canWrite()) {
           <button class="conferences__button" type="button" [disabled]="busy()" (click)="changeStatus(item)">
             {{ item.archived ? 'Вернуть в активные' : 'В архив' }}
@@ -24,9 +32,9 @@
       </li>
     } @empty { <li class="conferences__empty">Конференций нет</li> }
   </ul>
+  }
 
   @if (selected(); as item) {
-    <h2>{{ item.name }}</h2>
     @if (canWrite() && !item.archived) {
       <button class="conferences__button conferences__button--primary" type="button" [disabled]="busy()" (click)="edit()">Добавить доклад</button>
     }

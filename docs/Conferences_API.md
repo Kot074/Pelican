@@ -6,6 +6,7 @@
 |---|---|---|
 | GET | `/conferencesApi/info` | Проверка запуска |
 | GET | `/conferencesApi/conferences?archived=false` | Список по статусу |
+| GET | `/conferencesApi/conferences/{id}` | Название и статус конференции |
 | POST | `/conferencesApi/conferences` | Создание активной конференции с полем `name` |
 | PUT | `/conferencesApi/conferences/{id}/status` | Установка статуса из поля `archived` |
 | GET | `/conferencesApi/conferences/{id}/papers` | Доклады конференции |

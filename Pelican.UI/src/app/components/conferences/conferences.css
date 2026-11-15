@@ -50,15 +50,21 @@
 }
 
 .conferences__card {
+  position: relative;
   display: grid;
   justify-items: start;
   align-content: start;
   gap: .75rem;
 }
 
-.conferences__card:hover, .conferences__card--selected { border-color: var(--accent); }
+.conferences__card:hover, .conferences__card:focus-within { border-color: var(--accent); }
+
+.conferences__card .conferences__button { position: relative; z-index: 1; }
+
+.conferences__title::after { position: absolute; inset: 0; content: ""; }
 
 .conferences__title {
+  text-decoration: none;
   padding: 0;
   border: 0;
   background: transparent;

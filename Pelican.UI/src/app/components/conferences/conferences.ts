@@ -1,6 +1,7 @@
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {Component, computed, inject, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
+import {ActivatedRoute, Router, RouterLink} from '@angular/router';
 import {firstValueFrom} from 'rxjs';
 import {LoginService} from '../../services/login.service';
 
@@ -26,11 +27,14 @@ interface Draft extends Omit<Details, 'costs' | 'extraCopies'> {
 
 @Component({
   selector: 'app-conferences',
-  imports: [FormsModule],
+  imports: [FormsModule, RouterLink],
   templateUrl: './conferences.html',
   styleUrl: './conferences.css',
 })
 export class Conferences {
+  private readonly route = inject(ActivatedRoute);
+  private readonly router = inject(Router);
+  protected readonly conferenceId = this.route.snapshot.paramMap.get('conferenceId');
   private readonly http = inject(HttpClient);
   private readonly user = inject(LoginService).whoAmI();
   private readonly endpoint = '/conferencesApi/conferences';
@@ -60,23 +64,32 @@ export class Conferences {
     ['medal', 'Стоимость медали'], ['agreement', 'Стоимость аннотации/договора'],
   ] as const;
 
-  constructor() { void this.show(false); }
+  constructor() {
+    const id = this.conferenceId;
+    if (id) {
+      void this.run(async () => {
+        const path = `${this.endpoint}/${id}`;
+        const [conference, papers] = await Promise.all([
+          firstValueFrom(this.http.get<Conference>(path)),
+          firstValueFrom(this.http.get<Paper[]>(path + '/papers')),
+        ]);
+        this.papers.set(papers);
+        this.selected.set(conference);
+      });
+    } else {
+      void this.show(this.route.snapshot.queryParamMap.get('archived') === 'true');
+    }
+  }
 
   protected show(archived: boolean): Promise<void> {
-    return this.run(async () => {
-      const items = await firstValueFrom(this.http.get<Conference[]>(this.endpoint, {params: {archived}}));
-      this.archived.set(archived);
-      this.conferences.set(items);
-      this.selected.set(null);
-      this.draft.set(null);
-    });
+    return this.run(() => this.loadList(archived));
   }
 
   protected create(): Promise<void> {
     return this.run(async () => {
       const item = await firstValueFrom(this.http.post<Conference>(this.endpoint, {name: this.name.trim()}));
       this.name = '';
-      await this.loadList(false, item);
+      await this.router.navigate(['/conferences', item.id]);
     });
   }
 
@@ -87,23 +100,11 @@ export class Conferences {
     });
   }
 
-  protected select(item: Conference): Promise<void> {
-    return this.run(() => this.loadPapers(item));
-  }
-
-  private async loadList(archived: boolean, selected?: Conference): Promise<void> {
+  private async loadList(archived: boolean): Promise<void> {
     this.conferences.set(await firstValueFrom(this.http.get<Conference[]>(this.endpoint, {params: {archived}})));
     this.archived.set(archived);
-    this.selected.set(null);
-    this.draft.set(null);
-    if (selected) await this.loadPapers(selected);
   }
 
-  private async loadPapers(item: Conference): Promise<void> {
-    this.papers.set(await firstValueFrom(this.http.get<Paper[]>(`${this.endpoint}/${item.id}/papers`)));
-    this.selected.set(item);
-    this.draft.set(null);
-  }
 
   protected edit(paper?: Paper): void {
     this.matches.set([]);
