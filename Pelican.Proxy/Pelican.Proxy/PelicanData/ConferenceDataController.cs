@@ -1,0 +1,173 @@
+using System.ComponentModel.DataAnnotations;
+using System.Data;
+using System.Text.Json;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using MySql.Data.MySqlClient;
+
+namespace Pelican.Proxy.PelicanData;
+
+[ApiController]
+[Route("api/pelican-data/conferences")]
+public sealed class ConferenceDataController(PelicanDataDbContext database) : ControllerBase
+{
+    private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
+    private bool CanWrite => User.IsInRole("Admin");
+
+    [HttpGet]
+    public async Task<IActionResult> List(bool archived, CancellationToken ct) =>
+        Ok(await database.Set<ConferenceEntity>().AsNoTracking()
+            .Where(item => item.Archived == archived).OrderBy(item => item.Name).ToListAsync(ct));
+
+    [HttpPost]
+    public async Task<IActionResult> Create(ConferenceName input, CancellationToken ct)
+    {
+        if (!CanWrite) return StatusCode(403);
+        if (string.IsNullOrWhiteSpace(input.Name)) return BadRequest();
+        var item = ConferenceRules.Create(input.Name);
+        database.Add(item);
+        await database.SaveChangesAsync(ct);
+        return StatusCode(201, item);
+    }
+
+    [HttpPut("{id:guid}/status")]
+    public async Task<IActionResult> SetStatus(Guid id, ConferenceStatus input, CancellationToken ct)
+    {
+        if (!CanWrite) return StatusCode(403);
+        var count = await database.Set<ConferenceEntity>().Where(item => item.Id == id)
+            .ExecuteUpdateAsync(update => update.SetProperty(item => item.Archived, input.Archived), ct);
+        return count == 0 ? NotFound() : NoContent();
+    }
+
+    [HttpGet("{id:guid}/papers")]
+    public async Task<IActionResult> Papers(Guid id, CancellationToken ct)
+    {
+        if (!await database.Set<ConferenceEntity>().AnyAsync(item => item.Id == id, ct)) return NotFound();
+        var papers = await database.Set<ConferencePaper>().AsNoTracking()
+            .Where(item => item.ConferenceId == id).OrderByDescending(item => item.ReceivedAt).ToListAsync(ct);
+        return Ok(papers.Select(ToResponse));
+    }
+
+    [HttpPost("{id:guid}/papers")]
+    public Task<IActionResult> CreatePaper(Guid id, PaperInput input, CancellationToken ct) =>
+        SavePaper(id, null, input, ct);
+
+    [HttpPut("{id:guid}/papers/{paperId:guid}")]
+    public Task<IActionResult> UpdatePaper(Guid id, Guid paperId, PaperInput input, CancellationToken ct) =>
+        SavePaper(id, paperId, input, ct);
+
+    private async Task<IActionResult> SavePaper(Guid id, Guid? paperId, PaperInput input, CancellationToken ct)
+    {
+        if (!CanWrite) return StatusCode(403);
+        if (string.IsNullOrWhiteSpace(input.IncomingNumber) || string.IsNullOrWhiteSpace(input.Title)
+            || !ConferenceRules.HasValidParticipants(input.AuthorId, input.Coauthors)
+            || input.Costs.Values.Concat(input.ExtraCopies).Any(value => value is < 0 or > 1_000_000_000)
+            || input.Costs.Keys.Any(key => !ConferencePricing.Fields.Contains(key)))
+            return BadRequest("Проверьте поля доклада, участников и стоимости.");
+
+        await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        // Lock the parent before checking its status so archiving and paper writes serialize.
+        var conferences = await database.Set<ConferenceEntity>()
+            .FromSqlInterpolated($"SELECT * FROM pelican_conferences WHERE Id = {id} FOR UPDATE").ToListAsync(ct);
+        var conference = conferences.SingleOrDefault();
+        if (conference is null) return NotFound();
+        if (!ConferenceRules.CanEditPapers(conference)) return Conflict("Конференция находится в архиве.");
+
+        var paper = paperId.HasValue
+            ? await database.Set<ConferencePaper>().SingleOrDefaultAsync(item => item.Id == paperId && item.ConferenceId == id, ct)
+            : new ConferencePaper { Id = Guid.NewGuid(), ConferenceId = id };
+        if (paper is null) return NotFound();
+
+        var participants = input.Coauthors.Append(input.AuthorId).ToArray();
+        var cards = await database.Set<ConsumerEntity>().AsNoTracking().Include(card => card.Phones)
+            .Where(card => participants.Contains(card.Id)).ToListAsync(ct);
+        if (cards.Count != participants.Length) return BadRequest("Участник отсутствует в справочнике.");
+
+        var author = cards.Single(card => card.Id == input.AuthorId);
+        if (paper.AuthorId != input.AuthorId)
+        {
+            paper.AuthorId = input.AuthorId;
+            paper.AuthorName = string.Join(" ", new[] { author.LastName, author.FirstName, author.Patronymic }
+                .Where(value => !string.IsNullOrWhiteSpace(value)));
+        }
+
+        var processorId = (Guid)HttpContext.Items["UserId"]!;
+        if (!paperId.HasValue)
+        {
+            var processor = await database.Users.SingleAsync(item => item.Id == processorId, ct);
+            paper.ProcessorId = processorId;
+            paper.ProcessorName = processor.LastName + " " + Initial(processor.Name) + Initial(processor.Patronymic);
+            database.Add(paper);
+        }
+
+        paper.IncomingNumber = input.IncomingNumber.Trim();
+        paper.ReceivedAt = ConferenceRules.ReceivedAt(input.ReceivedAt, paperId.HasValue ? paper.ReceivedAt : null, DateTime.UtcNow);
+        var phone = input.Phone ?? author.Phones.OrderBy(item => item.Id).ElementAtOrDefault(author.PrimaryPhoneIndex)?.Number ?? "";
+        paper.Details = JsonSerializer.Serialize(new PaperDetails(input.Title.Trim(), input.Section, input.Pages, phone,
+            input.Coauthors, input.Costs, input.ExtraCopies), JsonOptions);
+        try
+        {
+            await database.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+        }
+        catch (DbUpdateException error) when (error.InnerException is MySqlException { Number: 1062 })
+        {
+            return Conflict("Входящий номер уже используется в этой конференции.");
+        }
+        return Ok(ToResponse(paper));
+    }
+
+    private static object ToResponse(ConferencePaper paper)
+    {
+        var details = JsonSerializer.Deserialize<PaperDetails>(paper.Details, JsonOptions)!;
+        return new
+        {
+            paper.Id, paper.IncomingNumber, paper.AuthorId, paper.AuthorName, paper.ProcessorName,
+            ReceivedAt = DateTime.SpecifyKind(paper.ReceivedAt, DateTimeKind.Utc),
+            Details = details, Pricing = ConferencePricing.Calculate(details.Costs, details.ExtraCopies)
+        };
+    }
+
+    private static string Initial(string? value) => string.IsNullOrWhiteSpace(value) ? "" : value.Trim()[0] + ".";
+}
+
+public sealed record ConferenceName([Required, StringLength(255)] string Name);
+public sealed record ConferenceStatus(bool Archived);
+public sealed record PaperInput(
+    [Required, StringLength(191)] string IncomingNumber, Guid AuthorId, [Required, MaxLength(1000)] Guid[] Coauthors,
+    [Required, StringLength(500)] string Title, [StringLength(255)] string? Section, [Range(1, int.MaxValue)] int Pages,
+    [StringLength(64)] string? Phone, DateTimeOffset? ReceivedAt,
+    [Required] Dictionary<string, decimal> Costs, [Required, MaxLength(1000)] decimal[] ExtraCopies);
+public sealed record PaperDetails(string Title, string? Section, int Pages, string Phone, Guid[] Coauthors,
+    Dictionary<string, decimal> Costs, decimal[] ExtraCopies);
+
+public static class ConferencePricing
+{
+    public static IReadOnlyList<string> Fields { get; } =
+        ["payment1", "payment2", "certificate", "diploma", "shipping", "program", "digital", "contest", "medal", "agreement"];
+
+    public static ConferenceAmounts Calculate(IReadOnlyDictionary<string, decimal> costs, decimal[] extraCopies)
+    {
+        var payment = costs.GetValueOrDefault("payment1") * costs.GetValueOrDefault("payment2");
+        var extras = extraCopies.Sum();
+        var services = Fields.Skip(2).Sum(key => costs.GetValueOrDefault(key));
+        return new(payment, extras, Math.Round(payment + extras + services, 2, MidpointRounding.AwayFromZero));
+    }
+}
+
+public sealed record ConferenceAmounts(decimal Payment, decimal Extras, decimal Total);
+
+public static class ConferenceRules
+{
+    public static ConferenceEntity Create(string name) =>
+        new() { Id = Guid.NewGuid(), Name = name.Trim() };
+
+    public static bool CanEditPapers(ConferenceEntity conference) => !conference.Archived;
+
+    public static bool HasValidParticipants(Guid author, Guid[] coauthors) =>
+        author != Guid.Empty && !coauthors.Contains(Guid.Empty) && !coauthors.Contains(author)
+        && coauthors.Length == coauthors.Distinct().Count();
+
+    public static DateTime ReceivedAt(DateTimeOffset? submitted, DateTime? stored, DateTime utcNow) =>
+        submitted?.UtcDateTime ?? stored ?? utcNow;
+}

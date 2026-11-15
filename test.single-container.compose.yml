@@ -35,7 +35,7 @@ services:
     healthcheck:
       test:
         - CMD-SHELL
-        - curl -fsS http://127.0.0.1/ >/dev/null && curl -fsS http://127.0.0.1:7400/api/info >/dev/null && curl -fsS http://127.0.0.1:7401/api/info >/dev/null && curl -fsS http://127.0.0.1:7406/api/info >/dev/null && curl -fsS http://127.0.0.1:7407/api/info >/dev/null
+        - curl -fsS http://127.0.0.1/ >/dev/null && curl -fsS http://127.0.0.1:7400/api/info >/dev/null && curl -fsS http://127.0.0.1:7401/api/info >/dev/null && curl -fsS http://127.0.0.1:7406/api/info >/dev/null && curl -fsS http://127.0.0.1:7407/api/info >/dev/null && curl -fsS http://127.0.0.1:7408/api/info >/dev/null
       interval: 10s
       timeout: 5s
       retries: 12

@@ -1,0 +1,64 @@
+using System.Net.Http.Headers;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.WebHost.UseUrls(builder.Configuration["urls"] ?? "http://+:7408");
+builder.Services.AddHttpClient("Proxy", client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["ProxyService:BaseUrl"] ?? "http://pelican-proxy:7401");
+    client.Timeout = TimeSpan.FromSeconds(30);
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+
+var app = builder.Build();
+app.MapGet("/api/info", () => Results.Ok(new { name = "Pelican.Conferences" }));
+var conferences = app.MapGroup("/api/conferences");
+conferences.MapGet("", (HttpContext context, IHttpClientFactory clients) => Forward(context, clients, ""));
+conferences.MapPost("", (HttpContext context, IHttpClientFactory clients) => Forward(context, clients, ""));
+conferences.MapPut("/{id:guid}/status", (HttpContext context, IHttpClientFactory clients, Guid id) =>
+    Forward(context, clients, $"/{id}/status"));
+conferences.MapGet("/{id:guid}/papers", (HttpContext context, IHttpClientFactory clients, Guid id) =>
+    Forward(context, clients, $"/{id}/papers"));
+conferences.MapPost("/{id:guid}/papers", (HttpContext context, IHttpClientFactory clients, Guid id) =>
+    Forward(context, clients, $"/{id}/papers"));
+conferences.MapPut("/{id:guid}/papers/{paperId:guid}", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>
+    Forward(context, clients, $"/{id}/papers/{paperId}"));
+await app.RunAsync();
+
+static async Task Forward(HttpContext context, IHttpClientFactory clients, string suffix)
+{
+    if (!AuthenticationHeaderValue.TryParse(context.Request.Headers.Authorization, out var authorization)
+        || !authorization.Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase)
+        || string.IsNullOrWhiteSpace(authorization.Parameter))
+    {
+        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+        return;
+    }
+
+    using var request = new HttpRequestMessage(new HttpMethod(context.Request.Method),
+        "/api/pelican-data/conferences" + suffix + context.Request.QueryString);
+    request.Headers.Authorization = authorization;
+    if (!HttpMethods.IsGet(context.Request.Method))
+    {
+        request.Content = new StreamContent(context.Request.Body);
+        if (MediaTypeHeaderValue.TryParse(context.Request.ContentType, out var mediaType))
+            request.Content.Headers.ContentType = mediaType;
+    }
+
+    try
+    {
+        using var response = await clients.CreateClient("Proxy").SendAsync(request, context.RequestAborted);
+        if ((int)response.StatusCode >= 500)
+        {
+            context.Response.StatusCode = StatusCodes.Status502BadGateway;
+            return;
+        }
+        context.Response.StatusCode = (int)response.StatusCode;
+        context.Response.ContentType = response.Content.Headers.ContentType?.ToString();
+        await response.Content.CopyToAsync(context.Response.Body, context.RequestAborted);
+    }
+    catch (Exception error) when (!context.RequestAborted.IsCancellationRequested &&
+        error is HttpRequestException or OperationCanceledException)
+    {
+        if (context.Response.HasStarted) throw;
+        context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+    }
+}

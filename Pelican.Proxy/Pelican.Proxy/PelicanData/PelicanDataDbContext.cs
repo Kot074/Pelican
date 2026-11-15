@@ -12,6 +12,22 @@ public sealed class PelicanDataDbContext(DbContextOptions<PelicanDataDbContext> 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<ConferenceEntity>(entity =>
+        {
+            entity.ToTable("pelican_conferences");
+            entity.Property(item => item.Name).HasMaxLength(255);
+        });
+        modelBuilder.Entity<ConferencePaper>(entity =>
+        {
+            entity.ToTable("pelican_conference_papers");
+            entity.Property(item => item.IncomingNumber).HasMaxLength(191);
+            entity.Property(item => item.AuthorName).HasMaxLength(767);
+            entity.Property(item => item.ProcessorName).HasMaxLength(255);
+            entity.Property(item => item.Details).HasColumnType("json");
+            entity.HasIndex(item => new { item.ConferenceId, item.IncomingNumber }).IsUnique();
+            entity.HasOne<ConferenceEntity>().WithMany().HasForeignKey(item => item.ConferenceId);
+        });
+
         modelBuilder.Entity<ConsumerEntity>(entity =>
         {
             entity.ToTable("pelican_consumers_consumer");

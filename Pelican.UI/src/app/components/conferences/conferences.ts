@@ -1,0 +1,210 @@
+import {HttpClient, HttpErrorResponse} from '@angular/common/http';
+import {Component, computed, inject, signal} from '@angular/core';
+import {FormsModule} from '@angular/forms';
+import {firstValueFrom} from 'rxjs';
+import {LoginService} from '../../services/login.service';
+
+interface Conference { id: string; name: string; archived: boolean; }
+interface Client {
+  id: string; firstName: string; lastName: string; patronymic?: string;
+  phones: string[]; primaryPhoneIndex: number;
+}
+interface Details {
+  title: string; section: string | null; pages: number; phone: string;
+  coauthors: string[]; costs: Record<string, number>; extraCopies: number[];
+}
+interface Paper {
+  id: string; incomingNumber: string; authorId: string; authorName: string;
+  processorName: string; receivedAt: string; details: Details;
+  pricing: {payment: number; extras: number; total: number};
+}
+interface Draft extends Omit<Details, 'costs' | 'extraCopies'> {
+  id?: string; incomingNumber: string; authorId: string; authorName: string;
+  processorName: string; receivedAt: string;
+  costs: Record<string, number | null>; extraCopies: (number | null)[];
+}
+
+@Component({
+  selector: 'app-conferences',
+  imports: [FormsModule],
+  templateUrl: './conferences.html',
+  styleUrl: './conferences.css',
+})
+export class Conferences {
+  private readonly http = inject(HttpClient);
+  private readonly user = inject(LoginService).whoAmI();
+  private readonly endpoint = '/conferencesApi/conferences';
+  private readonly money = new Intl.NumberFormat('ru-RU', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  private readonly clientEndpoint = '/consumersApi/consumers';
+  protected readonly canWrite = computed(() => this.user()?.role === 'Admin');
+  protected readonly busy = signal(false);
+  protected readonly error = signal('');
+  protected readonly archived = signal(false);
+  protected readonly conferences = signal<Conference[]>([]);
+  protected readonly selected = signal<Conference | null>(null);
+  protected readonly papers = signal<Paper[]>([]);
+  protected readonly draft = signal<Draft | null>(null);
+  protected readonly names = signal<Record<string, string>>({});
+  protected readonly matches = signal<Client[]>([]);
+  protected readonly page = signal(1);
+  protected readonly pageCount = signal(1);
+  private activeQuery = '';
+  protected name = '';
+  protected query = '';
+  protected participant: 'author' | 'coauthor' = 'author';
+
+  protected readonly fields = [
+    ['payment1', 'Оплата 1'], ['payment2', 'Оплата 2'], ['certificate', 'Стоимость справки'],
+    ['diploma', 'Стоимость диплома'], ['shipping', 'Стоимость пересылки'], ['program', 'Стоимость программы'],
+    ['digital', 'Стоимость электронной версии'], ['contest', 'Стоимость участия в конкурсах'],
+    ['medal', 'Стоимость медали'], ['agreement', 'Стоимость аннотации/договора'],
+  ] as const;
+
+  constructor() { void this.show(false); }
+
+  protected show(archived: boolean): Promise<void> {
+    return this.run(async () => {
+      const items = await firstValueFrom(this.http.get<Conference[]>(this.endpoint, {params: {archived}}));
+      this.archived.set(archived);
+      this.conferences.set(items);
+      this.selected.set(null);
+      this.draft.set(null);
+    });
+  }
+
+  protected create(): Promise<void> {
+    return this.run(async () => {
+      const item = await firstValueFrom(this.http.post<Conference>(this.endpoint, {name: this.name.trim()}));
+      this.name = '';
+      await this.loadList(false, item);
+    });
+  }
+
+  protected changeStatus(item: Conference): Promise<void> {
+    return this.run(async () => {
+      await firstValueFrom(this.http.put(`${this.endpoint}/${item.id}/status`, {archived: !item.archived}));
+      await this.loadList(item.archived);
+    });
+  }
+
+  protected select(item: Conference): Promise<void> {
+    return this.run(() => this.loadPapers(item));
+  }
+
+  private async loadList(archived: boolean, selected?: Conference): Promise<void> {
+    this.conferences.set(await firstValueFrom(this.http.get<Conference[]>(this.endpoint, {params: {archived}})));
+    this.archived.set(archived);
+    this.selected.set(null);
+    this.draft.set(null);
+    if (selected) await this.loadPapers(selected);
+  }
+
+  private async loadPapers(item: Conference): Promise<void> {
+    this.papers.set(await firstValueFrom(this.http.get<Paper[]>(`${this.endpoint}/${item.id}/papers`)));
+    this.selected.set(item);
+    this.draft.set(null);
+  }
+
+  protected edit(paper?: Paper): void {
+    this.matches.set([]);
+    this.query = '';
+    this.participant = 'author';
+    this.draft.set(paper ? {
+      ...paper.details, ...paper,
+      coauthors: [...paper.details.coauthors], costs: {...paper.details.costs},
+      extraCopies: [...paper.details.extraCopies], receivedAt: this.localDate(new Date(paper.receivedAt)),
+    } : {
+      incomingNumber: '', title: '', section: '', pages: 1, phone: '', coauthors: [], costs: {},
+      extraCopies: [], authorId: '', authorName: '', processorName: this.processor(),
+      receivedAt: this.localDate(new Date()),
+    });
+    for (const id of paper?.details.coauthors ?? []) {
+      if (this.names()[id]) continue;
+      this.http.get<Client>(`${this.clientEndpoint}/${id}`).subscribe({
+        next: client => this.names.update(names => ({...names, [id]: this.fullName(client)})),
+        error: () => {},
+      });
+    }
+  }
+
+  protected search(page = 1): Promise<void> {
+    return this.run(async () => {
+      const query = page === 1 ? this.query.trim() : this.activeQuery;
+      const response = await firstValueFrom(this.http.get<{items: Client[]; page: number; pageCount: number}>(
+        this.clientEndpoint + '/page', {params: {search: query, page}}));
+      this.activeQuery = query;
+      this.page.set(response.page);
+      this.pageCount.set(response.pageCount);
+      this.matches.set(response.items);
+    });
+  }
+
+  protected choose(client: Client, draft: Draft): void {
+    if (this.participant === 'author') {
+      if (draft.authorId === client.id) { this.matches.set([]); return; }
+      draft.authorId = client.id;
+      draft.authorName = this.fullName(client);
+      draft.phone = client.phones[client.primaryPhoneIndex] ?? '';
+      draft.coauthors = draft.coauthors.filter(id => id !== client.id);
+    } else if (draft.authorId !== client.id && !draft.coauthors.includes(client.id)) {
+      draft.coauthors.push(client.id);
+      this.names.update(names => ({...names, [client.id]: this.fullName(client)}));
+    }
+    this.matches.set([]);
+  }
+
+  protected fullName(client: Client): string {
+    return [client.lastName, client.firstName, client.patronymic].filter(Boolean).join(' ');
+  }
+
+  protected formatMoney(amount: number): string { return this.money.format(amount); }
+
+  protected amounts(draft: Draft): Paper['pricing'] {
+    const payment = (draft.costs['payment1'] ?? 0) * (draft.costs['payment2'] ?? 0);
+    const extras = draft.extraCopies.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+    const services = this.fields.slice(2).reduce((sum, [key]) => sum + (draft.costs[key] ?? 0), 0);
+    return {payment, extras, total: payment + extras + services};
+  }
+
+  protected save(draft: Draft, item: Conference): Promise<void> {
+    return this.run(async () => {
+      const body = {
+        incomingNumber: draft.incomingNumber, authorId: draft.authorId, coauthors: draft.coauthors,
+        title: draft.title, section: draft.section, pages: draft.pages, phone: draft.phone,
+        receivedAt: draft.receivedAt ? new Date(draft.receivedAt).toISOString() : null,
+        costs: Object.fromEntries(Object.entries(draft.costs).filter(([, value]) => value !== null)),
+        extraCopies: draft.extraCopies.map(value => value ?? 0),
+      };
+      const path = `${this.endpoint}/${item.id}/papers`;
+      const saved = await firstValueFrom(draft.id ? this.http.put<Paper>(`${path}/${draft.id}`, body)
+        : this.http.post<Paper>(path, body));
+      this.papers.update(papers => [saved, ...papers.filter(paper => paper.id !== saved.id)]);
+      this.edit(saved);
+    });
+  }
+
+  private async run(action: () => Promise<void>): Promise<void> {
+    if (this.busy()) return;
+    this.error.set('');
+    this.busy.set(true);
+    try {
+      await action();
+    } catch (error) {
+      this.error.set(error instanceof HttpErrorResponse && typeof error.error === 'string' && error.error
+        ? error.error : 'Не удалось выполнить операцию. Проверьте данные и повторите попытку.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  private localDate(date: Date): string {
+    return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
+  }
+
+  private processor(): string {
+    const user = this.user();
+    if (!user) return '';
+    const initials = [user.name, user.patronymic].filter(Boolean).map(value => value[0] + '.').join('');
+    return [user.lastName, initials].filter(Boolean).join(' ');
+  }
+}

@@ -1,0 +1,116 @@
+<section class="conferences" [attr.aria-busy]="busy()">
+  <h1>Конференции</h1>
+  @if (busy()) { <span class="conferences__spinner" role="status" aria-label="Выполняется операция"></span> }
+  @if (error()) { <p role="alert">{{ error() }}</p> }
+  <div class="conferences__actions">
+    <button type="button" [disabled]="busy()" [attr.aria-pressed]="!archived()" (click)="show(false)">Активные</button>
+    <button type="button" [disabled]="busy()" [attr.aria-pressed]="archived()" (click)="show(true)">Архив</button>
+  </div>
+  @if (canWrite() && !archived()) {
+    <form class="conferences__actions" (ngSubmit)="create()">
+      <label>Название конференции <input name="name" [(ngModel)]="name" maxlength="255" required></label>
+      <button [disabled]="busy() || !name.trim()">Добавить конференцию</button>
+    </form>
+  }
+  <ul>
+    @for (item of conferences(); track item.id) {
+      <li class="conferences__actions">
+        <button type="button" [disabled]="busy()" (click)="select(item)">{{ item.name }}</button>
+        @if (canWrite()) {
+          <button type="button" [disabled]="busy()" (click)="changeStatus(item)">
+            {{ item.archived ? 'Вернуть в активные' : 'В архив' }}
+          </button>
+        }
+      </li>
+    } @empty { <li>Конференций нет</li> }
+  </ul>
+
+  @if (selected(); as item) {
+    <h2>{{ item.name }}</h2>
+    @if (canWrite() && !item.archived) {
+      <button type="button" [disabled]="busy()" (click)="edit()">Добавить доклад</button>
+    }
+    <ul>
+      @for (paper of papers(); track paper.id) {
+        <li><button type="button" [disabled]="busy()" (click)="edit(paper)">{{ paper.incomingNumber }} · {{ paper.details.title }} · {{ paper.authorName }}</button></li>
+      } @empty { <li>Докладов нет</li> }
+    </ul>
+    @if (draft(); as form) {
+      <h3>{{ form.id ? 'Доклад' : 'Новый доклад' }}</h3>
+      <form #paperForm="ngForm" (ngSubmit)="save(form, item)">
+        <fieldset [disabled]="busy() || !canWrite() || item.archived">
+          <legend>Регистрация и доклад</legend>
+          <div class="conferences__grid">
+            <label>Входящий номер <input name="incomingNumber" [(ngModel)]="form.incomingNumber" maxlength="191" required></label>
+            <label>Дата получения <input type="datetime-local" step="1" name="date" [(ngModel)]="form.receivedAt"></label>
+            <label>Название <input name="title" [(ngModel)]="form.title" maxlength="500" required></label>
+            <label>Число страниц <input type="number" name="pages" [(ngModel)]="form.pages" min="1" step="1" required></label>
+            <label>Секция <input name="section" [(ngModel)]="form.section" maxlength="255"></label>
+          </div>
+        </fieldset>
+        <fieldset [disabled]="busy() || !canWrite() || item.archived">
+          <legend>Участники</legend>
+          <p>Автор {{ form.authorName || 'не выбран' }}</p>
+          <label>Мобильный телефон <input type="tel" name="phone" [(ngModel)]="form.phone" maxlength="64"></label>
+          <p>Соавторы ({{ form.coauthors.length }})</p>
+          <ul>
+            @for (id of form.coauthors; track id; let index = $index) {
+              <li>{{ names()[id] || id }} <button type="button" (click)="form.coauthors.splice(index, 1)">Удалить</button></li>
+            }
+          </ul>
+          @if (canWrite() && !item.archived) {
+            <div class="conferences__actions">
+              <label>Участник
+                <select name="participant" [(ngModel)]="participant">
+                  <option value="author">Автор</option><option value="coauthor">Соавтор</option>
+                </select>
+              </label>
+              <label>Поиск клиента <input name="query" [(ngModel)]="query" (keydown.enter)="$event.preventDefault(); search()"></label>
+              <button type="button" (click)="search()">Найти</button>
+            </div>
+            @if (matches().length && pageCount() > 1) {
+              <div class="conferences__actions">
+                <button type="button" [disabled]="page() === 1" (click)="search(page() - 1)">Назад</button>
+                <span>{{ page() }} из {{ pageCount() }}</span>
+                <button type="button" [disabled]="page() === pageCount()" (click)="search(page() + 1)">Вперёд</button>
+              </div>
+            }
+            <ul>
+              @for (client of matches(); track client.id) {
+                <li><button type="button" (click)="choose(client, form)">{{ fullName(client) }}</button></li>
+              }
+            </ul>
+          }
+        </fieldset>
+        <fieldset [disabled]="busy() || !canWrite() || item.archived">
+          <legend>Оплата</legend>
+          <div class="conferences__grid">
+            @for (field of fields; track field[0]) {
+              <label>{{ field[1] }} <input type="number" min="0" max="1000000000" step="any" [name]="field[0]" [(ngModel)]="form.costs[field[0]]"></label>
+            }
+          </div>
+          <p>Дополнительные экземпляры</p>
+          @for (cost of form.extraCopies; track $index; let index = $index) {
+            <div class="conferences__actions">
+              <label>Стоимость экземпляра {{ index + 1 }}
+                <input type="number" min="0" max="1000000000" step="any" [name]="'extra' + index" [(ngModel)]="form.extraCopies[index]">
+              </label>
+              <button type="button" (click)="form.extraCopies.splice(index, 1)">Удалить</button>
+            </div>
+          }
+          <button type="button" (click)="form.extraCopies.push(null)">Добавить экземпляр</button>
+        </fieldset>
+        @let totals = amounts(form);
+        <dl class="conferences__totals">
+          <dt>Промежуточный расчёт по оплате</dt><dd>{{ formatMoney(totals.payment) }}</dd>
+          <dt>Сумма за дополнительные экземпляры</dt><dd>{{ formatMoney(totals.extras) }}</dd>
+          <dt>Общая сумма</dt><dd>{{ formatMoney(totals.total) }}</dd>
+          <dt>Обработал</dt><dd>{{ form.processorName }}</dd>
+        </dl>
+        @if (canWrite() && !item.archived) {
+          <button [disabled]="busy() || paperForm.invalid || !form.authorId">Сохранить доклад</button>
+        }
+      </form>
+    }
+  }
+</section>

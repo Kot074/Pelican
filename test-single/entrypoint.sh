@@ -43,6 +43,9 @@ children="$children $!"
 ASPNETCORE_URLS=http://+:7407 AppSettings__LogFilePath=/var/log/pelican/consumers dotnet /app/consumers/Pelican.Consumers.dll &
 children="$children $!"
 
+ASPNETCORE_URLS=http://+:7408 dotnet /app/conferences/Pelican.Conferences.dll &
+children="$children $!"
+
 nginx -g 'daemon off;' &
 children="$children $!"
 
@@ -59,6 +62,7 @@ while :; do
         || ! curl --silent --fail http://127.0.0.1:7401/api/info >/dev/null \
         || ! curl --silent --fail http://127.0.0.1:7406/api/info >/dev/null \
         || ! curl --silent --fail http://127.0.0.1:7407/api/info >/dev/null \
+        || ! curl --silent --fail http://127.0.0.1:7408/api/info >/dev/null \
         || ! curl --silent --fail http://127.0.0.1/ >/dev/null; then
         sleep 2
         continue

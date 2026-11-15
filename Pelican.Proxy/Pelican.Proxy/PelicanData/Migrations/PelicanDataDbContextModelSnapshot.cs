@@ -19,6 +19,73 @@ namespace Pelican.Proxy.PelicanData.Migrations
                 .HasAnnotation("ProductVersion", "10.0.1")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
+            modelBuilder.Entity("Pelican.Proxy.PelicanData.ConferenceEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<bool>("Archived")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("pelican_conferences", (string)null);
+                });
+
+            modelBuilder.Entity("Pelican.Proxy.PelicanData.ConferencePaper", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid>("AuthorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("AuthorName")
+                        .IsRequired()
+                        .HasMaxLength(767)
+                        .HasColumnType("varchar(767)");
+
+                    b.Property<Guid>("ConferenceId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Details")
+                        .IsRequired()
+                        .HasColumnType("json");
+
+                    b.Property<string>("IncomingNumber")
+                        .IsRequired()
+                        .HasMaxLength(191)
+                        .HasColumnType("varchar(191)");
+
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("ProcessorId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("ProcessorName")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<DateTime>("ReceivedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ConferenceId", "IncomingNumber")
+                        .IsUnique();
+
+                    b.ToTable("pelican_conference_papers", (string)null);
+                });
+
             modelBuilder.Entity("Pelican.Proxy.PelicanData.ConsumerEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -276,6 +343,15 @@ namespace Pelican.Proxy.PelicanData.Migrations
                         .IsUnique();
 
                     b.ToTable("pelican_users_users", (string)null);
+                });
+
+            modelBuilder.Entity("Pelican.Proxy.PelicanData.ConferencePaper", b =>
+                {
+                    b.HasOne("Pelican.Proxy.PelicanData.ConferenceEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ConferenceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Pelican.Proxy.PelicanData.ConsumerPhoneEntity", b =>

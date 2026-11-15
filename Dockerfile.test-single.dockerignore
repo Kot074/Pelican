@@ -1,5 +1,9 @@
 **
+!Pelican.Conferences/
+!Pelican.Conferences/**
 !test-single/
+!Pelican.Conferences/
+!Pelican.Conferences/**
 !test-single/**
 !Pelican.Users/
 !Pelican.Users/Pelican.Users/

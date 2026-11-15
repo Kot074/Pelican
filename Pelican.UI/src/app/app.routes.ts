@@ -30,6 +30,7 @@ const bannersChildren: Routes = [
 ]
 
 const mainChildren: Routes = [
+  {path: 'conferences', loadComponent: () => import('./components/conferences/conferences').then(m => m.Conferences)},
   {path: 'consumers', loadComponent: () => import('./components/consumers/consumers').then(module => module.Consumers)},
   {path: 'tools', component: Tools},
   {path: 'users', component: Users, children: usersChildren},
