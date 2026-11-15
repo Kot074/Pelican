@@ -1,10 +1,147 @@
-.conferences { max-width: 65rem; margin: 0 auto; padding: 1rem; }
-.conferences__actions { display: flex; flex-wrap: wrap; align-items: end; gap: .75rem; margin-block: .75rem; }
-.conferences__grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); gap: .75rem; }
-.conferences label { display: grid; gap: .25rem; }
-.conferences input, .conferences select { min-width: 0; }
-.conferences fieldset { min-width: 0; margin-block: 1rem; }
-.conferences__totals { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .5rem; max-width: 32rem; }
+:host {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow-y: auto;
+}
+
+.conferences {
+  --accent: #4a90e2;
+  --accent-hover: #357abd;
+  --border: #ddd;
+  padding: clamp(12px, 3vw, 20px);
+  color: #333;
+}
+
+.conferences__header { margin-bottom: 1.5rem; }
+
+.conferences__header h1 {
+  color: #1a1a1a;
+  font-size: 1.8rem;
+  font-weight: 600;
+}
+
+.conferences__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: .75rem;
+  margin-block: .75rem;
+}
+
+.conferences__cards, .conferences__list {
+  display: grid;
+  gap: .75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.conferences__cards {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+}
+
+.conferences__card, .conferences__form {
+  padding: clamp(.75rem, 3vw, 1.5rem);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 4px 6px rgb(0 0 0 / .05);
+  overflow-wrap: anywhere;
+}
+
+.conferences__card {
+  display: grid;
+  justify-items: start;
+  align-content: start;
+  gap: .75rem;
+}
+
+.conferences__card:hover, .conferences__card--selected { border-color: var(--accent); }
+
+.conferences__title {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 1.1rem;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.conferences__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: .75rem;
+}
+
+.conferences label { display: grid; gap: .5rem; min-width: 0; font-weight: 500; }
+
+.conferences input, .conferences select, .conferences__button {
+  min-width: 0;
+  max-width: 100%;
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: white;
+  color: inherit;
+  font: inherit;
+  overflow-wrap: anywhere;
+}
+
+.conferences__button { cursor: pointer; }
+.conferences__button:hover:enabled { border-color: var(--accent); }
+.conferences__button--primary, .conferences__button[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: white;
+}
+
+.conferences__button--primary:hover:enabled { background: var(--accent-hover); }
+.conferences button:disabled { opacity: .55; cursor: default; }
+
+.conferences :is(input, select, button):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.conferences__group {
+  min-width: 0;
+  margin: 0 0 1rem;
+  padding: .75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+
+.conferences__group legend { padding-inline: .35rem; font-weight: 600; }
+.conferences__empty { color: #666; }
+.conferences__error { color: #c82333; }
+
+.conferences__totals {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .5rem;
+  max-width: 32rem;
+  padding: .75rem;
+  border-radius: 8px;
+  background: #f5f7fa;
+}
+
 .conferences__totals dd { margin: 0; text-align: right; }
-.conferences__spinner { display: inline-block; width: 1.2rem; height: 1.2rem; border: .15rem solid currentColor; border-right-color: transparent; border-radius: 50%; animation: conferences-spin 1s linear infinite; }
+
+.conferences__spinner {
+  display: inline-block;
+  width: 1.5rem;
+  height: 1.5rem;
+  border: .2rem solid #e5ecf4;
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: conferences-spin 1s linear infinite;
+}
+
 @keyframes conferences-spin { to { transform: rotate(360deg); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .conferences__spinner { animation: none; }
+}
