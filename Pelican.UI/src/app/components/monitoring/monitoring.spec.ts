@@ -52,11 +52,11 @@ describe('Monitoring container version', () => {
     const page: HTMLElement = fixture.nativeElement;
     expect(page.querySelector('h2')?.textContent).toBe('Мониторинг системы · v1.2.3-rc.1+build.4');
     expect(Array.from(page.querySelectorAll('.service-card h3'), heading => heading.textContent)).toEqual([
-      'Users', 'Proxy', 'EventEditor', 'UI',
+      'Users', 'Proxy', 'EventEditor', 'Consumers', 'UI',
     ]);
     expect(page.textContent).not.toContain('9.9.9');
-    expect(page.querySelectorAll('.service-card .status-online')).toHaveLength(4);
-    expect(page.querySelectorAll('.service-card__download')).toHaveLength(3);
+    expect(page.querySelectorAll('.service-card .status-online')).toHaveLength(5);
+    expect(page.querySelectorAll('.service-card__download')).toHaveLength(4);
     expect(page.querySelector('.service-card:last-child input[type="date"]')).toBeNull();
   });
 
@@ -68,7 +68,7 @@ describe('Monitoring container version', () => {
 
     const page: HTMLElement = fixture.nativeElement;
     expect(page.querySelector('h2')?.textContent).toBe('Мониторинг системы');
-    expect(page.querySelectorAll('.service-card__download')).toHaveLength(3);
+    expect(page.querySelectorAll('.service-card__download')).toHaveLength(4);
   });
 
   it('downloads logs for the date selected in the service card', async () => {
