@@ -35,7 +35,7 @@ describe('Monitoring container version', () => {
   function openMonitoring() {
     const fixture = TestBed.createComponent(Monitoring);
     fixture.detectChanges();
-    for (const prefix of ['/usersApi/Info', '/mysqlApi/Info', '/eventEditorApi/info']) {
+    for (const prefix of ['/usersApi/Info', '/mysqlApi/Info', '/eventEditorApi/info', '/consumersApi/info']) {
       http.expectOne(window.location.origin + prefix).flush({ version: '9.9.9' });
     }
 

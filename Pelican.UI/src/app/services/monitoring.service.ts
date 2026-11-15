@@ -7,11 +7,13 @@ import { ServiceInfo } from '../models/service-info.model';
 export const SERVICE_PREFIXES: Record<string, string> = {
   'Users': '/usersApi',
   'Pelican.Proxy': '/mysqlApi',
-  'Pelican.EventEditor': '/eventEditorApi'
+  'Pelican.EventEditor': '/eventEditorApi',
+  'Pelican.Consumers': '/consumersApi'
 };
 
 const SERVICE_INFO_PATHS: Record<string, string> = {
-  'Pelican.EventEditor': '/info'
+  'Pelican.EventEditor': '/info',
+  'Pelican.Consumers': '/info'
 };
 
 const SEMVER_PATTERN = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*)(?:\.(?:0|[1-9]\d*|\d*[a-zA-Z-][0-9a-zA-Z-]*))*))?(?:\+[0-9a-zA-Z-]+(?:\.[0-9a-zA-Z-]+)*)?$/;
@@ -31,6 +33,10 @@ export class MonitoringService {
     },
     {
       name: 'Pelican.EventEditor',
+      status: 'checking'
+    },
+    {
+      name: 'Pelican.Consumers',
       status: 'checking'
     },
     {
