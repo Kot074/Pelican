@@ -239,10 +239,12 @@
   gap: .5rem;
 }
 
-.conferences__button.conferences__participant-add {
+.conferences__button.conferences__participant-add,
+.conferences__coauthor-remove {
   flex: 0 0 auto;
-  min-width: 2.5rem;
-  min-height: 2.5rem;
+  box-sizing: border-box;
+  width: 2.5rem;
+  height: 2.5rem;
   padding: 0;
 }
 
@@ -262,8 +264,6 @@
 }
 
 .conferences__coauthor-remove {
-  flex-shrink: 0;
-  padding: 4px 6px;
   border: 0;
   border-radius: 4px;
   background: transparent;
