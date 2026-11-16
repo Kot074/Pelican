@@ -109,10 +109,10 @@
               </div>
               <div>
                 <div class="conferences__group-heading">
-                  <h3>Дополнительные экземпляры</h3>
+                  <h3>Доп. экземпляры</h3>
                   @if (canWrite() && !item.archived) {
                     <button class="conferences__button conferences__add-icon" type="button"
-                            aria-label="Добавить экземпляр" (click)="form.extraCopies.push(null)">+</button>
+                            aria-label="Добавить экземпляр" (click)="form.extraCopies.push(0)">+</button>
                   }
                 </div>
                 <ul class="conferences__list">

@@ -115,12 +115,13 @@ export class Conferences {
     this.matches.set([]);
     this.query = '';
     this.participant = 'author';
+    const costs = Object.fromEntries(this.fields.map(([key]) => [key, paper?.details.costs[key] ?? 0]));
     this.draft.set(paper ? {
       ...paper.details, ...paper,
-      coauthors: [...paper.details.coauthors], costs: {...paper.details.costs},
+      coauthors: [...paper.details.coauthors], costs,
       extraCopies: [...paper.details.extraCopies], receivedAt: this.localDate(new Date(paper.receivedAt)),
     } : {
-      incomingNumber: '', title: '', section: '', pages: 1, phone: '', coauthors: [], costs: {},
+      incomingNumber: '', title: '', section: '', pages: 1, phone: '', coauthors: [], costs,
       extraCopies: [], authorId: '', authorName: '', processorName: this.processor(),
       receivedAt: this.localDate(new Date()),
     });
