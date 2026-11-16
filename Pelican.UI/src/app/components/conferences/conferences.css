@@ -65,8 +65,8 @@
 }
 
 .conferences__dialog h2 {
-  margin: 0 0 1.5rem;
-  padding-bottom: 1rem;
+  margin: 0 0 .75rem;
+  padding-bottom: .5rem;
   border-bottom: 1px solid #eee;
   font-size: 1.5rem;
 }
@@ -136,8 +136,8 @@
 
 .conferences__group {
   min-width: 0;
-  margin: 0 0 1rem;
-  padding: .75rem;
+  margin: 0 0 .5rem;
+  padding: .5rem .75rem;
   border: 1px solid var(--border);
   border-radius: 8px;
 }
@@ -155,7 +155,7 @@
 
 .conferences__client-table th { background: #f5f7fa; }
 .conferences__totals, .conferences__panel {
-  padding: .75rem;
+  padding: .5rem .75rem;
   border-radius: 8px;
   background: #f5f7fa;
 }
@@ -212,7 +212,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
-  gap: 1rem;
+  gap: .5rem 1rem;
 }
 
 .conferences__panel { min-width: 0; border: 1px solid var(--border); }
