@@ -16,10 +16,10 @@ public sealed class ConferencePricingTests
     {
         var costs = new Dictionary<string, decimal>
         {
-            ["payment1"] = 1.005m, ["payment2"] = 3m, ["certificate"] = 2m, ["shipping"] = 4m
+            ["payment1"] = 1.005m, ["payment2"] = 3m, ["certificate"] = 2m, ["shipping"] = 4m, ["coauthorParticipation"] = 5m
         };
 
-        Assert.Equal(new ConferenceAmounts(3.015m, 3m, 12.02m), ConferencePricing.Calculate(costs, [1m, 2m]));
+        Assert.Equal(new ConferenceAmounts(3.015m, 3m, 17.02m), ConferencePricing.Calculate(costs, [1m, 2m]));
     }
 }
 

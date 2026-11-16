@@ -151,7 +151,7 @@ public sealed record PaperDetails(string Title, string? Section, int Pages, stri
 public static class ConferencePricing
 {
     public static IReadOnlyList<string> Fields { get; } =
-        ["payment1", "payment2", "certificate", "diploma", "shipping", "program", "digital", "contest", "medal", "agreement"];
+        ["payment1", "payment2", "certificate", "diploma", "shipping", "program", "digital", "contest", "coauthorParticipation", "medal", "agreement"];
 
     public static ConferenceAmounts Calculate(IReadOnlyDictionary<string, decimal> costs, decimal[] extraCopies)
     {

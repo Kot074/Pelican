@@ -15,6 +15,6 @@
 
 Тело запроса записи доклада содержит `incomingNumber`, `authorId`, `coauthors` (массив GUID), `title`, `section`, `pages`, `phone`, `receivedAt` (ISO 8601 с часовым поясом), `costs` (словарь чисел) и `extraCopies` (массив стоимостей). Справочник участников доступен через `/consumersApi/consumers/page` и карточку клиента по GUID.
 
-Ключи стоимости — `payment1`, `payment2`, `certificate`, `diploma`, `shipping`, `program`, `digital`, `contest`, `medal`, `agreement`. Пропущенная стоимость равна нулю. Ответ включает серверный расчёт и имя обработавшего. Дата оплаты хранится отдельно, начальное значение пустое.
+Ключи стоимости — `payment1`, `payment2`, `certificate`, `diploma`, `shipping`, `program`, `digital`, `contest`, `coauthorParticipation`, `medal`, `agreement`. Поле `coauthorParticipation` хранит общую стоимость участия соавторов и прибавляется к итогу один раз. Пропущенная стоимость равна нулю. Ответ включает серверный расчёт и имя обработавшего. Дата оплаты хранится отдельно, начальное значение пустое.
 
 Попытка изменить архивный доклад или использовать занятый входящий номер возвращает HTTP 409.
