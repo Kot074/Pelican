@@ -12,6 +12,7 @@
 | GET | `/conferencesApi/conferences/{id}/papers` | Доклады конференции |
 | POST | `/conferencesApi/conferences/{id}/papers` | Создание доклада |
 | PUT | `/conferencesApi/conferences/{id}/papers/{paperId}` | Редактирование доклада |
+| DELETE | `/conferencesApi/conferences/{id}/papers/{paperId}` | Удаление доклада активной конференции |
 
 Тело запроса записи доклада содержит `incomingNumber`, `authorId`, `coauthors` (массив GUID), `title`, `section`, `pages`, `phone`, `receivedAt` (ISO 8601 с часовым поясом), `costs` (словарь чисел) и `extraCopies` (массив стоимостей). Справочник участников доступен через `/consumersApi/consumers/page` и карточку клиента по GUID.
 

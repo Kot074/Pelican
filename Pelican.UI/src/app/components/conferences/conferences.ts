@@ -3,6 +3,7 @@ import {Component, computed, inject, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {ActivatedRoute, Router, RouterLink} from '@angular/router';
 import {firstValueFrom} from 'rxjs';
+import {ConfirmService} from '../../services/confirm.service';
 import {LoginService} from '../../services/login.service';
 
 interface Conference { id: string; name: string; archived: boolean; }
@@ -37,6 +38,7 @@ export class Conferences {
   private readonly router = inject(Router);
   protected readonly conferenceId = this.route.snapshot.paramMap.get('conferenceId');
   private readonly http = inject(HttpClient);
+  private readonly confirmation = inject(ConfirmService);
   private readonly user = inject(LoginService).whoAmI();
   private readonly endpoint = '/conferencesApi/conferences';
   private readonly money = new Intl.NumberFormat('ru-RU', {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -213,6 +215,17 @@ export class Conferences {
     const extras = draft.extraCopies.reduce<number>((sum, value) => sum + (value ?? 0), 0);
     const services = this.fields.slice(2).reduce((sum, [key]) => sum + (draft.costs[key] ?? 0), 0);
     return {payment, extras, total: payment + extras + services};
+  }
+
+  protected async removePaper(dialog: HTMLDialogElement, id: string, conference: Conference): Promise<void> {
+    const confirmed = await this.confirmation.open('Удалить доклад?', {confirmText: 'Удалить'});
+    if (!confirmed) return;
+
+    await this.run(async () => {
+      await firstValueFrom(this.http.delete(`${this.endpoint}/${conference.id}/papers/${id}`));
+      this.papers.update(papers => papers.filter(paper => paper.id !== id));
+      dialog.close();
+    });
   }
 
   protected save(dialog: HTMLDialogElement, draft: Draft, item: Conference): Promise<void> {

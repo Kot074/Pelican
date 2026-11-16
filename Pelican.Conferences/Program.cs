@@ -23,6 +23,8 @@ conferences.MapPost("/{id:guid}/papers", (HttpContext context, IHttpClientFactor
     Forward(context, clients, $"/{id}/papers"));
 conferences.MapPut("/{id:guid}/papers/{paperId:guid}", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>
     Forward(context, clients, $"/{id}/papers/{paperId}"));
+conferences.MapDelete("/{id:guid}/papers/{paperId:guid}", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>
+    Forward(context, clients, $"/{id}/papers/{paperId}"));
 await app.RunAsync();
 
 static async Task Forward(HttpContext context, IHttpClientFactory clients, string suffix)
@@ -38,7 +40,7 @@ static async Task Forward(HttpContext context, IHttpClientFactory clients, strin
     using var request = new HttpRequestMessage(new HttpMethod(context.Request.Method),
         "/api/pelican-data/conferences" + suffix + context.Request.QueryString);
     request.Headers.Authorization = authorization;
-    if (!HttpMethods.IsGet(context.Request.Method))
+    if (HttpMethods.IsPost(context.Request.Method) || HttpMethods.IsPut(context.Request.Method))
     {
         request.Content = new StreamContent(context.Request.Body);
         if (MediaTypeHeaderValue.TryParse(context.Request.ContentType, out var mediaType))

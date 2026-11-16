@@ -63,6 +63,25 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
     public Task<IActionResult> UpdatePaper(Guid id, Guid paperId, PaperInput input, CancellationToken ct) =>
         SavePaper(id, paperId, input, ct);
 
+    [HttpDelete("{id:guid}/papers/{paperId:guid}")]
+    public async Task<IActionResult> DeletePaper(Guid id, Guid paperId, CancellationToken ct)
+    {
+        if (!CanWrite) return StatusCode(403);
+
+        await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
+        var conferences = await database.Set<ConferenceEntity>()
+            .FromSqlInterpolated($"SELECT * FROM pelican_conferences WHERE Id = {id} FOR UPDATE").ToListAsync(ct);
+        var conference = conferences.SingleOrDefault();
+        if (conference is null) return NotFound();
+        if (!ConferenceRules.CanEditPapers(conference)) return Conflict("Конференция находится в архиве.");
+
+        var deleted = await database.Set<ConferencePaper>()
+            .Where(item => item.Id == paperId && item.ConferenceId == id)
+            .ExecuteDeleteAsync(ct);
+        await transaction.CommitAsync(ct);
+        return deleted == 0 ? NotFound() : NoContent();
+    }
+
     private async Task<IActionResult> SavePaper(Guid id, Guid? paperId, PaperInput input, CancellationToken ct)
     {
         if (!CanWrite) return StatusCode(403);

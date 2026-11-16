@@ -46,10 +46,25 @@
     <dialog #editor class="conferences__dialog" aria-labelledby="conference-paper-title"
             [attr.aria-busy]="busy()" (cancel)="cancelPaper($event)" (close)="paperClosed()">
       @if (draft(); as form) {
-        <h2 id="conference-paper-title">{{ form.id ? 'Доклад' : 'Новый доклад' }}</h2>
+        <header class="conferences__picker-title">
+          <h2 id="conference-paper-title">{{ form.id ? 'Доклад' : 'Новый доклад' }}</h2>
+          <div class="conferences__paper-actions">
+            @if (canWrite() && !item.archived) {
+              @if (form.id; as id) {
+                <button class="conferences__picker-close" type="button" title="Удалить доклад"
+                        aria-label="Удалить доклад" [disabled]="busy()" (click)="removePaper(editor, id, item)">🗑</button>
+              }
+              <button class="conferences__picker-close" type="submit" form="conference-paper-form"
+                      title="Сохранить доклад" aria-label="Сохранить доклад"
+                      [disabled]="busy() || paperForm.invalid || !form.authorId">💾</button>
+            }
+            <button class="conferences__picker-close" type="button" title="Закрыть" aria-label="Закрыть"
+                    [disabled]="busy()" (click)="editor.close()">✕</button>
+          </div>
+        </header>
         @if (busy()) { <span class="conferences__spinner" role="status" aria-label="Выполняется операция"></span> }
         @if (error()) { <p class="conferences__error" role="alert">{{ error() }}</p> }
-        <form #paperForm="ngForm" (ngSubmit)="save(editor, form, item)">
+        <form id="conference-paper-form" #paperForm="ngForm" (ngSubmit)="save(editor, form, item)">
           <fieldset class="conferences__group" [disabled]="busy() || !canWrite() || item.archived">
             <legend>Регистрация и доклад</legend>
             <div class="conferences__registration-row conferences__registration-row--title">
@@ -141,12 +156,6 @@
             <dt>Общая сумма</dt><dd>{{ formatMoney(totals.total) }}</dd>
             <dt>Обработал</dt><dd>{{ form.processorName }}</dd>
           </dl>
-          <div class="conferences__actions">
-            @if (canWrite() && !item.archived) {
-              <button class="conferences__button conferences__button--primary" [disabled]="busy() || paperForm.invalid || !form.authorId">Сохранить доклад</button>
-            }
-            <button class="conferences__button" type="button" [disabled]="busy()" (click)="editor.close()">Закрыть</button>
-          </div>
         </form>
         <dialog #clientPicker class="conferences__dialog conferences__client-picker"
                 [style.--picker-rows]="pageSize" aria-labelledby="conference-client-title" (cancel)="cancelPaper($event)" (close)="error.set('')"

@@ -384,3 +384,5 @@
 }
 
 .conferences .conferences__copy-label { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
+
+.conferences__paper-actions { display: flex; gap: .5rem; }
