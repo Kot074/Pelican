@@ -101,8 +101,8 @@
           </fieldset>
           <fieldset class="conferences__group" [disabled]="busy() || !canWrite() || item.archived">
             <legend>Стоимость</legend>
-            <div class="conferences__columns">
-              <div class="conferences__grid">
+            <div class="conferences__columns conferences__costs">
+              <div class="conferences__grid conferences__cost-fields">
                 @for (field of fields; track field[0]) {
                   <label>{{ field[1] }} <input type="number" min="0" max="1000000000" step="any" [name]="field[0]" [(ngModel)]="form.costs[field[0]]"></label>
                 }
