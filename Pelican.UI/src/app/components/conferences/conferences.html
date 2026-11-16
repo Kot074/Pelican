@@ -150,12 +150,16 @@
             </div>
           </fieldset>
           @let totals = amounts(form);
-          <dl class="conferences__totals">
-            <dt>Промежуточный расчёт по оплате</dt><dd>{{ formatMoney(totals.payment) }}</dd>
-            <dt>Сумма за дополнительные экземпляры</dt><dd>{{ formatMoney(totals.extras) }}</dd>
-            <dt>Общая сумма</dt><dd>{{ formatMoney(totals.total) }}</dd>
-            <dt>Обработал</dt><dd>{{ form.processorName }}</dd>
-          </dl>
+          <div class="conferences__columns">
+            <dl class="conferences__totals">
+              <dt>Промежуточный расчёт по оплате</dt><dd>{{ formatMoney(totals.payment) }}</dd>
+              <dt>Сумма за дополнительные экземпляры</dt><dd>{{ formatMoney(totals.extras) }}</dd>
+            </dl>
+            <dl class="conferences__totals">
+              <dt>Общая сумма</dt><dd>{{ formatMoney(totals.total) }}</dd>
+              <dt>Обработал</dt><dd>{{ form.processorName }}</dd>
+            </dl>
+          </div>
         </form>
         <dialog #clientPicker class="conferences__dialog conferences__client-picker"
                 [style.--picker-rows]="pageSize" aria-labelledby="conference-client-title" (cancel)="cancelPaper($event)" (close)="error.set('')"
