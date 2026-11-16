@@ -140,11 +140,21 @@ export class Conferences {
     if (this.busy()) event.preventDefault();
   }
 
-  protected search(page = 1): Promise<void> {
+  protected openClientPicker(dialog: HTMLDialogElement, participant: 'author' | 'coauthor'): void {
+    this.participant = participant;
+    this.query = '';
+    this.matches.set([]);
+    this.page.set(1);
+    this.pageCount.set(1);
+    dialog.showModal();
+    void this.search();
+  }
+
+  protected search(page?: number): Promise<void> {
     return this.run(async () => {
-      const query = page === 1 ? this.query.trim() : this.activeQuery;
+      const query = page === undefined ? this.query.trim() : this.activeQuery;
       const response = await firstValueFrom(this.http.get<{items: Client[]; page: number; pageCount: number}>(
-        this.clientEndpoint + '/page', {params: {search: query, page}}));
+        this.clientEndpoint + '/page', {params: {search: query, page: page ?? 1}}));
       this.activeQuery = query;
       this.page.set(response.page);
       this.pageCount.set(response.pageCount);
@@ -152,9 +162,9 @@ export class Conferences {
     });
   }
 
-  protected choose(client: Client, draft: Draft): void {
+  protected choose(dialog: HTMLDialogElement, client: Client, draft: Draft): void {
     if (this.participant === 'author') {
-      if (draft.authorId === client.id) { this.matches.set([]); return; }
+      if (draft.authorId === client.id) { dialog.close(); return; }
       draft.authorId = client.id;
       draft.authorName = this.fullName(client);
       draft.phone = client.phones[client.primaryPhoneIndex] ?? '';
@@ -163,7 +173,7 @@ export class Conferences {
       draft.coauthors.push(client.id);
       this.names.update(names => ({...names, [client.id]: this.fullName(client)}));
     }
-    this.matches.set([]);
+    dialog.close();
   }
 
   protected fullName(client: Client): string {

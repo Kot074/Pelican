@@ -67,11 +67,23 @@
             <div class="conferences__participants">
               <div class="conferences__author">
                 <h3>Автор</h3>
-                <p class="conferences__author-name">{{ form.authorName || 'Не выбран' }}</p>
-                <label>Мобильный телефон <input type="tel" name="phone" [(ngModel)]="form.phone" maxlength="64"></label>
+                <div class="conferences__participant-row">
+                  <span>{{ form.authorName || 'Не выбран' }}</span>
+                  @if (canWrite() && !item.archived) {
+                    <button class="conferences__button conferences__participant-add" type="button"
+                            aria-label="Выбрать автора" (click)="openClientPicker(clientPicker, 'author')">+</button>
+                  }
+                </div>
+                <label>Номер телефона <input type="tel" name="phone" [(ngModel)]="form.phone" maxlength="64"></label>
               </div>
               <div>
-                <h3>Соавторы ({{ form.coauthors.length }})</h3>
+                <div class="conferences__participant-row">
+                  <h3>Соавторы ({{ form.coauthors.length }})</h3>
+                  @if (canWrite() && !item.archived) {
+                    <button class="conferences__button conferences__participant-add" type="button"
+                            aria-label="Добавить соавтора" (click)="openClientPicker(clientPicker, 'coauthor')">+</button>
+                  }
+                </div>
                 <ul class="conferences__list">
                   @for (id of form.coauthors; track id; let index = $index) {
                     <li class="conferences__coauthor">
@@ -86,29 +98,6 @@
                 </ul>
               </div>
             </div>
-            @if (canWrite() && !item.archived) {
-              <div class="conferences__actions">
-                <label>Участник
-                  <select name="participant" [(ngModel)]="participant">
-                    <option value="author">Автор</option><option value="coauthor">Соавтор</option>
-                  </select>
-                </label>
-                <label>Поиск клиента <input name="query" [(ngModel)]="query" (keydown.enter)="$event.preventDefault(); search()"></label>
-                <button class="conferences__button" type="button" (click)="search()">Найти</button>
-              </div>
-              @if (matches().length && pageCount() > 1) {
-                <div class="conferences__actions">
-                  <button class="conferences__button" type="button" [disabled]="page() === 1" (click)="search(page() - 1)">Назад</button>
-                  <span>{{ page() }} из {{ pageCount() }}</span>
-                  <button class="conferences__button" type="button" [disabled]="page() === pageCount()" (click)="search(page() + 1)">Вперёд</button>
-                </div>
-              }
-              <ul class="conferences__list">
-                @for (client of matches(); track client.id) {
-                  <li><button class="conferences__button" type="button" (click)="choose(client, form)">{{ fullName(client) }}</button></li>
-                }
-              </ul>
-            }
           </fieldset>
           <fieldset class="conferences__group" [disabled]="busy() || !canWrite() || item.archived">
             <legend>Оплата</legend>
@@ -142,6 +131,38 @@
             <button class="conferences__button" type="button" [disabled]="busy()" (click)="editor.close()">Закрыть</button>
           </div>
         </form>
+        <dialog #clientPicker class="conferences__dialog conferences__client-picker"
+                aria-labelledby="conference-client-title" (cancel)="cancelPaper($event)" (close)="error.set('')">
+          <h2 id="conference-client-title">{{ participant === 'author' ? 'Выбрать автора' : 'Добавить соавтора' }}</h2>
+          <form class="conferences__actions" (ngSubmit)="search()">
+            <label>Поиск клиента <input autofocus name="query" [(ngModel)]="query"></label>
+            <button class="conferences__button" [disabled]="busy()">Найти</button>
+          </form>
+          @if (busy()) { <span class="conferences__spinner" role="status" aria-label="Поиск клиентов"></span> }
+          @if (error()) { <p class="conferences__error" role="alert">{{ error() }}</p> }
+          <ul class="conferences__list">
+            @for (client of matches(); track client.id) {
+              <li>
+                <button class="conferences__button" type="button"
+                        [disabled]="busy() || (participant === 'coauthor' && (form.authorId === client.id || form.coauthors.includes(client.id)))"
+                        (click)="choose(clientPicker, client, form)">
+                  {{ fullName(client) }}
+                  @if (client.phones[client.primaryPhoneIndex]; as phone) { · {{ phone }} }
+                </button>
+              </li>
+            } @empty {
+              @if (!busy() && !error()) { <li class="conferences__empty">Клиенты не найдены</li> }
+            }
+          </ul>
+          @if (pageCount() > 1) {
+            <div class="conferences__actions">
+              <button class="conferences__button" type="button" [disabled]="busy() || page() <= 1" (click)="search(page() - 1)">Назад</button>
+              <span>{{ page() }} из {{ pageCount() }}</span>
+              <button class="conferences__button" type="button" [disabled]="busy() || page() >= pageCount()" (click)="search(page() + 1)">Вперёд</button>
+            </div>
+          }
+          <button class="conferences__button" type="button" [disabled]="busy()" (click)="clientPicker.close()">Закрыть</button>
+        </dialog>
       }
     </dialog>
   }
