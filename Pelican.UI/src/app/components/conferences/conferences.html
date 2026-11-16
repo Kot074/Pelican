@@ -64,12 +64,12 @@
           </fieldset>
           <fieldset class="conferences__group" [disabled]="busy() || !canWrite() || item.archived">
             <legend>Участники</legend>
-            <div class="conferences__participants">
+            <div class="conferences__columns">
               <div class="conferences__author">
-                <div class="conferences__participant-row">
+                <div class="conferences__group-heading">
                   <h3>Автор</h3>
                   @if (canWrite() && !item.archived) {
-                    <button class="conferences__button conferences__participant-add" type="button"
+                    <button class="conferences__button conferences__add-icon" type="button"
                             aria-label="Выбрать автора" (click)="openClientPicker(clientPicker, 'author')">+</button>
                   }
                 </div>
@@ -77,19 +77,19 @@
                 <label>Номер телефона <input type="tel" name="phone" [(ngModel)]="form.phone" maxlength="64"></label>
               </div>
               <div>
-                <div class="conferences__participant-row">
+                <div class="conferences__group-heading">
                   <h3>Соавторы ({{ form.coauthors.length }})</h3>
                   @if (canWrite() && !item.archived) {
-                    <button class="conferences__button conferences__participant-add" type="button"
+                    <button class="conferences__button conferences__add-icon" type="button"
                             aria-label="Добавить соавтора" (click)="openClientPicker(clientPicker, 'coauthor')">+</button>
                   }
                 </div>
                 <ul class="conferences__list">
                   @for (id of form.coauthors; track id; let index = $index) {
-                    <li class="conferences__coauthor">
+                    <li class="conferences__item-row">
                       <span>{{ names()[id] || id }}</span>
                       @if (canWrite() && !item.archived) {
-                        <button class="btn-delete-new conferences__coauthor-remove" type="button"
+                        <button class="btn-delete-new conferences__remove-icon" type="button"
                                 [attr.aria-label]="'Удалить соавтора ' + (names()[id] || id)"
                                 (click)="form.coauthors.splice(index, 1)">−</button>
                       }
@@ -101,21 +101,36 @@
           </fieldset>
           <fieldset class="conferences__group" [disabled]="busy() || !canWrite() || item.archived">
             <legend>Стоимость</legend>
-            <div class="conferences__grid">
-              @for (field of fields; track field[0]) {
-                <label>{{ field[1] }} <input type="number" min="0" max="1000000000" step="any" [name]="field[0]" [(ngModel)]="form.costs[field[0]]"></label>
-              }
-            </div>
-            <p>Дополнительные экземпляры</p>
-            @for (cost of form.extraCopies; track $index; let index = $index) {
-              <div class="conferences__actions">
-                <label>Экземпляр {{ index + 1 }}
-                  <input type="number" min="0" max="1000000000" step="any" [name]="'extra' + index" [(ngModel)]="form.extraCopies[index]">
-                </label>
-                <button class="conferences__button" type="button" (click)="form.extraCopies.splice(index, 1)">Удалить</button>
+            <div class="conferences__columns">
+              <div class="conferences__grid">
+                @for (field of fields; track field[0]) {
+                  <label>{{ field[1] }} <input type="number" min="0" max="1000000000" step="any" [name]="field[0]" [(ngModel)]="form.costs[field[0]]"></label>
+                }
               </div>
-            }
-            <button class="conferences__button" type="button" (click)="form.extraCopies.push(null)">Добавить экземпляр</button>
+              <div>
+                <div class="conferences__group-heading">
+                  <h3>Дополнительные экземпляры</h3>
+                  @if (canWrite() && !item.archived) {
+                    <button class="conferences__button conferences__add-icon" type="button"
+                            aria-label="Добавить экземпляр" (click)="form.extraCopies.push(null)">+</button>
+                  }
+                </div>
+                <ul class="conferences__list">
+                  @for (cost of form.extraCopies; track $index; let index = $index) {
+                    <li class="conferences__item-row">
+                      <label>Экземпляр {{ index + 1 }}
+                        <input type="number" min="0" max="1000000000" step="any" [name]="'extra' + index" [(ngModel)]="form.extraCopies[index]">
+                      </label>
+                      @if (canWrite() && !item.archived) {
+                        <button class="btn-delete-new conferences__remove-icon" type="button"
+                                [attr.aria-label]="'Удалить экземпляр ' + (index + 1)"
+                                (click)="form.extraCopies.splice(index, 1)">−</button>
+                      }
+                    </li>
+                  }
+                </ul>
+              </div>
+            </div>
           </fieldset>
           @let totals = amounts(form);
           <dl class="conferences__totals">

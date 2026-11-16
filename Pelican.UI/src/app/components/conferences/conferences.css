@@ -204,15 +204,15 @@
   }
 }
 
-.conferences__participants {
+.conferences__columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   align-items: start;
   gap: 1rem;
 }
 
-.conferences__participants h3 { margin: 0 0 .5rem; }
-.conferences__participant-row {
+.conferences__columns h3 { margin: 0 0 .5rem; }
+.conferences__group-heading {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -221,7 +221,7 @@
   margin-bottom: .5rem;
 }
 
-.conferences__participant-row h3 { margin: 0; }
+.conferences__group-heading h3 { margin: 0; }
 .conferences__client-picker {
   --picker-chrome: 12rem;
   --picker-row-height: clamp(1.25rem, calc((100dvh - 1rem - var(--picker-chrome)) / 11), 2.5rem);
@@ -232,15 +232,15 @@
 
 .conferences__client-picker.conferences__dialog { padding: .75rem; }
 
-.conferences__coauthor {
+.conferences__item-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: .5rem;
 }
 
-.conferences__button.conferences__participant-add,
-.conferences__coauthor-remove {
+.conferences__button.conferences__add-icon,
+.conferences__remove-icon {
   flex: 0 0 auto;
   box-sizing: border-box;
   width: 2.5rem;
@@ -248,7 +248,7 @@
   padding: 0;
 }
 
-.conferences__button.conferences__participant-add {
+.conferences__button.conferences__add-icon {
   border-color: #28a745;
   border-radius: 6px;
   background: #28a745;
@@ -258,7 +258,7 @@
   line-height: 1;
 }
 
-.conferences__button.conferences__participant-add:hover:enabled {
+.conferences__button.conferences__add-icon:hover:enabled {
   border-color: #218838;
   background: #218838;
 }
@@ -279,7 +279,7 @@
 .conferences__client-table th { background: #f5f7fa; }
 
 @media (max-width: 480px) {
-  .conferences__participants { grid-template-columns: minmax(0, 1fr); }
+  .conferences__columns { grid-template-columns: minmax(0, 1fr); }
 }
 
 .conferences__author-name { margin: 0 0 .5rem; }
