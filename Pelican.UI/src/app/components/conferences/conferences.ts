@@ -61,11 +61,11 @@ export class Conferences {
   protected participant: 'author' | 'coauthor' = 'author';
 
   protected readonly fields = [
-    ['payment1', 'Оплата 1'], ['payment2', 'Оплата 2'], ['certificate', 'Стоимость справки'],
-    ['diploma', 'Стоимость диплома'], ['shipping', 'Стоимость пересылки'], ['program', 'Стоимость программы'],
-    ['digital', 'Стоимость электронной версии'], ['contest', 'Стоимость участия в конкурсах'],
-    ['coauthorParticipation', 'Стоимость участия соавторов'],
-    ['medal', 'Стоимость медали'], ['agreement', 'Стоимость аннотации/договора'],
+    ['payment1', 'Оплата 1'], ['payment2', 'Оплата 2'], ['certificate', 'Справка'],
+    ['diploma', 'Диплом'], ['shipping', 'Пересылка'], ['program', 'Программа'],
+    ['digital', 'Электронная версия'], ['contest', 'Участие в конкурсах'],
+    ['coauthorParticipation', 'Участие соавторов'],
+    ['medal', 'Медаль'], ['agreement', 'Аннотация/договор'],
   ] as const;
 
   constructor() {

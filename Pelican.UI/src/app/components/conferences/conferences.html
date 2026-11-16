@@ -100,7 +100,7 @@
             </div>
           </fieldset>
           <fieldset class="conferences__group" [disabled]="busy() || !canWrite() || item.archived">
-            <legend>Оплата</legend>
+            <legend>Стоимость</legend>
             <div class="conferences__grid">
               @for (field of fields; track field[0]) {
                 <label>{{ field[1] }} <input type="number" min="0" max="1000000000" step="any" [name]="field[0]" [(ngModel)]="form.costs[field[0]]"></label>
@@ -109,7 +109,7 @@
             <p>Дополнительные экземпляры</p>
             @for (cost of form.extraCopies; track $index; let index = $index) {
               <div class="conferences__actions">
-                <label>Стоимость экземпляра {{ index + 1 }}
+                <label>Экземпляр {{ index + 1 }}
                   <input type="number" min="0" max="1000000000" step="any" [name]="'extra' + index" [(ngModel)]="form.extraCopies[index]">
                 </label>
                 <button class="conferences__button" type="button" (click)="form.extraCopies.splice(index, 1)">Удалить</button>
