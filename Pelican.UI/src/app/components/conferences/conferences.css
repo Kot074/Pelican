@@ -222,7 +222,7 @@
 }
 
 .conferences__participant-row h3 { margin: 0; }
-.conferences__client-picker { width: min(38rem, calc(100% - 2rem)); }
+.conferences__client-picker { width: max-content; min-width: min(52rem, calc(100% - 2rem)); max-width: calc(100% - 2rem); }
 
 .conferences__coauthor {
   display: flex;
@@ -278,6 +278,7 @@
   text-align: start;
 }
 
+.conferences__client-table :is(th, td) { white-space: nowrap; }
 .conferences__client-table th { background: #f5f7fa; }
 
 @media (max-width: 480px) {
