@@ -239,7 +239,46 @@
   padding: 0;
 }
 
-.conferences__coauthor-remove { color: #c82333; }
+.conferences__button.conferences__participant-add {
+  border-color: #28a745;
+  border-radius: 6px;
+  background: #28a745;
+  color: white;
+  font-size: 1.2rem;
+  font-weight: bold;
+  line-height: 1;
+}
+
+.conferences__button.conferences__participant-add:hover:enabled {
+  border-color: #218838;
+  background: #218838;
+}
+
+.conferences__button.conferences__coauthor-remove {
+  border-color: transparent;
+  background: transparent;
+  color: #dc3545;
+  font-size: 1.2rem;
+  font-weight: bold;
+}
+
+.conferences__button.conferences__coauthor-remove:hover:enabled { color: #c82333; }
+
+.conferences__client-table { overflow-x: auto; }
+
+.conferences__client-table table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: start;
+}
+
+.conferences__client-table :is(th, td) {
+  padding: .5rem;
+  border-bottom: 1px solid var(--border);
+  text-align: start;
+}
+
+.conferences__client-table th { background: #f5f7fa; }
 
 @media (max-width: 480px) {
   .conferences__participants { grid-template-columns: minmax(0, 1fr); }

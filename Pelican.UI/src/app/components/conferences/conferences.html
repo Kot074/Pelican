@@ -140,20 +140,29 @@
           </form>
           @if (busy()) { <span class="conferences__spinner" role="status" aria-label="Поиск клиентов"></span> }
           @if (error()) { <p class="conferences__error" role="alert">{{ error() }}</p> }
-          <ul class="conferences__list">
-            @for (client of matches(); track client.id) {
-              <li>
-                <button class="conferences__button" type="button"
-                        [disabled]="busy() || (participant === 'coauthor' && (form.authorId === client.id || form.coauthors.includes(client.id)))"
-                        (click)="choose(clientPicker, client, form)">
-                  {{ fullName(client) }}
-                  @if (client.phones[client.primaryPhoneIndex]; as phone) { · {{ phone }} }
-                </button>
-              </li>
-            } @empty {
-              @if (!busy() && !error()) { <li class="conferences__empty">Клиенты не найдены</li> }
-            }
-          </ul>
+          <div class="conferences__client-table">
+            <table aria-labelledby="conference-client-title" [attr.aria-busy]="busy()">
+              <thead>
+                <tr><th scope="col">ФИО</th><th scope="col">Номер телефона</th><th scope="col">Действие</th></tr>
+              </thead>
+              <tbody>
+                @for (client of matches(); track client.id) {
+                  <tr>
+                    <td>{{ fullName(client) }}</td>
+                    <td>{{ client.phones[client.primaryPhoneIndex] || '—' }}</td>
+                    <td>
+                      <button class="conferences__button" type="button"
+                              [attr.aria-label]="'Выбрать ' + fullName(client)"
+                              [disabled]="busy() || (participant === 'coauthor' && (form.authorId === client.id || form.coauthors.includes(client.id)))"
+                              (click)="choose(clientPicker, client, form)">Выбрать</button>
+                    </td>
+                  </tr>
+                } @empty {
+                  @if (!busy() && !error()) { <tr><td colspan="3">Клиенты не найдены</td></tr> }
+                }
+              </tbody>
+            </table>
+          </div>
           @if (pageCount() > 1) {
             <div class="conferences__actions">
               <button class="conferences__button" type="button" [disabled]="busy() || page() <= 1" (click)="search(page() - 1)">Назад</button>
