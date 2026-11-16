@@ -222,7 +222,7 @@
 }
 
 .conferences__participant-row h3 { margin: 0; }
-.conferences__client-picker { width: min(68rem, calc(100% - 2rem)); height: min(48rem, 90dvh); box-sizing: border-box; }
+.conferences__client-picker { width: min(68rem, calc(100% - 2rem)); height: min(calc(15rem + var(--picker-rows, 10) * 2.5rem), calc(100dvh - 1rem)); box-sizing: border-box; }
 
 .conferences__coauthor {
   display: flex;
@@ -305,7 +305,7 @@
 .conferences__client-picker[open] {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr) auto;
-  max-height: 90dvh;
+  max-height: calc(100dvh - 1rem);
   overflow: hidden;
 }
 
@@ -353,4 +353,17 @@
 @media (max-width: 700px) {
   .conferences__picker-footer { grid-template-columns: minmax(0, 1fr); }
   .conferences__picker-pagination, .conferences__picker-page-size { grid-column: 1; }
+}
+
+.conferences__client-table td { height: 2.5rem; box-sizing: border-box; }
+
+.conferences__client-row--selected { background: #e1efff; }
+.conferences__client-row--selected td:first-child { box-shadow: inset 3px 0 var(--accent); }
+.conferences__client-row--selected .conferences__client-name { font-weight: 600; }
+
+.conferences__client-role {
+  margin-inline-start: .5rem;
+  color: #23568b;
+  font-size: .85rem;
+  font-weight: 600;
 }
