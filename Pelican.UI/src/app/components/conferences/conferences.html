@@ -171,19 +171,19 @@
               </tbody>
             </table>
           </div>
-          <footer class="conferences__actions">
-            <label>Записей на странице
+          <footer class="conferences__picker-footer">
+            <nav class="conferences__picker-pagination" aria-label="Страницы списка клиентов">
+              <button class="conferences__button" type="button" [disabled]="busy() || page() <= 1" (click)="search(page() - 1)">Назад</button>
+              <span>{{ page() }} из {{ pageCount() }}</span>
+              <button class="conferences__button" type="button" [disabled]="busy() || page() >= pageCount()" (click)="search(page() + 1)">Вперёд</button>
+            </nav>
+            <label class="conferences__picker-page-size">Записей на странице
               <select [ngModel]="pageSize" (ngModelChange)="pageSize = $event; search(1)" [disabled]="busy()">
                 <option [ngValue]="10">10</option>
                 <option [ngValue]="25">25</option>
                 <option [ngValue]="50">50</option>
               </select>
             </label>
-            @if (pageCount() > 1) {
-              <button class="conferences__button" type="button" [disabled]="busy() || page() <= 1" (click)="search(page() - 1)">Назад</button>
-              <span>{{ page() }} из {{ pageCount() }}</span>
-              <button class="conferences__button" type="button" [disabled]="busy() || page() >= pageCount()" (click)="search(page() + 1)">Вперёд</button>
-            }
           </footer>
         </dialog>
       }
