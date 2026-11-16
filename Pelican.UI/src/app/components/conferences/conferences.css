@@ -239,8 +239,7 @@
   gap: .5rem;
 }
 
-.conferences__button.conferences__participant-add,
-.conferences__button.conferences__coauthor-remove {
+.conferences__button.conferences__participant-add {
   flex: 0 0 auto;
   min-width: 2.5rem;
   min-height: 2.5rem;
@@ -262,15 +261,19 @@
   background: #218838;
 }
 
-.conferences__button.conferences__coauthor-remove {
-  border-color: transparent;
+.conferences__coauthor-remove {
+  flex-shrink: 0;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 4px;
   background: transparent;
   color: #dc3545;
-  font-size: 1.2rem;
-  font-weight: bold;
+  font-size: 1rem;
+  cursor: pointer;
+  transition: background-color .2s;
 }
 
-.conferences__button.conferences__coauthor-remove:hover:enabled { color: #c82333; }
+.conferences__coauthor-remove:hover:enabled { background-color: #ffe0e0; }
 
 
 .conferences__client-table table {
