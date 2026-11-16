@@ -89,7 +89,7 @@
                     <li class="conferences__coauthor">
                       <span>{{ names()[id] || id }}</span>
                       @if (canWrite() && !item.archived) {
-                        <button class="conferences__coauthor-remove" type="button"
+                        <button class="btn-delete-new conferences__coauthor-remove" type="button"
                                 [attr.aria-label]="'Удалить соавтора ' + (names()[id] || id)"
                                 (click)="form.coauthors.splice(index, 1)">−</button>
                       }

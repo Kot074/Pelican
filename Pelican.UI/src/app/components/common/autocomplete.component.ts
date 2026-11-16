@@ -119,33 +119,6 @@ import { FormsModule } from '@angular/forms';
       cursor: not-allowed;
     }
 
-    .btn-delete-new {
-      padding: 8px 12px;
-      border: 1px solid #dc3545;
-      background-color: #dc3545;
-      color: white;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 1.2rem;
-      font-weight: bold;
-      line-height: 1;
-      transition: all 0.2s;
-      flex-shrink: 0;
-      min-width: 36px;
-      text-align: center;
-    }
-
-    .btn-delete-new:hover {
-      background-color: #c82333;
-      border-color: #bd2130;
-    }
-
-    .btn-delete-new:disabled {
-      background-color: #ccc;
-      border-color: #ccc;
-      cursor: not-allowed;
-    }
-
     .autocomplete-dropdown {
       position: absolute;
       top: 100%;

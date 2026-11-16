@@ -263,19 +263,6 @@
   background: #218838;
 }
 
-.conferences__coauthor-remove {
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: #dc3545;
-  font-size: 1rem;
-  cursor: pointer;
-  transition: background-color .2s;
-}
-
-.conferences__coauthor-remove:hover:enabled { background-color: #ffe0e0; }
-
-
 .conferences__client-table table {
   width: 100%;
   border-collapse: collapse;
