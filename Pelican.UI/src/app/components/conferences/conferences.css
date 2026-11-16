@@ -382,3 +382,5 @@
   .conferences__costs { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); }
   .conferences__cost-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+.conferences .conferences__copy-label { grid-template-columns: auto minmax(0, 1fr); align-items: center; }

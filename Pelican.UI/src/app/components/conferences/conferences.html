@@ -118,8 +118,10 @@
                 <ul class="conferences__list">
                   @for (cost of form.extraCopies; track $index; let index = $index) {
                     <li class="conferences__item-row">
-                      <label>Экземпляр {{ index + 1 }}
-                        <input type="number" min="0" max="1000000000" step="any" [name]="'extra' + index" [(ngModel)]="form.extraCopies[index]">
+                      <label class="conferences__copy-label">
+                        <span>{{ index + 1 }}</span>
+                        <input type="number" min="0" max="1000000000" step="any" [name]="'extra' + index"
+                               [attr.aria-label]="'Стоимость экземпляра ' + (index + 1)" [(ngModel)]="form.extraCopies[index]">
                       </label>
                       @if (canWrite() && !item.archived) {
                         <button class="btn-delete-new conferences__remove-icon" type="button"
