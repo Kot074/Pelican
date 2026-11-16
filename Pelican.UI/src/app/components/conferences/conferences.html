@@ -64,14 +64,28 @@
           </fieldset>
           <fieldset class="conferences__group" [disabled]="busy() || !canWrite() || item.archived">
             <legend>Участники</legend>
-            <p>Автор {{ form.authorName || 'не выбран' }}</p>
-            <label>Мобильный телефон <input type="tel" name="phone" [(ngModel)]="form.phone" maxlength="64"></label>
-            <p>Соавторы ({{ form.coauthors.length }})</p>
-            <ul class="conferences__list">
-              @for (id of form.coauthors; track id; let index = $index) {
-                <li>{{ names()[id] || id }} <button class="conferences__button" type="button" (click)="form.coauthors.splice(index, 1)">Удалить</button></li>
-              }
-            </ul>
+            <div class="conferences__participants">
+              <div class="conferences__author">
+                <h3>Автор</h3>
+                <p class="conferences__author-name">{{ form.authorName || 'Не выбран' }}</p>
+                <label>Мобильный телефон <input type="tel" name="phone" [(ngModel)]="form.phone" maxlength="64"></label>
+              </div>
+              <div>
+                <h3>Соавторы ({{ form.coauthors.length }})</h3>
+                <ul class="conferences__list">
+                  @for (id of form.coauthors; track id; let index = $index) {
+                    <li class="conferences__coauthor">
+                      <span>{{ names()[id] || id }}</span>
+                      @if (canWrite() && !item.archived) {
+                        <button class="conferences__button conferences__coauthor-remove" type="button"
+                                [attr.aria-label]="'Удалить соавтора ' + (names()[id] || id)"
+                                (click)="form.coauthors.splice(index, 1)">−</button>
+                      }
+                    </li>
+                  }
+                </ul>
+              </div>
+            </div>
             @if (canWrite() && !item.archived) {
               <div class="conferences__actions">
                 <label>Участник

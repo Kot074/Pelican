@@ -203,3 +203,32 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+.conferences__participants {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1rem;
+}
+
+.conferences__participants h3 { margin: 0 0 .5rem; }
+.conferences__author-name { min-block-size: 2.5em; margin: 0 0 .5rem; }
+
+.conferences__coauthor {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+
+.conferences__button.conferences__coauthor-remove {
+  flex: 0 0 auto;
+  min-width: 2.5rem;
+  min-height: 2.5rem;
+  padding: 0;
+  color: #c82333;
+}
+
+@media (max-width: 480px) {
+  .conferences__participants { grid-template-columns: minmax(0, 1fr); }
+}
