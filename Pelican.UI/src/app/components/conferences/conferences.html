@@ -52,12 +52,14 @@
         <form #paperForm="ngForm" (ngSubmit)="save(editor, form, item)">
           <fieldset class="conferences__group" [disabled]="busy() || !canWrite() || item.archived">
             <legend>Регистрация и доклад</legend>
-            <div class="conferences__grid">
-              <label>Входящий номер <input name="incomingNumber" [(ngModel)]="form.incomingNumber" maxlength="150" required></label>
-              <label>Дата получения <input type="datetime-local" step="1" name="date" [(ngModel)]="form.receivedAt"></label>
+            <div class="conferences__registration-row conferences__registration-row--title">
+              <label>Входящий номер <input class="conferences__compact-input" name="incomingNumber" [(ngModel)]="form.incomingNumber" maxlength="150" required></label>
               <label>Название <input name="title" [(ngModel)]="form.title" maxlength="500" required></label>
-              <label>Число страниц <input type="number" name="pages" [(ngModel)]="form.pages" min="1" step="1" required></label>
+            </div>
+            <div class="conferences__registration-row conferences__registration-row--details">
+              <label>Число страниц <input class="conferences__compact-input" type="number" name="pages" [(ngModel)]="form.pages" min="1" step="1" required></label>
               <label>Секция <input name="section" [(ngModel)]="form.section" maxlength="255"></label>
+              <label>Дата получения <input type="datetime-local" step="1" name="date" [(ngModel)]="form.receivedAt"></label>
             </div>
           </fieldset>
           <fieldset class="conferences__group" [disabled]="busy() || !canWrite() || item.archived">

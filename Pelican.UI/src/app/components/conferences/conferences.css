@@ -173,3 +173,33 @@
 @media (prefers-reduced-motion: reduce) {
   .conferences__spinner { animation: none; }
 }
+
+.conferences__registration-row {
+  display: grid;
+  align-items: end;
+  gap: .75rem;
+}
+
+.conferences__registration-row--title { grid-template-columns: max-content minmax(0, 1fr); }
+.conferences__registration-row--details {
+  grid-template-columns: max-content minmax(0, 1fr) minmax(12rem, max-content);
+  margin-top: .75rem;
+}
+
+.conferences .conferences__compact-input {
+  box-sizing: border-box;
+  width: 7ch;
+  padding-inline: .5rem;
+}
+
+.conferences input[type="number"].conferences__compact-input { width: 8ch; }
+
+@media (max-width: 580px) {
+  .conferences__registration-row--details { grid-template-columns: max-content minmax(0, 1fr); }
+}
+
+@media (max-width: 420px) {
+  .conferences__registration-row--title, .conferences__registration-row--details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
