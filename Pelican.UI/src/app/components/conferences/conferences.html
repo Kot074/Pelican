@@ -80,7 +80,7 @@
           <fieldset class="conferences__group" [disabled]="busy() || !canWrite() || item.archived">
             <legend>Участники</legend>
             <div class="conferences__columns">
-              <div class="conferences__author">
+              <div class="conferences__panel">
                 <div class="conferences__group-heading">
                   <h3>Автор</h3>
                   @if (canWrite() && !item.archived) {
@@ -91,7 +91,7 @@
                 <p class="conferences__author-name">{{ form.authorName || 'Не выбран' }}</p>
                 <label>Номер телефона <input type="tel" name="phone" [(ngModel)]="form.phone" maxlength="64"></label>
               </div>
-              <div>
+              <div class="conferences__panel">
                 <div class="conferences__group-heading">
                   <h3>Соавторы ({{ form.coauthors.length }})</h3>
                   @if (canWrite() && !item.archived) {
@@ -122,7 +122,7 @@
                   <label>{{ field[1] }} <input type="number" min="0" max="1000000000" step="any" [name]="field[0]" [(ngModel)]="form.costs[field[0]]"></label>
                 }
               </div>
-              <div>
+              <div class="conferences__panel">
                 <div class="conferences__group-heading">
                   <h3>Доп. экземпляры</h3>
                   @if (canWrite() && !item.archived) {

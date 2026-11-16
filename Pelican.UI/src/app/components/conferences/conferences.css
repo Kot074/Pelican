@@ -151,6 +151,10 @@
   grid-template-columns: minmax(0, 1fr) auto;
   gap: .5rem;
   margin: 0;
+}
+
+.conferences__client-table th { background: #f5f7fa; }
+.conferences__totals, .conferences__panel {
   padding: .75rem;
   border-radius: 8px;
   background: #f5f7fa;
@@ -211,7 +215,7 @@
   gap: 1rem;
 }
 
-.conferences__columns h3 { margin: 0 0 .5rem; }
+.conferences__panel { min-width: 0; border: 1px solid var(--border); }
 .conferences__group-heading {
   display: flex;
   align-items: center;
@@ -276,7 +280,6 @@
 }
 
 .conferences__client-table :is(th, td) { white-space: nowrap; }
-.conferences__client-table th { background: #f5f7fa; }
 
 @media (max-width: 480px) {
   .conferences__columns { grid-template-columns: minmax(0, 1fr); }
@@ -285,7 +288,6 @@
 .conferences__author-name { margin: 0 0 .5rem; }
 .conferences__client-search { flex-wrap: nowrap; }
 .conferences__client-search label { flex: 1; }
-.conferences__client-search button { flex-shrink: 0; }
 .conferences__client-row { cursor: pointer; }
 .conferences__client-row:hover, .conferences__client-row:focus-within { background: #edf5ff; }
 
