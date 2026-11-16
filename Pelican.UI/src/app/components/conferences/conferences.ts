@@ -53,6 +53,8 @@ export class Conferences {
   protected readonly matches = signal<Client[]>([]);
   protected readonly page = signal(1);
   protected readonly pageCount = signal(1);
+  protected pageSize = 10;
+  private pickerBackdropPressed = false;
   private activeQuery = '';
   protected name = '';
   protected query = '';
@@ -143,6 +145,7 @@ export class Conferences {
 
   protected openClientPicker(dialog: HTMLDialogElement, participant: 'author' | 'coauthor'): void {
     this.participant = participant;
+    this.pickerBackdropPressed = false;
     this.query = '';
     this.matches.set([]);
     this.page.set(1);
@@ -151,11 +154,26 @@ export class Conferences {
     void this.search();
   }
 
+  protected pickerPointerDown(event: PointerEvent, dialog: HTMLDialogElement): void {
+    this.pickerBackdropPressed = this.isPickerBackdrop(event, dialog);
+  }
+
+  protected pickerBackdropClick(event: MouseEvent, dialog: HTMLDialogElement): void {
+    if (this.pickerBackdropPressed && this.isPickerBackdrop(event, dialog) && !this.busy()) dialog.close();
+    this.pickerBackdropPressed = false;
+  }
+
+  private isPickerBackdrop(event: MouseEvent, dialog: HTMLDialogElement): boolean {
+    const {left, right, top, bottom} = dialog.getBoundingClientRect();
+    return event.target === dialog &&
+      (event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom);
+  }
+
   protected search(page?: number): Promise<void> {
     return this.run(async () => {
       const query = page === undefined ? this.query.trim() : this.activeQuery;
       const response = await firstValueFrom(this.http.get<{items: Client[]; page: number; pageCount: number}>(
-        this.clientEndpoint + '/page', {params: {search: query, page: page ?? 1}}));
+        this.clientEndpoint + '/page', {params: {search: query, page: page ?? 1, pageSize: this.pageSize}}));
       this.activeQuery = query;
       this.page.set(response.page);
       this.pageCount.set(response.pageCount);

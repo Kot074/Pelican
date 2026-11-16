@@ -16,11 +16,10 @@ public sealed class ConsumerDataController(PelicanDataDbContext database) : Cont
     }
 
     [HttpGet("page")]
-    public async Task<IActionResult> Page([FromQuery] string? search, [FromQuery] int page = 1,
+    public async Task<IActionResult> Page([FromQuery] string? search, [FromQuery] int page = 1, [FromQuery] int pageSize = 50,
         CancellationToken cancellationToken = default)
     {
-        const int pageSize = 50;
-        if (page < 1)
+        if (page < 1 || pageSize is not (10 or 25 or 50))
         {
             return BadRequest();
         }

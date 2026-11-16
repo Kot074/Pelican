@@ -301,3 +301,30 @@
   text-align: start;
   cursor: inherit;
 }
+
+.conferences__client-picker[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  max-height: 90dvh;
+  overflow: hidden;
+}
+
+.conferences__picker-title {
+  display: flex;
+  align-items: start;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+.conferences__picker-title h2 { margin: 0; border: 0; padding: 0; }
+.conferences__picker-close {
+  border: 0;
+  background: transparent;
+  color: #666;
+  font: inherit;
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
+.conferences__client-table { overflow: auto; }
+.conferences__client-table th { position: sticky; top: 0; }

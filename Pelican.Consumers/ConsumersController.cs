@@ -15,11 +15,12 @@ public sealed class ConsumersController(IHttpClientFactory clients, ILogger<Cons
         ForwardAsync(HttpMethod.Get, ProxyPath + QueryString.Create("search", search ?? string.Empty), null, null, cancellationToken);
 
     [HttpGet("page")]
-    public Task<IActionResult> Page([FromQuery] string? search, [FromQuery] int page = 1,
+    public Task<IActionResult> Page([FromQuery] string? search, [FromQuery] int page = 1, [FromQuery] int pageSize = 50,
         CancellationToken cancellationToken = default)
     {
         var query = QueryString.Create("search", search ?? string.Empty)
-            .Add("page", page.ToString(System.Globalization.CultureInfo.InvariantCulture));
+            .Add("page", page.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            .Add("pageSize", pageSize.ToString(System.Globalization.CultureInfo.InvariantCulture));
         return ForwardAsync(HttpMethod.Get, ProxyPath + "/page" + query, null, null, cancellationToken);
     }
 
