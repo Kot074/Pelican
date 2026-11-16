@@ -66,14 +66,14 @@
             <legend>Участники</legend>
             <div class="conferences__participants">
               <div class="conferences__author">
-                <h3>Автор</h3>
                 <div class="conferences__participant-row">
-                  <span>{{ form.authorName || 'Не выбран' }}</span>
+                  <h3>Автор</h3>
                   @if (canWrite() && !item.archived) {
                     <button class="conferences__button conferences__participant-add" type="button"
                             aria-label="Выбрать автора" (click)="openClientPicker(clientPicker, 'author')">+</button>
                   }
                 </div>
+                <p class="conferences__author-name">{{ form.authorName || 'Не выбран' }}</p>
                 <label>Номер телефона <input type="tel" name="phone" [(ngModel)]="form.phone" maxlength="64"></label>
               </div>
               <div>
@@ -134,7 +134,7 @@
         <dialog #clientPicker class="conferences__dialog conferences__client-picker"
                 aria-labelledby="conference-client-title" (cancel)="cancelPaper($event)" (close)="error.set('')">
           <h2 id="conference-client-title">{{ participant === 'author' ? 'Выбрать автора' : 'Добавить соавтора' }}</h2>
-          <form class="conferences__actions" (ngSubmit)="search()">
+          <form class="conferences__actions conferences__client-search" (ngSubmit)="search()">
             <label>Поиск клиента <input autofocus name="query" [(ngModel)]="query"></label>
             <button class="conferences__button" [disabled]="busy()">Найти</button>
           </form>
@@ -143,22 +143,23 @@
           <div class="conferences__client-table">
             <table aria-labelledby="conference-client-title" [attr.aria-busy]="busy()">
               <thead>
-                <tr><th scope="col">ФИО</th><th scope="col">Номер телефона</th><th scope="col">Действие</th></tr>
+                <tr><th scope="col">ФИО</th><th scope="col">Номер телефона</th><th scope="col">Город</th><th scope="col">Индекс</th></tr>
               </thead>
               <tbody>
                 @for (client of matches(); track client.id) {
-                  <tr>
-                    <td>{{ fullName(client) }}</td>
-                    <td>{{ client.phones[client.primaryPhoneIndex] || '—' }}</td>
+                  @let unavailable = busy() || (participant === 'coauthor' && (form.authorId === client.id || form.coauthors.includes(client.id)));
+                  <tr [class.conferences__client-row]="!unavailable"
+                      (click)="!unavailable && choose(clientPicker, client, form)">
                     <td>
-                      <button class="conferences__button" type="button"
-                              [attr.aria-label]="'Выбрать ' + fullName(client)"
-                              [disabled]="busy() || (participant === 'coauthor' && (form.authorId === client.id || form.coauthors.includes(client.id)))"
-                              (click)="choose(clientPicker, client, form)">Выбрать</button>
+                      <button class="conferences__client-name" type="button" [disabled]="unavailable"
+                              [attr.aria-label]="'Выбрать ' + fullName(client)">{{ fullName(client) }}</button>
                     </td>
+                    <td>{{ client.phones[client.primaryPhoneIndex] || '—' }}</td>
+                    <td>{{ client.city || '—' }}</td>
+                    <td>{{ client.postalCode || '—' }}</td>
                   </tr>
                 } @empty {
-                  @if (!busy() && !error()) { <tr><td colspan="3">Клиенты не найдены</td></tr> }
+                  @if (!busy() && !error()) { <tr><td colspan="4">Клиенты не найдены</td></tr> }
                 }
               </tbody>
             </table>

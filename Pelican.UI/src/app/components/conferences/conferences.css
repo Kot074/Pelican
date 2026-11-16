@@ -283,3 +283,20 @@
 @media (max-width: 480px) {
   .conferences__participants { grid-template-columns: minmax(0, 1fr); }
 }
+
+.conferences__author-name { margin: 0 0 .5rem; }
+.conferences__client-search { flex-wrap: nowrap; }
+.conferences__client-search label { flex: 1; }
+.conferences__client-search button { flex-shrink: 0; }
+.conferences__client-row { cursor: pointer; }
+.conferences__client-row:hover, .conferences__client-row:focus-within { background: #edf5ff; }
+
+.conferences__client-name {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: inherit;
+}

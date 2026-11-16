@@ -9,6 +9,7 @@ interface Conference { id: string; name: string; archived: boolean; }
 interface Client {
   id: string; firstName: string; lastName: string; patronymic?: string;
   phones: string[]; primaryPhoneIndex: number;
+  city?: string | null; postalCode?: string | null;
 }
 interface Details {
   title: string; section: string | null; pages: number; phone: string;
