@@ -47,11 +47,9 @@
             [attr.aria-busy]="busy()" (cancel)="cancelPaper($event)" (close)="paperClosed()">
       @if (draft(); as form) {
         <header class="conferences__picker-title">
-          <div class="conferences__paper-heading">
-            <h2 id="conference-paper-title">{{ form.id ? 'Доклад' : 'Новый доклад' }}</h2>
-            <span class="conferences__panel">Обработал: {{ form.processorName }}</span>
-          </div>
+          <h2 id="conference-paper-title">{{ form.id ? 'Доклад' : 'Новый доклад' }}</h2>
           <div class="conferences__paper-actions">
+            <span class="conferences__panel">Обработал: {{ form.processorName }}</span>
             @if (canWrite() && !item.archived) {
               @if (form.id; as id) {
                 <button class="conferences__picker-close" type="button" title="Удалить доклад"

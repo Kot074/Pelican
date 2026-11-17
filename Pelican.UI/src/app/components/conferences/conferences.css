@@ -382,5 +382,4 @@
 
 .conferences .conferences__copy-label { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
 
-.conferences__paper-actions { display: flex; gap: .5rem; }
-.conferences__paper-heading { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+.conferences__paper-actions { display: flex; align-items: center; gap: .5rem; }
