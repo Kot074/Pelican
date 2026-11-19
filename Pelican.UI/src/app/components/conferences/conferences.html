@@ -3,13 +3,10 @@
   <header class="conferences__header">
     @if (conferenceId) {
       <button class="conferences__button" type="button" routerLink="/conferences"
-              [queryParams]="item?.archived ? {archived: true} : {}">Назад</button>
+              title="К списку конференций" aria-label="К списку конференций"
+              [queryParams]="item?.archived ? {archived: true} : {}"><span aria-hidden="true">←</span></button>
       @if (item) {
         <h1>{{ item.name }}</h1>
-        @if (canWrite() && !item.archived) {
-          <button class="conferences__button conferences__button--primary" type="button"
-                  [disabled]="busy()" (click)="edit(editor)">Добавить</button>
-        }
       }
     } @else {
       <h1>Конференции</h1>
@@ -43,10 +40,21 @@
   }
 
   @if (item) {
+    <form class="conferences__actions conferences__paper-search"
+          (ngSubmit)="paperQuery.set(paperSearch.value.trim().toLowerCase())">
+      <input #paperSearch type="search" placeholder="Поиск докладов" aria-label="Поиск докладов">
+      <button class="conferences__button" type="submit">Поиск</button>
+      @if (canWrite() && !item.archived) {
+        <button class="conferences__button conferences__button--primary" type="button"
+                [disabled]="busy()" (click)="edit(editor)">Добавить</button>
+      }
+    </form>
     <ul class="conferences__list">
-      @for (paper of papers(); track paper.id) {
+      @for (paper of filteredPapers(); track paper.id) {
         <li><button class="conferences__button" type="button" [disabled]="busy()" (click)="edit(editor, paper)">{{ paper.incomingNumber }} · {{ paper.details.title }} · {{ paper.authorName }}</button></li>
-      } @empty { <li class="conferences__empty">Докладов нет</li> }
+      } @empty {
+        <li class="conferences__empty">{{ papers().length ? 'Доклады не найдены' : 'Докладов нет' }}</li>
+      }
     </ul>
   }
   <dialog #editor class="conferences__dialog" aria-labelledby="conference-paper-title"

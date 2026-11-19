@@ -52,6 +52,13 @@ export class Conferences {
   protected readonly conferences = signal<Conference[]>([]);
   protected readonly selected = signal<Conference | null>(null);
   protected readonly papers = signal<Paper[]>([]);
+  protected readonly paperQuery = signal('');
+  protected readonly filteredPapers = computed(() => {
+    const query = this.paperQuery();
+    const papers = this.papers();
+    return query ? papers.filter(paper => [paper.incomingNumber, paper.details.title, paper.authorName]
+      .some(value => value.toLowerCase().includes(query))) : papers;
+  });
   protected readonly draft = signal<Draft | null>(null);
   protected readonly names = signal<Record<string, string>>({});
   protected readonly matches = signal<Client[]>([]);

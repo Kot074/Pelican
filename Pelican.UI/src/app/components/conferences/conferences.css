@@ -294,7 +294,7 @@
   flex-wrap: nowrap;
   margin-block: .375rem;
 }
-.conferences__client-search label { flex: 1; }
+.conferences__client-search label, .conferences__paper-search input { flex: 1; }
 .conferences__client-row { cursor: pointer; }
 .conferences__client-row:hover, .conferences__client-row:focus-within { background: #edf5ff; }
 
