@@ -87,16 +87,19 @@
 
 .conferences__title::after { position: absolute; inset: 0; content: ""; }
 
-.conferences__title {
-  text-decoration: none;
+.conferences__title, .conferences__row-button {
   padding: 0;
   border: 0;
   background: transparent;
   color: inherit;
   font: inherit;
+  text-align: start;
+}
+
+.conferences__title {
+  text-decoration: none;
   font-size: 1.1rem;
   font-weight: 600;
-  text-align: start;
   cursor: pointer;
 }
 
@@ -134,6 +137,12 @@
 .conferences :is(input, select, button):focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
+}
+
+.conferences__paper-search input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px rgb(74 144 226 / .2);
 }
 
 .conferences__group {
@@ -305,15 +314,7 @@
 .conferences__row { cursor: pointer; }
 .conferences__row:hover, .conferences__row:focus-within { background: #edf5ff; }
 
-.conferences__row-button {
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: start;
-  cursor: inherit;
-}
+.conferences__row-button { cursor: inherit; }
 
 .conferences__client-picker[open] {
   display: grid;
