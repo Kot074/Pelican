@@ -264,9 +264,9 @@
 }
 
 .conferences__button.conferences__add-icon {
-  border-color: #28a745;
+  border-color: var(--fill, #28a745);
   border-radius: 6px;
-  background: #28a745;
+  background: var(--fill, #28a745);
   color: white;
   font-size: 1.2rem;
   font-weight: bold;
@@ -274,8 +274,8 @@
 }
 
 .conferences__button.conferences__add-icon:hover:enabled {
-  border-color: #218838;
-  background: #218838;
+  border-color: var(--hover, #218838);
+  background: var(--hover, #218838);
 }
 
 .conferences__table { overflow: auto; }

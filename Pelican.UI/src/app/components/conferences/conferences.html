@@ -120,6 +120,8 @@
                 <h3>Автор</h3>
                 @if (canWrite() && !item.archived) {
                   <button class="conferences__button conferences__add-icon" type="button"
+                          [style.--fill]="form.authorId ? 'var(--accent)' : null"
+                          [style.--hover]="form.authorId ? 'var(--accent-hover)' : null"
                           [attr.aria-label]="form.authorId ? 'Заменить автора' : 'Выбрать автора'"
                           (click)="openClientPicker(clientPicker, 'author')">{{ form.authorId ? '⇄' : '+' }}</button>
                 }
