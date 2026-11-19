@@ -23,6 +23,11 @@
   pointer-events: none;
 }
 
+.conferences__paper-form input:not([type="checkbox"]):focus {
+  outline: none;
+  background-color: #eef5ff;
+}
+
 .conferences__dialog:has(.conferences__save:hover button:disabled) .conferences__missing {
   box-shadow: 0 0 6px rgb(220 53 69 / .38);
 }

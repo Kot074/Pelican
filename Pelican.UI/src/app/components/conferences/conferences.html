@@ -106,7 +106,8 @@
         </div>
       </header>
       @if (busy()) { <span class="conferences__spinner" role="status" aria-label="Выполняется операция"></span> }
-      <form id="conference-paper-form" #paperForm="ngForm" (ngSubmit)="!saveBlocked && save(editor, form, item)">
+      <form id="conference-paper-form" class="conferences__paper-form" #paperForm="ngForm"
+            (ngSubmit)="!saveBlocked && save(editor, form, item)">
         <fieldset class="conferences__group" [disabled]="busy() || !canWrite() || item.archived">
           <legend>Регистрация и доклад</legend>
           <div class="conferences__registration-row conferences__registration-row--title">
