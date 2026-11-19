@@ -76,9 +76,7 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         if (conference is null) return NotFound();
         if (!ConferenceRules.CanEditPapers(conference)) return Conflict("Конференция находится в архиве.");
 
-        var deleted = await database.Set<ConferencePaper>()
-            .Where(item => item.Id == paperId && item.ConferenceId == id)
-            .ExecuteDeleteAsync(ct);
+        var deleted = await ConferencePaperStorage.DeleteAsync(database, id, paperId, ct);
         await transaction.CommitAsync(ct);
         return deleted == 0 ? NotFound() : NoContent();
     }
