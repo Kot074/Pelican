@@ -25,7 +25,7 @@
 
 .conferences__paper-form input:not([type="checkbox"]):focus {
   outline: none;
-  background-color: #eef5ff;
+  box-shadow: 0 0 0 3px rgb(74 144 226 / .2);
 }
 
 .conferences__dialog:has(.conferences__save:hover button:disabled) .conferences__missing {
