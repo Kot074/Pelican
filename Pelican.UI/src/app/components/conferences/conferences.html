@@ -13,7 +13,6 @@
     }
   </header>
   @if (busy()) { <span class="conferences__spinner" role="status" aria-label="Выполняется операция"></span> }
-  @if (error() && !draft()) { <p class="conferences__error" role="alert">{{ error() }}</p> }
   @if (!conferenceId) {
     <div class="conferences__actions">
     <button class="conferences__button" type="button" [disabled]="busy()" [attr.aria-pressed]="!archived()" (click)="show(false)">Активные</button>
@@ -107,7 +106,6 @@
         </div>
       </header>
       @if (busy()) { <span class="conferences__spinner" role="status" aria-label="Выполняется операция"></span> }
-      @if (error()) { <p class="conferences__error" role="alert">{{ error() }}</p> }
       <form id="conference-paper-form" #paperForm="ngForm" (ngSubmit)="!saveBlocked && save(editor, form, item)">
         <fieldset class="conferences__group" [disabled]="busy() || !canWrite() || item.archived">
           <legend>Регистрация и доклад</legend>
@@ -169,7 +167,12 @@
           <legend>Стоимость</legend>
           <div class="conferences__grid conferences__cost-fields">
             @for (field of fields; track field[0]) {
-              <label>{{ field[1] }} <input type="number" min="0" max="1000000000" step="any" [name]="field[0]" [(ngModel)]="form.costs[field[0]]"></label>
+              @let key = field[0];
+              <label>{{ field[1] }}
+                <input type="number" min="0" max="1000000000" step="any" [name]="key" [(ngModel)]="form.costs[key]"
+                       (focus)="form.costs[key] === 0 && (form.costs[key] = null)"
+                       (blur)="form.costs[key] = form.costs[key] ?? 0">
+              </label>
             }
           </div>
         </fieldset>
@@ -184,7 +187,7 @@
         </div>
       </form>
       <dialog #clientPicker class="conferences__dialog conferences__client-picker"
-              [style.--picker-rows]="pageSize" aria-labelledby="conference-client-title" (cancel)="cancelPaper($event)" (close)="error.set('')"
+              [style.--picker-rows]="pageSize" aria-labelledby="conference-client-title" (cancel)="cancelPaper($event)"
               (pointerdown)="pickerPointerDown($event, clientPicker)" (click)="pickerBackdropClick($event, clientPicker)">
         <header class="conferences__picker-header">
           <div class="conferences__picker-title">
@@ -197,7 +200,6 @@
           <button class="conferences__button" [disabled]="busy()">Найти</button>
         </form>
         @if (busy()) { <span class="conferences__spinner" role="status" aria-label="Поиск клиентов"></span> }
-        @if (error()) { <p class="conferences__error" role="alert">{{ error() }}</p> }
         </header>
         <div class="conferences__table">
           <table aria-labelledby="conference-client-title" [attr.aria-busy]="busy()">
@@ -220,7 +222,7 @@
                   <td>{{ client.postalCode || '—' }}</td>
                 </tr>
               } @empty {
-                @if (!busy() && !error()) { <tr><td colspan="4">Клиенты не найдены</td></tr> }
+                @if (!busy() && !operationFailed()) { <tr><td colspan="4">Клиенты не найдены</td></tr> }
               }
             </tbody>
           </table>
@@ -239,7 +241,9 @@
             </select>
           </label>
         </footer>
+        <app-toast-container></app-toast-container>
       </dialog>
+      <app-toast-container></app-toast-container>
     }
   </dialog>
 </section>

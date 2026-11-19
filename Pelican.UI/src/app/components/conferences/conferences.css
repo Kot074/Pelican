@@ -155,7 +155,6 @@
 
 .conferences__group legend { padding-inline: .35rem; font-weight: 600; }
 .conferences__empty { color: #666; }
-.conferences__error { color: #c82333; }
 
 .conferences__totals {
   display: grid;

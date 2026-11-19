@@ -7,6 +7,7 @@ import {firstValueFrom} from 'rxjs';
 import {ConfirmService} from '../../services/confirm.service';
 import {LoginService} from '../../services/login.service';
 import {ToastService} from '../../services/toast.service';
+import {ToastContainer} from '../common/toast/toast-container';
 
 interface Conference { id: string; name: string; archived: boolean; }
 interface Client {
@@ -31,7 +32,7 @@ interface Draft extends Omit<Details, 'costs'> {
 
 @Component({
   selector: 'app-conferences',
-  imports: [DatePipe, FormsModule, RouterLink],
+  imports: [DatePipe, FormsModule, RouterLink, ToastContainer],
   templateUrl: './conferences.html',
   styleUrls: ['./conferences.css', './conference-dialog-actions.css'],
 })
@@ -48,7 +49,7 @@ export class Conferences {
   private readonly clientEndpoint = '/consumersApi/consumers';
   protected readonly canWrite = computed(() => this.user()?.role === 'Admin');
   protected readonly busy = signal(false);
-  protected readonly error = signal('');
+  protected readonly operationFailed = signal(false);
   protected readonly archived = signal(false);
   protected readonly conferences = signal<Conference[]>([]);
   protected readonly selected = signal<Conference | null>(null);
@@ -133,7 +134,6 @@ export class Conferences {
   }
 
   protected edit(dialog: HTMLDialogElement, paper?: Paper): void {
-    this.error.set('');
     this.matches.set([]);
     this.query = '';
     this.participant = 'author';
@@ -161,7 +161,6 @@ export class Conferences {
 
   protected paperClosed(): void {
     this.draft.set(null);
-    this.error.set('');
   }
 
   protected cancelPaper(event: Event): void {
@@ -271,12 +270,13 @@ export class Conferences {
 
   private async run(action: () => Promise<void>): Promise<void> {
     if (this.busy()) return;
-    this.error.set('');
+    this.operationFailed.set(false);
     this.busy.set(true);
     try {
       await action();
     } catch (error) {
-      this.error.set(error instanceof HttpErrorResponse && typeof error.error === 'string' && error.error
+      this.operationFailed.set(true);
+      this.toast.error(error instanceof HttpErrorResponse && typeof error.error === 'string' && error.error
         ? error.error : 'Не удалось выполнить операцию. Проверьте данные и повторите попытку.');
     } finally {
       this.busy.set(false);
