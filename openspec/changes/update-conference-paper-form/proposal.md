@@ -16,4 +16,4 @@
 
 ## Impact
 
-Pelican.UI, Pelican.Proxy, тесты Proxy и документация API.
+Pelican.UI, Pelican.Proxy, тесты и документация API. После приёмки обновляется каноническая версия единого образа в `pelican-container.version`.
