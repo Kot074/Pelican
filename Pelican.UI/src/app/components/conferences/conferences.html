@@ -124,12 +124,11 @@
         <fieldset class="conferences__group" [disabled]="busy() || !canWrite() || item.archived">
           <legend>Участники</legend>
           <div class="conferences__columns">
-            <div class="conferences__panel">
+            <div class="conferences__panel" [class.conferences__missing]="!form.authorId">
               <div class="conferences__group-heading">
                 <h3>Автор</h3>
                 @if (canWrite() && !item.archived) {
                   <button class="conferences__button conferences__add-icon" type="button"
-                          [class.conferences__missing]="!form.authorId"
                           [style.--fill]="form.authorId ? 'var(--accent)' : null"
                           [style.--hover]="form.authorId ? 'var(--accent-hover)' : null"
                           [attr.aria-label]="form.authorId ? 'Заменить автора' : 'Выбрать автора'"
