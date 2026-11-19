@@ -16,17 +16,17 @@ interface Client {
 }
 interface Details {
   title: string; section: string | null; pages: number; phone: string;
-  coauthors: string[]; costs: Record<string, number>; extraCopies: number[];
+  coauthors: string[]; costs: Record<string, number>; noPrintedCopy: boolean;
 }
 interface Paper {
   id: string; incomingNumber: string; authorId: string; authorName: string;
   processorName: string; receivedAt: string; details: Details;
-  pricing: {payment: number; extras: number; total: number};
+  pricing: {pageCost: number; total: number};
 }
-interface Draft extends Omit<Details, 'costs' | 'extraCopies'> {
+interface Draft extends Omit<Details, 'costs'> {
   id?: string; incomingNumber: string; authorId: string; authorName: string;
   processorName: string; receivedAt: string;
-  costs: Record<string, number | null>; extraCopies: (number | null)[];
+  costs: Record<string, number | null>; suggestedIncomingNumber?: string;
 }
 
 @Component({
@@ -74,11 +74,11 @@ export class Conferences {
   protected participant: 'author' | 'coauthor' = 'author';
 
   protected readonly fields = [
-    ['payment1', 'Оплата 1'], ['payment2', 'Оплата 2'], ['certificate', 'Справка'],
+    ['payment2', 'Страница'], ['certificate', 'Справка'],
     ['diploma', 'Диплом'], ['shipping', 'Пересылка'], ['program', 'Программа'],
     ['digital', 'Электронная версия'], ['contest', 'Участие в конкурсах'],
     ['coauthorParticipation', 'Участие соавторов'],
-    ['medal', 'Медаль'], ['agreement', 'Аннотация/договор'],
+    ['medal', 'Медаль'], ['agreement', 'Аннотация/договор'], ['sms', 'СМС'],
   ] as const;
 
   constructor() {
@@ -122,6 +122,15 @@ export class Conferences {
     this.archived.set(archived);
   }
 
+  private nextIncomingNumber(): string {
+    let maximum = 0n;
+    for (const {incomingNumber} of this.papers()) {
+      if (!/^[0-9]+$/.test(incomingNumber)) continue;
+      const number = BigInt(incomingNumber);
+      if (number > maximum) maximum = number;
+    }
+    return (maximum + 1n).toString();
+  }
 
   protected edit(dialog: HTMLDialogElement, paper?: Paper): void {
     this.error.set('');
@@ -129,13 +138,15 @@ export class Conferences {
     this.query = '';
     this.participant = 'author';
     const costs = Object.fromEntries(this.fields.map(([key]) => [key, paper?.details.costs[key] ?? 0]));
+    const incomingNumber = paper?.incomingNumber ?? this.nextIncomingNumber();
     this.draft.set(paper ? {
       ...paper.details, ...paper,
       coauthors: [...paper.details.coauthors], costs,
-      extraCopies: [...paper.details.extraCopies], receivedAt: this.localDate(new Date(paper.receivedAt)),
+      receivedAt: this.localDate(new Date(paper.receivedAt)),
     } : {
-      incomingNumber: '', title: '', section: '', pages: 1, phone: '', coauthors: [], costs,
-      extraCopies: [], authorId: '', authorName: '', processorName: this.processor(),
+      incomingNumber, suggestedIncomingNumber: incomingNumber,
+      title: '', section: '', pages: 1, phone: '', coauthors: [], costs, noPrintedCopy: false,
+      authorId: '', authorName: '', processorName: this.processor(),
       receivedAt: this.localDate(new Date()),
     });
     dialog.showModal();
@@ -217,15 +228,13 @@ export class Conferences {
 
   protected amounts(draft: Draft): Paper['pricing'] {
     const saved = this.papers().find(paper => paper.id === draft.id);
-    if (saved && this.fields.every(([key]) => (draft.costs[key] ?? 0) === (saved.details.costs[key] ?? 0))
-        && draft.extraCopies.length === saved.details.extraCopies.length
-        && draft.extraCopies.every((value, index) => (value ?? 0) === saved.details.extraCopies[index])) {
+    if (saved && draft.pages === saved.details.pages
+        && this.fields.every(([key]) => (draft.costs[key] ?? 0) === (saved.details.costs[key] ?? 0))) {
       return saved.pricing;
     }
-    const payment = (draft.costs['payment1'] ?? 0) * (draft.costs['payment2'] ?? 0);
-    const extras = draft.extraCopies.reduce<number>((sum, value) => sum + (value ?? 0), 0);
-    const services = this.fields.slice(2).reduce((sum, [key]) => sum + (draft.costs[key] ?? 0), 0);
-    return {payment, extras, total: payment + extras + services};
+    const pageCost = (draft.costs['payment2'] ?? 0) * (draft.pages ?? 0);
+    const services = this.fields.slice(1).reduce((sum, [key]) => sum + (draft.costs[key] ?? 0), 0);
+    return {pageCost, total: pageCost + services};
   }
 
   protected async removePaper(dialog: HTMLDialogElement, id: string, conference: Conference): Promise<void> {
@@ -242,12 +251,14 @@ export class Conferences {
 
   protected save(dialog: HTMLDialogElement, draft: Draft, item: Conference): Promise<void> {
     return this.run(async () => {
+      const incomingNumber = draft.incomingNumber.trim();
       const body = {
-        incomingNumber: draft.incomingNumber, authorId: draft.authorId, coauthors: draft.coauthors,
+        incomingNumber: incomingNumber === draft.suggestedIncomingNumber ? null : incomingNumber,
+        authorId: draft.authorId, coauthors: draft.coauthors,
         title: draft.title, section: draft.section, pages: draft.pages, phone: draft.phone,
         receivedAt: draft.receivedAt ? new Date(draft.receivedAt).toISOString() : null,
         costs: Object.fromEntries(Object.entries(draft.costs).filter(([, value]) => value !== null)),
-        extraCopies: draft.extraCopies.map(value => value ?? 0),
+        noPrintedCopy: draft.noPrintedCopy,
       };
       const path = `${this.endpoint}/${item.id}/papers`;
       const saved = await firstValueFrom(draft.id ? this.http.put<Paper>(`${path}/${draft.id}`, body)

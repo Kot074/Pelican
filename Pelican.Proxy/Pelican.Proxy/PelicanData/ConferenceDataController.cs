@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using System.Data;
+using System.Globalization;
 using System.Linq.Expressions;
+using System.Numerics;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -84,9 +86,10 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
     private async Task<IActionResult> SavePaper(Guid id, Guid? paperId, PaperInput input, CancellationToken ct)
     {
         if (!CanWrite) return StatusCode(403);
-        if (string.IsNullOrWhiteSpace(input.IncomingNumber) || string.IsNullOrWhiteSpace(input.Title)
+        var incomingNumber = input.IncomingNumber?.Trim();
+        if ((paperId.HasValue && string.IsNullOrEmpty(incomingNumber)) || string.IsNullOrWhiteSpace(input.Title)
             || !ConferenceRules.HasValidParticipants(input.AuthorId, input.Coauthors)
-            || input.Costs.Values.Concat(input.ExtraCopies).Any(value => value is < 0 or > 1_000_000_000)
+            || input.Costs.Values.Any(value => value is < 0 or > 1_000_000_000)
             || input.Costs.Keys.Any(key => !ConferencePricing.Fields.Contains(key)))
             return BadRequest("Проверьте поля доклада, участников и стоимости.");
 
@@ -125,11 +128,19 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
             database.Add(paper);
         }
 
-        paper.IncomingNumber = input.IncomingNumber.Trim();
+        if (string.IsNullOrEmpty(incomingNumber))
+        {
+            var numbers = await database.Set<ConferencePaper>().Where(item => item.ConferenceId == id)
+                .Select(item => item.IncomingNumber).ToListAsync(ct);
+            incomingNumber = ConferenceRules.NextIncomingNumber(numbers);
+            if (incomingNumber.Length > 150) return Conflict("Не удалось назначить следующий входящий номер.");
+        }
+
+        paper.IncomingNumber = incomingNumber;
         paper.ReceivedAt = ConferenceRules.ReceivedAt(input.ReceivedAt, paperId.HasValue ? paper.ReceivedAt : null, DateTime.UtcNow);
         var phone = input.Phone ?? author.Phones.OrderBy(item => item.Id).ElementAtOrDefault(author.PrimaryPhoneIndex)?.Number ?? "";
         paper.Details = JsonSerializer.Serialize(new PaperDetails(input.Title.Trim(), input.Section, input.Pages, phone,
-            input.Coauthors, input.Costs, input.ExtraCopies), JsonOptions);
+            input.Coauthors, input.Costs, input.NoPrintedCopy), JsonOptions);
         try
         {
             await database.SaveChangesAsync(ct);
@@ -149,7 +160,8 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         {
             paper.Id, paper.IncomingNumber, paper.AuthorId, paper.AuthorName, paper.ProcessorName,
             ReceivedAt = DateTime.SpecifyKind(paper.ReceivedAt, DateTimeKind.Utc),
-            Details = details, Pricing = ConferencePricing.Calculate(details.Costs, details.ExtraCopies)
+            Details = details with { Costs = details.Costs.Where(entry => ConferencePricing.Fields.Contains(entry.Key)).ToDictionary() },
+            Pricing = ConferencePricing.Calculate(details.Costs, details.Pages)
         };
     }
 
@@ -159,31 +171,43 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
 public sealed record ConferenceName([Required, StringLength(255)] string Name);
 public sealed record ConferenceStatus(bool Archived);
 public sealed record PaperInput(
-    [Required, StringLength(150)] string IncomingNumber, Guid AuthorId, [Required, MaxLength(1000)] Guid[] Coauthors,
+    [StringLength(150)] string? IncomingNumber, Guid AuthorId, [Required, MaxLength(1000)] Guid[] Coauthors,
     [Required, StringLength(500)] string Title, [StringLength(255)] string? Section, [Range(1, int.MaxValue)] int Pages,
     [StringLength(64)] string? Phone, DateTimeOffset? ReceivedAt,
-    [Required] Dictionary<string, decimal> Costs, [Required, MaxLength(1000)] decimal[] ExtraCopies);
+    [Required] Dictionary<string, decimal> Costs, bool NoPrintedCopy);
 public sealed record PaperDetails(string Title, string? Section, int Pages, string Phone, Guid[] Coauthors,
-    Dictionary<string, decimal> Costs, decimal[] ExtraCopies);
+    Dictionary<string, decimal> Costs, bool NoPrintedCopy);
 
 public static class ConferencePricing
 {
     public static IReadOnlyList<string> Fields { get; } =
-        ["payment1", "payment2", "certificate", "diploma", "shipping", "program", "digital", "contest", "coauthorParticipation", "medal", "agreement"];
+        ["payment2", "certificate", "diploma", "shipping", "program", "digital", "contest", "coauthorParticipation", "medal", "agreement", "sms"];
 
-    public static ConferenceAmounts Calculate(IReadOnlyDictionary<string, decimal> costs, decimal[] extraCopies)
+    public static ConferenceAmounts Calculate(IReadOnlyDictionary<string, decimal> costs, int pages)
     {
-        var payment = costs.GetValueOrDefault("payment1") * costs.GetValueOrDefault("payment2");
-        var extras = extraCopies.Sum();
-        var services = Fields.Skip(2).Sum(key => costs.GetValueOrDefault(key));
-        return new(payment, extras, Math.Round(payment + extras + services, 2, MidpointRounding.AwayFromZero));
+        var pageCost = costs.GetValueOrDefault("payment2") * pages;
+        var services = Fields.Skip(1).Sum(key => costs.GetValueOrDefault(key));
+        return new(pageCost, Math.Round(pageCost + services, 2, MidpointRounding.AwayFromZero));
     }
 }
 
-public sealed record ConferenceAmounts(decimal Payment, decimal Extras, decimal Total);
+public sealed record ConferenceAmounts(decimal PageCost, decimal Total);
 
 public static class ConferenceRules
 {
+    public static string NextIncomingNumber(IEnumerable<string> incomingNumbers)
+    {
+        var maximum = BigInteger.Zero;
+        foreach (var incomingNumber in incomingNumbers)
+        {
+            if (incomingNumber.All(char.IsAsciiDigit)
+                && BigInteger.TryParse(incomingNumber, NumberStyles.None, CultureInfo.InvariantCulture, out var number))
+                maximum = BigInteger.Max(maximum, number);
+        }
+
+        return (maximum + BigInteger.One).ToString(CultureInfo.InvariantCulture);
+    }
+
     public static IQueryable<ConsumerEntity> SelectParticipants(IQueryable<ConsumerEntity> consumers, Guid[] participants)
     {
         // Use scalar GUID parameters: the MySQL provider loses type mappings for GUID collections.

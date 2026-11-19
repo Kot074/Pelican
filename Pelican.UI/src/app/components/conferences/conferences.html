@@ -111,6 +111,10 @@
             <label>Секция <input name="section" [(ngModel)]="form.section" maxlength="255"></label>
             <label>Дата получения <input type="datetime-local" step="1" name="date" [(ngModel)]="form.receivedAt"></label>
           </div>
+          <label class="conferences__checkbox">
+            <input type="checkbox" name="noPrintedCopy" [(ngModel)]="form.noPrintedCopy">
+            Печатный вариант не требуется
+          </label>
         </fieldset>
         <fieldset class="conferences__group" [disabled]="busy() || !canWrite() || item.archived">
           <legend>Участники</legend>
@@ -151,44 +155,16 @@
         </fieldset>
         <fieldset class="conferences__group" [disabled]="busy() || !canWrite() || item.archived">
           <legend>Стоимость</legend>
-          <div class="conferences__columns conferences__costs">
-            <div class="conferences__grid conferences__cost-fields">
-              @for (field of fields; track field[0]) {
-                <label>{{ field[1] }} <input type="number" min="0" max="1000000000" step="any" [name]="field[0]" [(ngModel)]="form.costs[field[0]]"></label>
-              }
-            </div>
-            <div class="conferences__panel">
-              <div class="conferences__group-heading">
-                <h3>Доп. экземпляры</h3>
-                @if (canWrite() && !item.archived) {
-                  <button class="conferences__button conferences__add-icon" type="button"
-                          aria-label="Добавить экземпляр" (click)="form.extraCopies.push(0)">+</button>
-                }
-              </div>
-              <ul class="conferences__list">
-                @for (cost of form.extraCopies; track $index; let index = $index) {
-                  <li class="conferences__item-row">
-                    <label class="conferences__copy-label">
-                      <span>{{ index + 1 }}</span>
-                      <input type="number" min="0" max="1000000000" step="any" [name]="'extra' + index"
-                             [attr.aria-label]="'Стоимость экземпляра ' + (index + 1)" [(ngModel)]="form.extraCopies[index]">
-                    </label>
-                    @if (canWrite() && !item.archived) {
-                      <button class="btn-delete-new conferences__remove-icon" type="button"
-                              [attr.aria-label]="'Удалить экземпляр ' + (index + 1)"
-                              (click)="form.extraCopies.splice(index, 1)">−</button>
-                    }
-                  </li>
-                }
-              </ul>
-            </div>
+          <div class="conferences__grid conferences__cost-fields">
+            @for (field of fields; track field[0]) {
+              <label>{{ field[1] }} <input type="number" min="0" max="1000000000" step="any" [name]="field[0]" [(ngModel)]="form.costs[field[0]]"></label>
+            }
           </div>
         </fieldset>
         @let totals = amounts(form);
         <div class="conferences__columns">
           <dl class="conferences__totals">
-            <dt>Промежуточный расчёт по оплате</dt><dd>{{ formatMoney(totals.payment) }}</dd>
-            <dt>Сумма за дополнительные экземпляры</dt><dd>{{ formatMoney(totals.extras) }}</dd>
+            <dt>Стоимость страниц</dt><dd>{{ formatMoney(totals.pageCost) }}</dd>
           </dl>
           <dl class="conferences__totals">
             <dt>Общая сумма</dt><dd>{{ formatMoney(totals.total) }}</dd>

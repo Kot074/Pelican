@@ -6,25 +6,35 @@ namespace Pelican.Proxy.Tests;
 public sealed class ConferencePricingTests
 {
     [Fact]
-    public void EmptyCostsAndCopiesAreZero()
+    public void EmptyCostsAreZero()
     {
-        Assert.Equal(new ConferenceAmounts(0m, 0m, 0m), ConferencePricing.Calculate(new Dictionary<string, decimal>(), []));
+        Assert.Equal(new ConferenceAmounts(0m, 0m), ConferencePricing.Calculate(new Dictionary<string, decimal>(), 3));
     }
 
     [Fact]
-    public void CalculatesProductServicesAndCopiesThenRoundsTotal()
+    public void MultipliesPageRateByPageCountAndAddsServicesIncludingSms()
     {
         var costs = new Dictionary<string, decimal>
         {
-            ["payment1"] = 1.005m, ["payment2"] = 3m, ["certificate"] = 2m, ["shipping"] = 4m, ["coauthorParticipation"] = 5m
+            ["payment1"] = 99m, ["payment2"] = 1.005m, ["certificate"] = 2m, ["shipping"] = 4m,
+            ["coauthorParticipation"] = 5m, ["sms"] = 3m
         };
 
-        Assert.Equal(new ConferenceAmounts(3.015m, 3m, 17.02m), ConferencePricing.Calculate(costs, [1m, 2m]));
+        Assert.Equal(new ConferenceAmounts(3.015m, 17.02m), ConferencePricing.Calculate(costs, 3));
     }
 }
 
 public sealed class ConferenceRulesTests
 {
+    [Fact]
+    public void IncomingNumberStartsAtOneAndAdvancesPastLargestNumericNumber()
+    {
+        Assert.Equal("1", ConferenceRules.NextIncomingNumber([]));
+        Assert.Equal("2", ConferenceRules.NextIncomingNumber(["1"]));
+        Assert.Equal("13", ConferenceRules.NextIncomingNumber(["9", "12", "002", "99-А", "-10"]));
+        Assert.Equal("9007199254740994", ConferenceRules.NextIncomingNumber(["9007199254740993"]));
+    }
+
     [Fact]
     public void OnlyActiveConferencesAllowChangesToPapers()
     {
