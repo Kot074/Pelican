@@ -49,13 +49,33 @@
                 [disabled]="busy()" (click)="edit(editor)">Добавить</button>
       }
     </form>
-    <ul class="conferences__list">
-      @for (paper of filteredPapers(); track paper.id) {
-        <li><button class="conferences__button" type="button" [disabled]="busy()" (click)="edit(editor, paper)">{{ paper.incomingNumber }} · {{ paper.details.title }} · {{ paper.authorName }}</button></li>
-      } @empty {
-        <li class="conferences__empty">{{ papers().length ? 'Доклады не найдены' : 'Докладов нет' }}</li>
-      }
-    </ul>
+    <div class="conferences__table">
+      <table aria-label="Доклады конференции">
+        <thead>
+          <tr>
+            <th scope="col">Вх. номер</th>
+            <th scope="col">Название</th>
+            <th scope="col">Автор</th>
+            <th scope="col">Дата приема</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (paper of filteredPapers(); track paper.id) {
+            <tr [class.conferences__row]="!busy()" (click)="!busy() && edit(editor, paper)">
+              <td>{{ paper.incomingNumber }}</td>
+              <td>
+                <button class="conferences__row-button" type="button" aria-haspopup="dialog"
+                        [disabled]="busy()">{{ paper.details.title }}</button>
+              </td>
+              <td>{{ shortAuthorName(paper.authorName) }}</td>
+              <td><time [attr.datetime]="paper.receivedAt">{{ paper.receivedAt | date:'dd.MM.yyyy' }}</time></td>
+            </tr>
+          } @empty {
+            <tr><td class="conferences__empty" colspan="4">{{ papers().length ? 'Доклады не найдены' : 'Докладов нет' }}</td></tr>
+          }
+        </tbody>
+      </table>
+    </div>
   }
   <dialog #editor class="conferences__dialog" aria-labelledby="conference-paper-title"
           [attr.aria-busy]="busy()" (cancel)="cancelPaper($event)" (close)="paperClosed()">
@@ -191,7 +211,7 @@
         @if (busy()) { <span class="conferences__spinner" role="status" aria-label="Поиск клиентов"></span> }
         @if (error()) { <p class="conferences__error" role="alert">{{ error() }}</p> }
         </header>
-        <div class="conferences__client-table">
+        <div class="conferences__table">
           <table aria-labelledby="conference-client-title" [attr.aria-busy]="busy()">
             <thead>
               <tr><th scope="col">ФИО</th><th scope="col">Номер телефона</th><th scope="col">Город</th><th scope="col">Индекс</th></tr>
@@ -200,10 +220,10 @@
               @for (client of matches(); track client.id) {
                 @let selectedRole = form.authorId === client.id ? 'Автор' : form.coauthors.includes(client.id) ? 'Соавтор' : '';
                 @let unavailable = busy() || (participant === 'coauthor' && (form.authorId === client.id || form.coauthors.includes(client.id)));
-                <tr [class.conferences__client-row]="!unavailable" [class.conferences__client-row--selected]="selectedRole"
+                  <tr [class.conferences__row]="!unavailable" [class.conferences__row--selected]="selectedRole"
                     (click)="!unavailable && choose(clientPicker, client, form)">
                   <td>
-                    <button class="conferences__client-name" type="button" [disabled]="unavailable"
+                      <button class="conferences__row-button" type="button" [disabled]="unavailable"
                             [attr.aria-label]="'Выбрать ' + fullName(client)">{{ fullName(client) }}</button>
                     @if (selectedRole) { <span class="conferences__client-role">{{ selectedRole }}</span> }
                   </td>

@@ -1,3 +1,4 @@
+import {DatePipe} from '@angular/common';
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {Component, computed, inject, signal} from '@angular/core';
 import {FormsModule} from '@angular/forms';
@@ -30,7 +31,7 @@ interface Draft extends Omit<Details, 'costs' | 'extraCopies'> {
 
 @Component({
   selector: 'app-conferences',
-  imports: [FormsModule, RouterLink],
+  imports: [DatePipe, FormsModule, RouterLink],
   templateUrl: './conferences.html',
   styleUrl: './conferences.css',
 })
@@ -56,7 +57,8 @@ export class Conferences {
   protected readonly filteredPapers = computed(() => {
     const query = this.paperQuery();
     const papers = this.papers();
-    return query ? papers.filter(paper => [paper.incomingNumber, paper.details.title, paper.authorName]
+    return query ? papers.filter(paper => [paper.incomingNumber, paper.details.title, paper.authorName,
+      this.shortAuthorName(paper.authorName)]
       .some(value => value.toLowerCase().includes(query))) : papers;
   });
   protected readonly draft = signal<Draft | null>(null);
@@ -274,10 +276,18 @@ export class Conferences {
     return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
   }
 
+  protected shortAuthorName(fullName: string): string {
+    const [lastName, firstName, patronymic] = fullName.trim().split(/\s+/);
+    return this.shortName(lastName, firstName, patronymic);
+  }
+
   private processor(): string {
     const user = this.user();
-    if (!user) return '';
-    const initials = [user.name, user.patronymic].filter(Boolean).map(value => value[0] + '.').join('');
-    return [user.lastName, initials].filter(Boolean).join(' ');
+    return user ? this.shortName(user.lastName, user.name, user.patronymic) : '';
+  }
+
+  private shortName(lastName: string, firstName?: string, patronymic?: string): string {
+    const initials = [firstName, patronymic].flatMap(name => name ? [name[0] + '.'] : []).join('');
+    return [lastName, initials].filter(Boolean).join(' ');
   }
 }

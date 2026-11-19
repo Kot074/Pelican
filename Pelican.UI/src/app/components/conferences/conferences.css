@@ -155,7 +155,6 @@
   margin: 0;
 }
 
-.conferences__client-table th { background: #f5f7fa; }
 .conferences__totals, .conferences__panel {
   padding: .5rem .75rem;
   border-radius: 8px;
@@ -229,6 +228,7 @@
 
 .conferences__group-heading h3 { margin: 0; }
 .conferences__client-picker {
+  --table-wrap: nowrap;
   --picker-chrome: 12rem;
   --picker-row-height: clamp(1.25rem, calc((100dvh - 1rem - var(--picker-chrome)) / 11), 2.5rem);
   width: min(68rem, calc(100% - 2rem));
@@ -269,20 +269,27 @@
   background: #218838;
 }
 
-.conferences__client-table table {
+.conferences__table { overflow: auto; }
+
+.conferences__table table {
   width: 100%;
   border-collapse: collapse;
-  text-align: start;
 }
 
-.conferences__client-table :is(th, td) {
+.conferences__table :is(th, td) {
   padding: 0 .5rem;
   border-bottom: 1px solid var(--border);
   text-align: start;
-  white-space: nowrap;
-  height: var(--picker-row-height);
+  white-space: var(--table-wrap, normal);
+  height: var(--picker-row-height, 2.5rem);
   box-sizing: border-box;
   line-height: 1.2;
+}
+
+.conferences__table th {
+  position: sticky;
+  top: 0;
+  background: #f5f7fa;
 }
 
 @media (max-width: 480px) {
@@ -295,10 +302,10 @@
   margin-block: .375rem;
 }
 .conferences__client-search label, .conferences__paper-search input { flex: 1; }
-.conferences__client-row { cursor: pointer; }
-.conferences__client-row:hover, .conferences__client-row:focus-within { background: #edf5ff; }
+.conferences__row { cursor: pointer; }
+.conferences__row:hover, .conferences__row:focus-within { background: #edf5ff; }
 
-.conferences__client-name {
+.conferences__row-button {
   padding: 0;
   border: 0;
   background: transparent;
@@ -331,9 +338,6 @@
   font-size: 1.5rem;
   cursor: pointer;
 }
-
-.conferences__client-table { overflow: auto; }
-.conferences__client-table th { position: sticky; top: 0; }
 
 .conferences__picker-footer {
   display: grid;
@@ -368,9 +372,9 @@
   .conferences__client-picker { --picker-chrome: 13rem; }
 }
 
-.conferences__client-row--selected { background: #e1efff; }
-.conferences__client-row--selected td:first-child { box-shadow: inset 3px 0 var(--accent); }
-.conferences__client-row--selected .conferences__client-name { font-weight: 600; }
+.conferences__row--selected { background: #e1efff; }
+.conferences__row--selected td:first-child { box-shadow: inset 3px 0 var(--accent); }
+.conferences__row--selected .conferences__row-button { font-weight: 600; }
 
 .conferences__client-role {
   margin-inline-start: .5rem;
