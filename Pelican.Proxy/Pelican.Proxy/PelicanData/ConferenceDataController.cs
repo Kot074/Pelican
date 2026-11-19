@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Data;
+using System.Linq.Expressions;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -105,8 +106,8 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         if (paper is null) return NotFound();
 
         var participants = input.Coauthors.Append(input.AuthorId).ToArray();
-        var cards = await database.Set<ConsumerEntity>().AsNoTracking().Include(card => card.Phones)
-            .Where(card => participants.Contains(card.Id)).ToListAsync(ct);
+        var cards = await ConferenceRules.SelectParticipants(database.Set<ConsumerEntity>(), participants)
+            .AsNoTracking().Include(card => card.Phones).ToListAsync(ct);
         if (cards.Count != participants.Length) return BadRequest("Участник отсутствует в справочнике.");
 
         var author = cards.Single(card => card.Id == input.AuthorId);
@@ -185,6 +186,20 @@ public sealed record ConferenceAmounts(decimal Payment, decimal Extras, decimal 
 
 public static class ConferenceRules
 {
+    public static IQueryable<ConsumerEntity> SelectParticipants(IQueryable<ConsumerEntity> consumers, Guid[] participants)
+    {
+        // Use scalar GUID parameters: the MySQL provider loses type mappings for GUID collections.
+        Expression<Func<ConsumerEntity, bool>> predicate = card => false;
+        foreach (var participant in participants)
+        {
+            Expression<Func<ConsumerEntity, bool>> matches = card => card.Id == participant;
+            predicate = Expression.Lambda<Func<ConsumerEntity, bool>>(
+                Expression.OrElse(predicate.Body, Expression.Invoke(matches, predicate.Parameters[0])),
+                predicate.Parameters);
+        }
+        return consumers.Where(predicate);
+    }
+
     public static ConferenceEntity Create(string name) =>
         new() { Id = Guid.NewGuid(), Name = name.Trim() };
 
