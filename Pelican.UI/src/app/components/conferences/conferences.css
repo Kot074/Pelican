@@ -139,7 +139,8 @@
   outline-offset: 2px;
 }
 
-.conferences__paper-search input:focus {
+.conferences__paper-search input:focus,
+.conferences__paper-form input:not([type="checkbox"]):focus {
   outline: none;
   border-color: var(--accent);
   box-shadow: 0 0 0 3px rgb(74 144 226 / .2);
