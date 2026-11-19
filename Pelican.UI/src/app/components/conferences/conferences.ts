@@ -33,7 +33,7 @@ interface Draft extends Omit<Details, 'costs'> {
   selector: 'app-conferences',
   imports: [DatePipe, FormsModule, RouterLink],
   templateUrl: './conferences.html',
-  styleUrl: './conferences.css',
+  styleUrls: ['./conferences.css', './conference-dialog-actions.css'],
 })
 export class Conferences {
   private readonly route = inject(ActivatedRoute);
