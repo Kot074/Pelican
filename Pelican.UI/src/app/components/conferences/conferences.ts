@@ -5,6 +5,7 @@ import {ActivatedRoute, Router, RouterLink} from '@angular/router';
 import {firstValueFrom} from 'rxjs';
 import {ConfirmService} from '../../services/confirm.service';
 import {LoginService} from '../../services/login.service';
+import {ToastService} from '../../services/toast.service';
 
 interface Conference { id: string; name: string; archived: boolean; }
 interface Client {
@@ -39,6 +40,7 @@ export class Conferences {
   protected readonly conferenceId = this.route.snapshot.paramMap.get('conferenceId');
   private readonly http = inject(HttpClient);
   private readonly confirmation = inject(ConfirmService);
+  private readonly toast = inject(ToastService);
   private readonly user = inject(LoginService).whoAmI();
   private readonly endpoint = '/conferencesApi/conferences';
   private readonly money = new Intl.NumberFormat('ru-RU', {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -225,6 +227,7 @@ export class Conferences {
       await firstValueFrom(this.http.delete(`${this.endpoint}/${conference.id}/papers/${id}`));
       this.papers.update(papers => papers.filter(paper => paper.id !== id));
       dialog.close();
+      this.toast.success('Доклад удалён');
     });
   }
 
@@ -242,6 +245,7 @@ export class Conferences {
         : this.http.post<Paper>(path, body));
       this.papers.update(papers => [saved, ...papers.filter(paper => paper.id !== saved.id)]);
       dialog.close();
+      this.toast.success(draft.id ? 'Доклад обновлён' : 'Доклад сохранён');
     });
   }
 
