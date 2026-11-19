@@ -16,6 +16,8 @@
 .conferences__header { margin-bottom: 1.5rem; }
 
 .conferences__header h1 {
+  flex: 1;
+  overflow-wrap: anywhere;
   color: #1a1a1a;
   font-size: 1.8rem;
   font-weight: 600;
@@ -288,7 +290,10 @@
 }
 
 .conferences__author-name { margin: 0 0 .5rem; }
-.conferences__client-search { flex-wrap: nowrap; }
+.conferences__client-search {
+  flex-wrap: nowrap;
+  margin-block: .375rem;
+}
 .conferences__client-search label { flex: 1; }
 .conferences__client-row { cursor: pointer; }
 .conferences__client-row:hover, .conferences__client-row:focus-within { background: #edf5ff; }
@@ -356,7 +361,6 @@
   .conferences__picker-pagination, .conferences__picker-page-size { grid-column: 1; }
 }
 
-.conferences__client-search { margin-block: .375rem; }
 .conferences__client-search :is(input, button),
 .conferences__picker-footer :is(select, button) { padding-block: .25rem; }
 
@@ -382,4 +386,8 @@
 
 .conferences .conferences__copy-label { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
 
-.conferences__paper-actions { display: flex; align-items: center; gap: .5rem; }
+.conferences__header, .conferences__paper-actions {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
