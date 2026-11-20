@@ -103,6 +103,26 @@ describe('Conference papers', () => {
     }
   });
 
+  it('finds an author whose Cyrillic surname contains a lookalike Latin letter', async () => {
+    const {fixture, host} = await openPapers([
+      {...papers[0], authorName: 'AФОНИНА Анна Ивановна'},
+      {...papers[1], details: {title: 'AФОНИНА'}},
+      {...papers[2], authorName: 'AFONINA Anna'},
+    ]);
+    vi.useFakeTimers();
+    for (const [query, expected] of [
+      ['Афонина', ['10']],
+      ['Афонина А.И.', ['10']],
+      ['AФОНИНА', ['2/10', '10']],
+      ['AFONINA', ['2/3']],
+    ] as const) {
+      typePaperQuery(host, query);
+      vi.advanceTimersByTime(500);
+      fixture.detectChanges();
+      expect(incomingNumbers(host)).toEqual(expected);
+    }
+  });
+
   it('sorts by each header and reverses the active direction on a second click', async () => {
     const {fixture, host} = await openPapers(papers);
     const headers = Array.from(host.querySelectorAll<HTMLTableCellElement>('th:has(.conferences__sort-button)'));

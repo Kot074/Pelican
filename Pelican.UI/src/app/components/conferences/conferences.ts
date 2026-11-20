@@ -28,6 +28,11 @@ interface Paper {
 type PaperColumn = 'incomingNumber' | 'title' | 'authorName' | 'receivedAt';
 type SortDirection = 'ascending' | 'descending';
 
+const LATIN_TO_CYRILLIC: Record<string, string> = {
+  a: 'а', b: 'в', c: 'с', e: 'е', h: 'н', k: 'к',
+  m: 'м', o: 'о', p: 'р', t: 'т', x: 'х', y: 'у',
+};
+
 interface Draft extends Omit<Details, 'costs'> {
   id?: string; incomingNumber: string; authorId: string; authorName: string;
   processorName: string; receivedAt: string;
@@ -79,14 +84,17 @@ export class Conferences {
   });
   protected readonly visiblePapers = computed(() => {
     const query = this.paperQuery();
+    const authorQuery = this.normalizeAuthorSearch(query);
     const papers = this.papers();
     const matching = query ? papers.filter(paper => [
       paper.incomingNumber,
       paper.details.title,
-      paper.authorName,
-      this.shortAuthorName(paper.authorName),
       this.paperDate(paper.receivedAt),
-    ].some(value => value.toLowerCase().includes(query))) : papers;
+    ].some(value => value.toLowerCase().includes(query)) ||
+      [paper.authorName, this.shortAuthorName(paper.authorName)].some(name => {
+        const lowerName = name.toLowerCase();
+        return lowerName.includes(query) || this.normalizeAuthorSearch(lowerName).includes(authorQuery);
+      })) : papers;
     const {column, direction} = this.paperSort();
     const order = direction === 'ascending' ? 1 : -1;
     return [...matching].sort((left, right) => order * this.comparePapers(left, right, column));
@@ -337,6 +345,12 @@ export class Conferences {
 
   protected paperDate(value: string): string {
     return this.datePipe.transform(value, 'dd.MM.yyyy') ?? '';
+  }
+
+  private normalizeAuthorSearch(value: string): string {
+    return /\p{Script=Cyrillic}/u.test(value)
+      ? value.replace(/[abcehkmoptxy]/g, letter => LATIN_TO_CYRILLIC[letter])
+      : value;
   }
 
   protected shortAuthorName(fullName: string): string {
