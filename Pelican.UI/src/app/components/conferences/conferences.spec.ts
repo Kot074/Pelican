@@ -277,6 +277,9 @@ describe('Conferences', () => {
     const heading = dialog.querySelector('header')!;
     const actions = dialog.querySelector('[aria-label="Действия с докладом"]')!;
     expect(heading.nextElementSibling).toBe(actions);
+    expect(buttonIn(heading, 'Сохранить доклад')).toBeTruthy();
+    expect(buttonIn(heading, 'Удалить доклад')).toBeTruthy();
+    expect(Array.from(actions.querySelectorAll('button'), button => button.textContent.trim())).toEqual(['Уведомить']);
     buttonIn(actions, 'Уведомить').click();
     http.expectOne({method: 'GET', url: endpoint + '/conference/papers/10/receipt'}).flush({operations: [
       {insert: 'Биология <пример>', attributes: {bold: true, font: 'times'}}, {insert: '\n', attributes: {table: 'row-1'}},

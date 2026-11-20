@@ -130,16 +130,6 @@
         <h2 id="conference-paper-title">{{ form.id ? 'Доклад' : 'Новый доклад' }}</h2>
         <div class="conferences__paper-heading-meta">
           <span class="conferences__panel">Обработал: {{ form.processorName }}</span>
-          <button class="conferences__picker-close" type="button" title="Закрыть" aria-label="Закрыть"
-                  [disabled]="busy()" (click)="editor.close()">✕</button>
-        </div>
-      </header>
-      @if (form.id || (canWrite() && !item.archived)) {
-        <div class="conferences__paper-actions" role="group" aria-label="Действия с докладом">
-          @if (form.id; as paperId) {
-            <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy()"
-                    (click)="receiptPreview.open(item.id, paperId)">Уведомить</button>
-          }
           @if (canWrite() && !item.archived) {
             @if (form.id; as id) {
               <button class="conferences__picker-close conferences__picker-close--delete" type="button"
@@ -155,6 +145,14 @@
                       title="Сохранить доклад" aria-label="Сохранить доклад" [disabled]="saveBlocked">💾</button>
             </span>
           }
+          <button class="conferences__picker-close" type="button" title="Закрыть" aria-label="Закрыть"
+                  [disabled]="busy()" (click)="editor.close()">✕</button>
+        </div>
+      </header>
+      @if (form.id; as paperId) {
+        <div class="conferences__paper-actions" role="group" aria-label="Действия с докладом">
+          <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy()"
+                  (click)="receiptPreview.open(item.id, paperId)">Уведомить</button>
         </div>
       }
       @if (busy()) { <span class="conferences__spinner" role="status" aria-label="Выполняется операция"></span> }
