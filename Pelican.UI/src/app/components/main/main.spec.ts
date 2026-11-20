@@ -3,7 +3,7 @@ import {TestBed} from '@angular/core/testing';
 import {provideRouter, Router} from '@angular/router';
 import {RouterTestingHarness} from '@angular/router/testing';
 import {of} from 'rxjs';
-import {beforeEach, describe, expect, it} from 'vitest';
+import {beforeEach, describe, expect, it, vi} from 'vitest';
 import {routes} from '../../app.routes';
 import {HealthCheckService} from '../../services/health-check.service';
 import {LoginService} from '../../services/login.service';
@@ -80,5 +80,19 @@ describe('Administration navigation', () => {
     const harness = await RouterTestingHarness.create('/templates');
     expect(TestBed.inject(Router).url).toBe('/banners');
     expect(harness.routeNativeElement?.querySelector('.menu__administration')).toBeNull();
+  });
+
+  it('opens the paper receipt dialog from the templates page', async () => {
+    const harness = await RouterTestingHarness.create('/templates');
+    const page = harness.routeNativeElement!.querySelector('.content')!;
+    const button = page.querySelector<HTMLButtonElement>('.page-actions__button')!;
+    const dialog = page.querySelector('dialog')!;
+    dialog.showModal = vi.fn(() => { dialog.open = true; });
+
+    expect(button.textContent.trim()).toBe('Прием доклада');
+    expect(dialog.open).toBe(false);
+    button.click();
+    expect(dialog.open).toBe(true);
+    expect(dialog.querySelector('h2')?.textContent).toBe('Прием доклада');
   });
 });

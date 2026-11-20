@@ -1,1 +1,12 @@
 <h1 class="templates__title">Шаблоны</h1>
+<div class="page-actions">
+  <button class="page-actions__button" type="button" aria-haspopup="dialog"
+          (click)="receiptDialog.showModal()">Прием доклада</button>
+</div>
+
+<dialog #receiptDialog class="templates__dialog" aria-labelledby="receipt-title">
+  <h2 id="receipt-title">Прием доклада</h2>
+  <form method="dialog">
+    <button type="submit" class="templates__close">Закрыть</button>
+  </form>
+</dialog>

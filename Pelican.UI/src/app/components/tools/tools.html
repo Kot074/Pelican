@@ -3,14 +3,14 @@
     <h2>Инструменты</h2>
   </div>
 
-  <div class="tools-grid">
+  <div class="page-actions">
     <input #ribFileInput class="file-input" type="file" accept=".pdf,application/pdf" (change)="onRibFileSelected($event)">
-    <button class="tool-btn" [disabled]="isUploading()" (click)="selectRibFile(ribFileInput)">
+    <button class="page-actions__button" [disabled]="isUploading()" (click)="selectRibFile(ribFileInput)">
       {{ isUploading() ? 'Загрузка РИБ…' : 'Замена РИБ' }}
     </button>
-    <button class="tool-btn" type="button" aria-haspopup="dialog" (click)="openRis()">Редакционно-издательский совет</button>
-    <button class="tool-btn" type="button" aria-haspopup="dialog" (click)="openScientificCouncil()">Научный совет</button>
-    <button class="tool-btn" type="button" aria-haspopup="dialog" (click)="openOrganizingCommittee()">Орг. комитет</button>
+    <button class="page-actions__button" type="button" aria-haspopup="dialog" (click)="openRis()">Редакционно-издательский совет</button>
+    <button class="page-actions__button" type="button" aria-haspopup="dialog" (click)="openScientificCouncil()">Научный совет</button>
+    <button class="page-actions__button" type="button" aria-haspopup="dialog" (click)="openOrganizingCommittee()">Орг. комитет</button>
   </div>
 
   @if (isRisOpen()) {

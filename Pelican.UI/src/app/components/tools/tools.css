@@ -1,3 +1,5 @@
+@import '../common/page-actions.css';
+
 :host {
   display: block;
   width: 100%;
@@ -8,11 +10,7 @@
 .tools-container { width: 100%; padding: 20px; }
 .header { margin-bottom: 20px; }
 .header h2 { margin: 0; color: #1a1a1a; font-size: 1.8rem; }
-.tools-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
 .file-input { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); border: 0; }
-.tool-btn { width: 100%; max-width: 480px; height: auto; padding: 10px 20px; border: 1px solid #4a90e2; border-radius: 6px; background: #4a90e2; color: #fff; cursor: pointer; font-size: 0.95rem; font-weight: 500; transition: background-color 0.2s; white-space: nowrap; }
-.tool-btn:hover:not(:disabled) { border-color: #357abd; background: #357abd; }
-.tool-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 
 .ris-modal, .sci-modal { position: fixed; inset: 0; z-index: 1900; display: flex; align-items: center; justify-content: center; padding: 1rem; background: rgba(18, 28, 38, 0.58); }
 .ris-modal__dialog, .sci-modal__dialog { display: flex; flex-direction: column; width: min(760px, 100%); max-height: min(90dvh, 900px); overflow: hidden; border-radius: 12px; background: #fff; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.24); }

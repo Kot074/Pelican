@@ -1,0 +1,32 @@
+.page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 16px;
+}
+
+.page-actions__button {
+  width: 100%;
+  max-width: 480px;
+  height: auto;
+  padding: 10px 20px;
+  border: 1px solid #4a90e2;
+  border-radius: 6px;
+  background: #4a90e2;
+  color: #fff;
+  cursor: pointer;
+  font-size: .95rem;
+  font-weight: 500;
+  transition: background-color .2s;
+  white-space: nowrap;
+}
+
+.page-actions__button:hover:not(:disabled) {
+  border-color: #357abd;
+  background: #357abd;
+}
+
+.page-actions__button:disabled {
+  opacity: .6;
+  cursor: not-allowed;
+}
