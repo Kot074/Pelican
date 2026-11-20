@@ -17,6 +17,7 @@ export class PaperReceiptPreview {
   protected readonly busy = signal(false);
   protected readonly ready = signal(false);
   protected readonly error = signal('');
+  protected readonly sendUnavailable = signal(false);
 
   async open(conferenceId: string, paperId: string): Promise<void> {
     if (this.busy()) return;
@@ -24,6 +25,7 @@ export class PaperReceiptPreview {
     this.busy.set(true);
     this.ready.set(false);
     this.error.set('');
+    this.sendUnavailable.set(false);
     this.dialog().nativeElement.showModal();
     try {
       const url = `/conferencesApi/conferences/${conferenceId}/papers/${paperId}/receipt`;

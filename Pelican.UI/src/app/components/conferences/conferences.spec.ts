@@ -274,7 +274,10 @@ describe('Conferences', () => {
     const receipt = host.querySelector<HTMLDialogElement>('dialog.paper-receipt__dialog')!;
     receipt.showModal = vi.fn(() => { receipt.open = true; });
 
-    buttonIn(dialog, 'Прием доклада').click();
+    const heading = dialog.querySelector('header')!;
+    const actions = dialog.querySelector('[aria-label="Действия с докладом"]')!;
+    expect(heading.nextElementSibling).toBe(actions);
+    buttonIn(actions, 'Уведомить').click();
     http.expectOne({method: 'GET', url: endpoint + '/conference/papers/10/receipt'}).flush({operations: [
       {insert: 'Биология <пример>', attributes: {bold: true, font: 'times'}}, {insert: '\n', attributes: {table: 'row-1'}},
       {insert: {image: 'data:image/png;base64,iVBORw0KGgo='}, attributes: {width: '240'}}, {insert: '\n'},
@@ -288,6 +291,13 @@ describe('Conferences', () => {
     expect(receipt.querySelector('table td .ql-font-times')?.textContent).toBe('Биология <пример>');
     expect(receipt.querySelector('.ql-editor img')?.getAttribute('width')).toBe('240');
     expect(receipt.querySelector('пример')).toBeNull();
+    const send = buttonIn(receipt, 'Отправить');
+    expect(send.disabled).toBe(false);
+    send.click();
+    fixture.detectChanges();
+    expect(receipt.querySelector('[role="status"]')?.textContent).toBe('Отправка пока недоступна.');
+    expect(receipt.open).toBe(true);
+    http.expectNone(() => true);
   });
 
   it('searches each column and preserves the selected sort when clearing the query', async () => {

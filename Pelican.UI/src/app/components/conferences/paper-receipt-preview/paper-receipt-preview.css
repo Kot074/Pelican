@@ -11,9 +11,9 @@
 .paper-receipt__dialog::backdrop { background: rgb(18 28 38 / 58%); }
 h2 { margin-bottom: 1rem; font-size: 1.25rem; }
 .paper-receipt__document { max-height: 65dvh; overflow: auto; font-size: 12pt; }
-form { display: flex; justify-content: end; margin-top: 1rem; }
+form { display: flex; flex-wrap: wrap; justify-content: end; gap: .5rem; margin-top: 1rem; }
 
-.paper-receipt__close {
+.paper-receipt__close, .paper-receipt__send {
   padding: .5rem .75rem;
   border: 1px solid #aeb9c4;
   border-radius: 6px;
@@ -23,7 +23,10 @@ form { display: flex; justify-content: end; margin-top: 1rem; }
   cursor: pointer;
 }
 
-.paper-receipt__close:disabled { opacity: .55; cursor: default; }
+.paper-receipt__send { border-color: #2365a6; background: #2365a6; color: #fff; }
+.paper-receipt__send:hover:enabled { background: #194e85; }
+.paper-receipt__close:disabled, .paper-receipt__send:disabled { opacity: .55; cursor: default; }
+.paper-receipt__status { margin-top: .5rem; text-align: end; }
 
 .paper-receipt__spinner {
   display: block;

@@ -6,5 +6,8 @@
   <div #document class="paper-receipt__document" [hidden]="!ready()"></div>
   <form method="dialog">
     <button class="paper-receipt__close" type="submit" [disabled]="busy()">Закрыть</button>
+    <button class="paper-receipt__send" type="button" [disabled]="busy() || !ready()"
+            (click)="sendUnavailable.set(true)">Отправить</button>
   </form>
+  @if (sendUnavailable()) { <p class="paper-receipt__status" role="status">Отправка пока недоступна.</p> }
 </dialog>

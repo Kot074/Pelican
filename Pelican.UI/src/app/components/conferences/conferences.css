@@ -378,10 +378,8 @@
 
 .conferences .conferences__checkbox { display: flex; align-items: center; margin-block-start: .75rem; }
 
-.conferences__header, .conferences__paper-actions {
+.conferences__header {
   display: flex;
   align-items: center;
   gap: .5rem;
 }
-
-.conferences__paper-actions { flex-wrap: wrap; justify-content: end; }
