@@ -1,0 +1,51 @@
+.conferences__list-controls { align-items: center; }
+
+.conferences__list-search { flex: 1 1 12rem; }
+
+.conferences .conferences__list-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  color: #555;
+}
+
+.conferences__status--selected { color: #193f6b; }
+
+.conferences__list-switch input {
+  appearance: none;
+  display: inline-grid;
+  align-items: center;
+  width: 2.6rem;
+  height: 1.5rem;
+  margin: 0;
+  padding: .125rem;
+  border: 1px solid #677786;
+  border-radius: 1rem;
+  background: #677786;
+  cursor: pointer;
+}
+
+.conferences__list-switch input::before {
+  width: 1rem;
+  height: 1rem;
+  border-radius: 50%;
+  background: white;
+  content: "";
+}
+
+.conferences__list-switch input:checked {
+  justify-items: end;
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+
+.conferences__list-switch input:disabled { opacity: .55; cursor: default; }
+
+.conferences__card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}
+
+.conferences__delete-button { color: #a12727; }
+.conferences__list-dialog { width: min(30rem, calc(100% - 2rem)); }

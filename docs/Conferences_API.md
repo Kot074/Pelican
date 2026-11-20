@@ -8,11 +8,15 @@
 | GET | `/conferencesApi/conferences?archived=false` | Список по статусу |
 | GET | `/conferencesApi/conferences/{id}` | Название и статус конференции |
 | POST | `/conferencesApi/conferences` | Создание активной конференции с полем `name` |
+| PUT | `/conferencesApi/conferences/{id}` | Переименование конференции с полем `name` |
+| DELETE | `/conferencesApi/conferences/{id}` | Удаление конференции и всех её докладов |
 | PUT | `/conferencesApi/conferences/{id}/status` | Установка статуса из поля `archived` |
 | GET | `/conferencesApi/conferences/{id}/papers` | Доклады конференции |
 | POST | `/conferencesApi/conferences/{id}/papers` | Создание доклада |
 | PUT | `/conferencesApi/conferences/{id}/papers/{paperId}` | Редактирование доклада |
 | DELETE | `/conferencesApi/conferences/{id}/papers/{paperId}` | Удаление доклада активной конференции |
+
+Переименование и удаление доступны администратору для активных и архивных конференций. Имя после удаления пробелов по краям должно быть непустым, длина входного значения ограничена 255 символами. Обе операции возвращают HTTP 204 при успехе, HTTP 403 при отсутствии права записи и HTTP 404, если конференция не существует. Удаление конференции каскадно удаляет доклады этой конференции.
 
 Тело запроса записи доклада содержит `incomingNumber`, `authorId`, `coauthors` (массив GUID), `title`, `section`, `pages`, `phone`, `receivedAt` (ISO 8601 с часовым поясом), `costs` (словарь чисел) и `noPrintedCopy` (признак «Печатный вариант не требуется», по умолчанию `false`). При создании пустой или отсутствующий `incomingNumber` назначается сервером: максимальный положительный целочисленный номер выбранной конференции плюс один, либо `1`, если таких номеров нет. При редактировании номер необходимо передать. Справочник участников доступен через `/consumersApi/consumers/page` и карточку клиента по GUID.
 

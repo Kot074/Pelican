@@ -15,6 +15,10 @@ conferences.MapGet("", (HttpContext context, IHttpClientFactory clients) => Forw
 conferences.MapGet("/{id:guid}", (HttpContext context, IHttpClientFactory clients, Guid id) =>
     Forward(context, clients, $"/{id}"));
 conferences.MapPost("", (HttpContext context, IHttpClientFactory clients) => Forward(context, clients, ""));
+conferences.MapPut("/{id:guid}", (HttpContext context, IHttpClientFactory clients, Guid id) =>
+    Forward(context, clients, $"/{id}"));
+conferences.MapDelete("/{id:guid}", (HttpContext context, IHttpClientFactory clients, Guid id) =>
+    Forward(context, clients, $"/{id}"));
 conferences.MapPut("/{id:guid}/status", (HttpContext context, IHttpClientFactory clients, Guid id) =>
     Forward(context, clients, $"/{id}/status"));
 conferences.MapGet("/{id:guid}/papers", (HttpContext context, IHttpClientFactory clients, Guid id) =>

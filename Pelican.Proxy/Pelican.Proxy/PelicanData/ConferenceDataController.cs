@@ -49,6 +49,28 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         return count == 0 ? NotFound() : NoContent();
     }
 
+    [HttpPut("{id:guid}")]
+    public async Task<IActionResult> Rename(Guid id, ConferenceName input, CancellationToken ct)
+    {
+        if (!CanWrite) return StatusCode(403);
+        if (string.IsNullOrWhiteSpace(input.Name)) return BadRequest();
+        var name = input.Name.Trim();
+        var count = await database.Set<ConferenceEntity>().Where(item => item.Id == id)
+            .ExecuteUpdateAsync(update => update.SetProperty(item => item.Name, name), ct);
+        return count == 0 ? NotFound() : NoContent();
+    }
+
+    [HttpDelete("{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        if (!CanWrite) return StatusCode(403);
+
+        // The foreign key cascades to the papers. Older MySQL versions require DELETE without a table alias.
+        var count = await database.Database.ExecuteSqlInterpolatedAsync(
+            $"DELETE FROM pelican_conferences WHERE Id = {id}", ct);
+        return count == 0 ? NotFound() : NoContent();
+    }
+
     [HttpGet("{id:guid}/papers")]
     public async Task<IActionResult> Papers(Guid id, CancellationToken ct)
     {

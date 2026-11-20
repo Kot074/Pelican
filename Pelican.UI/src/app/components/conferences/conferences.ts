@@ -44,7 +44,7 @@ interface Draft extends Omit<Details, 'costs'> {
   imports: [FormsModule, RouterLink, ToastContainer],
   providers: [DatePipe],
   templateUrl: './conferences.html',
-  styleUrls: ['./conferences.css', './conference-dialog-actions.css'],
+  styleUrls: ['./conferences.css', './conference-dialog-actions.css', './conference-list.css'],
 })
 export class Conferences {
   private readonly route = inject(ActivatedRoute);
@@ -63,6 +63,15 @@ export class Conferences {
   protected readonly operationFailed = signal(false);
   protected readonly archived = signal(false);
   protected readonly conferences = signal<Conference[]>([]);
+  protected readonly conferenceSearchInput = new Subject<string>();
+  private readonly conferenceQuery = toSignal(this.conferenceSearchInput.pipe(
+    debounceTime(500),
+    map(value => value.trim().toLowerCase()),
+  ), {initialValue: ''});
+  protected readonly visibleConferences = computed(() => {
+    const query = this.conferenceQuery();
+    return this.conferences().filter(conference => conference.name.toLowerCase().includes(query));
+  });
   protected readonly selected = signal<Conference | null>(null);
   protected readonly papers = signal<Paper[]>([]);
   protected readonly paperSearchInput = new Subject<string>();
@@ -107,7 +116,8 @@ export class Conferences {
   protected pageSize = 10;
   private pickerBackdropPressed = false;
   private activeQuery = '';
-  protected name = '';
+  protected conferenceName = '';
+  protected editingConference: Conference | null = null;
   protected query = '';
   protected participant: 'author' | 'coauthor' = 'author';
 
@@ -136,15 +146,52 @@ export class Conferences {
     }
   }
 
-  protected show(archived: boolean): Promise<void> {
+  private show(archived: boolean): Promise<void> {
     return this.run(() => this.loadList(archived));
   }
 
-  protected create(): Promise<void> {
+  protected switchConferenceList(toggle: HTMLInputElement): void {
+    const archived = toggle.checked;
+    toggle.checked = this.archived();
+    void this.show(archived);
+  }
+
+  protected openConferenceForm(dialog: HTMLDialogElement, item?: Conference): void {
+    this.editingConference = item ?? null;
+    this.conferenceName = item?.name ?? '';
+    dialog.showModal();
+  }
+
+  protected saveConference(dialog: HTMLDialogElement): Promise<void> {
+    const name = this.conferenceName.trim();
+    if (!name) return Promise.resolve();
+    const editing = this.editingConference;
     return this.run(async () => {
-      const item = await firstValueFrom(this.http.post<Conference>(this.endpoint, {name: this.name.trim()}));
-      this.name = '';
+      if (editing) {
+        await firstValueFrom(this.http.put(`${this.endpoint}/${editing.id}`, {name}));
+        this.conferences.update(items => items.map(item => item.id === editing.id ? {...item, name} : item)
+          .sort((left, right) => this.textOrder.compare(left.name, right.name)));
+        dialog.close();
+        this.toast.success('Название конференции обновлено');
+        return;
+      }
+      const item = await firstValueFrom(this.http.post<Conference>(this.endpoint, {name}));
+      dialog.close();
       await this.router.navigate(['/conferences', item.id]);
+    });
+  }
+
+  protected async deleteConference(item: Conference): Promise<void> {
+    const confirmed = await this.confirmation.open(
+      `Удалить конференцию «${item.name}» и все её доклады? Восстановить их будет невозможно.`,
+      {title: 'Удаление конференции', confirmText: 'Удалить'},
+    );
+    if (!confirmed) return;
+
+    await this.run(async () => {
+      await firstValueFrom(this.http.delete(`${this.endpoint}/${item.id}`));
+      this.conferences.update(items => items.filter(conference => conference.id !== item.id));
+      this.toast.success('Конференция удалена');
     });
   }
 

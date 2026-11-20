@@ -1,22 +1,30 @@
 import {provideHttpClient} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {TestBed} from '@angular/core/testing';
-import {ActivatedRoute, convertToParamMap, provideRouter} from '@angular/router';
+import {ActivatedRoute, convertToParamMap, ParamMap, provideRouter, Router} from '@angular/router';
 import {beforeEach, afterEach, describe, expect, it, vi} from 'vitest';
+import {ConfirmService} from '../../services/confirm.service';
 import {LoginService} from '../../services/login.service';
 import {Conferences} from './conferences';
 
-describe('Conference papers', () => {
+describe('Conferences', () => {
   let http: HttpTestingController;
+  let routeParams: ParamMap;
+  const endpoint = '/conferencesApi/conferences';
+  const firstConference = {id: 'first', name: 'Научная конференция', archived: false};
+  const secondConference = {id: 'second', name: 'Форум', archived: false};
 
   beforeEach(() => {
+    routeParams = convertToParamMap({conferenceId: 'conference'});
     TestBed.configureTestingModule({
       imports: [Conferences],
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
         provideRouter([]),
-        {provide: ActivatedRoute, useValue: {snapshot: {paramMap: convertToParamMap({conferenceId: 'conference'})}}},
+        {provide: ActivatedRoute, useFactory: () => ({
+          snapshot: {paramMap: routeParams, queryParamMap: convertToParamMap({})},
+        })},
         {provide: LoginService, useValue: {whoAmI: () => () => ({role: 'Admin'})}},
       ],
     });
@@ -26,6 +34,107 @@ describe('Conference papers', () => {
   afterEach(() => {
     vi.useRealTimers();
     http.verify();
+  });
+
+  async function openConferenceList() {
+    routeParams = convertToParamMap({});
+    const fixture = TestBed.createComponent(Conferences);
+    const host: HTMLElement = fixture.nativeElement;
+    http.expectOne(endpoint + '?archived=false').flush([firstConference, secondConference]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return {fixture, host};
+  }
+
+  function conferenceNames(host: HTMLElement): string[] {
+    return Array.from(host.querySelectorAll('.conferences__title'), link => link.textContent.trim());
+  }
+
+  function buttonIn(parent: ParentNode, label: string): HTMLButtonElement {
+    return Array.from(parent.querySelectorAll('button')).find(button => button.textContent.trim() === label)!;
+  }
+
+  it('switches between active and archived conferences while retaining the search', async () => {
+    const {fixture, host} = await openConferenceList();
+    const search = host.querySelector<HTMLInputElement>('input[aria-label="Поиск конференций"]')!;
+    expect(conferenceNames(host)).toEqual([firstConference.name, secondConference.name]);
+    vi.useFakeTimers();
+    search.value = 'НАУЧ';
+    search.dispatchEvent(new Event('input', {bubbles: true}));
+    vi.advanceTimersByTime(500);
+    fixture.detectChanges();
+    expect(conferenceNames(host)).toEqual([firstConference.name]);
+    vi.useRealTimers();
+
+    const statusSwitch = host.querySelector<HTMLInputElement>('[role="switch"]')!;
+    statusSwitch.click();
+    http.expectOne(endpoint + '?archived=true').flush([
+      {id: 'archived', name: 'Научный семинар', archived: true}, {...secondConference, archived: true},
+    ]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(statusSwitch.checked).toBe(true);
+    expect(search.value).toBe('НАУЧ');
+    expect(conferenceNames(host)).toEqual(['Научный семинар']);
+  });
+
+  it('opens the name form on request and submits creation and renaming', async () => {
+    const {fixture, host} = await openConferenceList();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const dialog = host.querySelector<HTMLDialogElement>('.conferences__list-dialog')!;
+    dialog.showModal = vi.fn(() => { dialog.open = true; });
+    dialog.close = vi.fn(() => { dialog.open = false; });
+    const input = dialog.querySelector<HTMLInputElement>('input')!;
+    const form = dialog.querySelector('form')!;
+    const submitName = (name: string) => {
+      input.value = name;
+      input.dispatchEvent(new Event('input', {bubbles: true}));
+      form.dispatchEvent(new Event('submit', {cancelable: true}));
+    };
+
+    expect(dialog.open).toBe(false);
+    buttonIn(host.querySelector('.conferences__list-controls')!, 'Добавить').click();
+    fixture.detectChanges();
+    expect(dialog.open).toBe(true);
+    submitName('  Новая конференция ');
+    const create = http.expectOne({method: 'POST', url: endpoint});
+    expect(create.request.body).toEqual({name: 'Новая конференция'});
+    create.flush({id: 'new', name: 'Новая конференция', archived: false});
+    await fixture.whenStable();
+    expect(navigate).toHaveBeenCalledWith(['/conferences', 'new']);
+
+    buttonIn(host.querySelector('.conferences__card')!, 'Переименовать').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(input.value).toBe(firstConference.name);
+    submitName('Конференция 2027');
+    const rename = http.expectOne({method: 'PUT', url: endpoint + '/first'});
+    expect(rename.request.body).toEqual({name: 'Конференция 2027'});
+    rename.flush(null, {status: 204, statusText: 'No Content'});
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(dialog.open).toBe(false);
+    expect(conferenceNames(host)).toEqual(['Конференция 2027', secondConference.name]);
+  });
+
+  it('deletes only the selected conference after confirmation', async () => {
+    const {fixture, host} = await openConferenceList();
+    const confirm = vi.spyOn(TestBed.inject(ConfirmService), 'open')
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true);
+    const remove = buttonIn(host.querySelector('.conferences__card')!, 'Удалить');
+    remove.click();
+    await Promise.resolve();
+    http.expectNone({method: 'DELETE', url: endpoint + '/first'});
+
+    remove.click();
+    await Promise.resolve();
+    expect(confirm.mock.lastCall?.[0]).toContain('и все её доклады');
+    http.expectOne({method: 'DELETE', url: endpoint + '/first'})
+      .flush(null, {status: 204, statusText: 'No Content'});
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(conferenceNames(host)).toEqual([secondConference.name]);
   });
 
   async function openPapers(papers: object[] = []) {
