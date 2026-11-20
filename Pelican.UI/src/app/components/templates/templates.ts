@@ -4,8 +4,8 @@ import Quill, {Delta, type Range} from 'quill';
 import type Table from 'quill/modules/table.js';
 import {firstValueFrom} from 'rxjs';
 import {
-  isPaperReceiptImage, PaperField, paperReceiptFonts, paperReceiptFontSizes, paperReceiptFormats, PaperReceiptImage,
-  paperReceiptImageLimit, paperReceiptImageTypes, paperReceiptSizeLimit,
+  isPaperReceiptImage, PaperField, paperReceiptDefaultFontSize, paperReceiptFonts, paperReceiptFontSizes, paperReceiptFormats,
+  PaperReceiptImage, paperReceiptImageLimit, paperReceiptImageTypes, paperReceiptSizeLimit, paperReceiptTableBorders,
   setPaperReceiptContents, type PaperReceiptDocument, type PaperReceiptField,
 } from '../common/paper-receipt-document';
 
@@ -35,9 +35,14 @@ export class Templates {
   protected readonly fonts = paperReceiptFonts;
   protected readonly fontSizes = paperReceiptFontSizes;
   protected readonly selectedFont = signal('');
-  protected readonly selectedFontSize = signal('');
+  protected readonly selectedFontSize = signal(paperReceiptDefaultFontSize);
+  protected readonly selectedColor = signal('#000000');
+  protected readonly tableBorders = paperReceiptTableBorders;
+  protected readonly selectedTableBorder = signal('');
+  protected readonly preserveImageRatio = signal(true);
   protected readonly maxImageSide = 8192;
   private imageRange?: Range;
+  private imageRatio = 1;
 
   protected async openReceipt(dialog: HTMLDialogElement, toolbar: HTMLElement, editorHost: HTMLElement): Promise<void> {
     if (this.busy()) return;
@@ -47,7 +52,9 @@ export class Templates {
     this.inTable.set(false);
     this.imageSelected.set(false);
     this.selectedFont.set('');
-    this.selectedFontSize.set('');
+    this.selectedFontSize.set(paperReceiptDefaultFontSize);
+    this.selectedColor.set('#000000');
+    this.selectedTableBorder.set('');
     this.ready.set(false);
     this.busy.set(true);
     dialog.showModal();
@@ -71,7 +78,7 @@ export class Templates {
     const range = editor?.getSelection(true);
     if (!editor || !range || !this.fields().some(item => item.key === field)) return;
 
-    const {bold, italic, underline, link, font, size} = editor.getFormat(range);
+    const {bold, italic, underline, link, font, size, color} = editor.getFormat(range);
     const attributes = {
       bold: bold === true || undefined,
       italic: italic === true || undefined,
@@ -79,6 +86,7 @@ export class Templates {
       link: typeof link === 'string' ? link : undefined,
       font: typeof font === 'string' ? font : undefined,
       size: typeof size === 'string' ? size : undefined,
+      color: typeof color === 'string' ? color : undefined,
     };
     editor.updateContents(new Delta().retain(range.index).delete(range.length)
       .insert({paperField: field}, attributes), Quill.sources.USER);
@@ -97,6 +105,7 @@ export class Templates {
     editor.setSelection(editor.getIndex(line), Quill.sources.SILENT);
     table.insertTable(2, 2);
     this.inTable.set(true);
+    this.selectedTableBorder.set('');
   }
 
   protected editTable(select: HTMLSelectElement): void {
@@ -107,12 +116,31 @@ export class Templates {
     if (!editor || !range || !Object.hasOwn(tableActions, action)) return;
 
     const table = editor.getModule('table') as Table;
-    const [currentTable, row] = table.getTable(range);
-    if (!currentTable || !row) return;
+    const [, row, cell] = table.getTable(range);
+    if (!row || !cell) return;
+    const container = cell.table();
+    const border = cell.formats()['tableBorder'];
     const removeLast = (action === 'deleteRow' && row.parent.children.length === 1)
       || (action === 'deleteColumn' && row.children.length === 1);
     table[removeLast ? 'deleteTable' : tableActions[action]]();
-    this.inTable.set(Boolean(table.getTable()[0]));
+    if (border && (action === 'addRow' || action === 'addColumn')) {
+      editor.formatLine(editor.getIndex(container), container.length(), 'tableBorder', border, Quill.sources.USER);
+    }
+    const selection = editor.getSelection();
+    if (selection) this.updateSelection(editor, selection);
+  }
+
+  protected setTableBorder(value: string): void {
+    const editor = this.editor;
+    const range = editor?.getSelection(true);
+    if (!editor || !range || this.busy()) return;
+
+    const cell = (editor.getModule('table') as Table).getTable(range)[2];
+    if (!cell) return;
+
+    const container = cell.table();
+    editor.formatLine(editor.getIndex(container), container.length(), 'tableBorder', value || false, Quill.sources.USER);
+    this.selectedTableBorder.set(value);
   }
 
   protected chooseImage(): void {
@@ -159,7 +187,24 @@ export class Templates {
     const ratio = image.naturalWidth / image.naturalHeight || 1;
     widthInput.valueAsNumber = this.imageInputValue(width || height * ratio || image.naturalWidth || image.width);
     heightInput.valueAsNumber = this.imageInputValue(height || width / ratio || image.naturalHeight || image.height);
+    this.imageRatio = widthInput.valueAsNumber / heightInput.valueAsNumber;
     dialog.showModal();
+  }
+
+  protected toggleImageRatio(checked: boolean, width: HTMLInputElement, height: HTMLInputElement): void {
+    this.preserveImageRatio.set(checked);
+    if (checked && width.validity.valid && height.validity.valid) {
+      this.imageRatio = width.valueAsNumber / height.valueAsNumber;
+    }
+  }
+
+  protected syncImageDimension(input: HTMLInputElement, other: HTMLInputElement, changedWidth: boolean): void {
+    if (!this.preserveImageRatio() || !input.validity.valid) return;
+
+    const multiplier = changedWidth ? 1 / this.imageRatio : this.imageRatio;
+    const maxInput = Math.max(1, Math.min(this.maxImageSide, Math.floor(this.maxImageSide / multiplier)));
+    if (input.valueAsNumber > maxInput) input.valueAsNumber = maxInput;
+    other.valueAsNumber = this.imageInputValue(input.valueAsNumber * multiplier);
   }
 
   protected applyImageSize(dialog: HTMLDialogElement, size?: ImageSize): void {
@@ -173,7 +218,7 @@ export class Templates {
     editor.setSelection(range, Quill.sources.SILENT);
   }
 
-  protected formatTypography(format: 'font' | 'size', value: string): void {
+  protected formatTypography(format: 'font' | 'size' | 'color', value: string): void {
     const editor = this.editor;
     const range = editor?.getSelection(true);
     if (!editor || !range || this.busy()) return;
@@ -183,9 +228,28 @@ export class Templates {
   }
 
   private updateTypography(editor: Quill, range: Range): void {
-    const {font, size} = editor.getFormat(range);
+    const {font, size, color} = editor.getFormat(range);
     this.selectedFont.set(typeof font === 'string' ? font : '');
-    this.selectedFontSize.set(typeof size === 'string' ? size : '');
+    this.selectedColor.set(typeof color === 'string' ? color : '#000000');
+
+    const selectedSizes = new Set<string>();
+    if (range.length) {
+      for (const {insert, attributes} of editor.getContents(range.index, range.length).ops) {
+        const text = typeof insert === 'string' ? /[^\n]/.test(insert) : insert && 'paperField' in insert;
+        if (text) selectedSizes.add(String(attributes?.['size'] ?? paperReceiptDefaultFontSize));
+        if (selectedSizes.size > 1) break;
+      }
+    }
+    const currentSize = typeof size === 'string' ? size : paperReceiptDefaultFontSize;
+    this.selectedFontSize.set(selectedSizes.size > 1 ? '' : selectedSizes.values().next().value ?? currentSize);
+  }
+
+  private updateSelection(editor: Quill, range: Range): void {
+    const cell = (editor.getModule('table') as Table).getTable(range)[2];
+    this.inTable.set(Boolean(cell));
+    this.selectedTableBorder.set(cell?.formats()['tableBorder'] ?? '');
+    this.imageSelected.set(range.length === 1 && editor.scroll.descendants(PaperReceiptImage, range.index, 1).length === 1);
+    this.updateTypography(editor, range);
   }
 
   private imageInputValue(side: number): number {
@@ -236,11 +300,10 @@ export class Templates {
       formats: paperReceiptFormats,
       placeholder: 'Введите текст шаблона',
     });
-    editor.on('editor-change', (event, range) => {
-      if (event !== 'selection-change' || !range || !('index' in range)) return;
-      this.inTable.set(Boolean((editor.getModule('table') as Table).getTable(range)[0]));
-      this.imageSelected.set(range.length === 1 && editor.scroll.descendants(PaperReceiptImage, range.index, 1).length === 1);
-      this.updateTypography(editor, range);
+    editor.on('editor-change', (event, value, _previous, source) => {
+      const range = event === 'selection-change' && value && 'index' in value ? value
+        : event === 'text-change' && source === Quill.sources.USER ? editor.selection.lastRange : null;
+      if (range) this.updateSelection(editor, range);
     });
     editor.root.setAttribute('role', 'textbox');
     editor.root.setAttribute('aria-multiline', 'true');

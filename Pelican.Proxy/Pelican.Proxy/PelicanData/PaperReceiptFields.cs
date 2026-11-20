@@ -16,6 +16,7 @@ internal static class PaperReceiptFields
         (new("title", "Название доклада"), value => value.Details.Title),
         (new("section", "Секция"), value => value.Details.Section ?? ""),
         (new("author", "Автор"), value => value.Paper.AuthorName),
+        (new("authorShort", "Автор (инициалы)"), value => ShortAuthor(value.Paper.AuthorName)),
         (new("coauthors", "Соавторы"), value => value.Coauthors),
         (new("phone", "Телефон автора"), value => value.Details.Phone),
         (new("pages", "Количество страниц"), value => value.Details.Pages.ToString(Russian)),
@@ -76,6 +77,15 @@ internal static class PaperReceiptFields
     private static string Date(DateTime? value) => value?.ToString("dd.MM.yyyy", Russian) ?? "";
 
     private static string Money(decimal value) => value.ToString("0.00", Russian);
+
+    private static string ShortAuthor(string fullName)
+    {
+        var names = fullName.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (names.Length < 2) return names.FirstOrDefault() ?? "";
+
+        var initials = names.Skip(1).Take(2).Select(name => StringInfo.GetNextTextElement(name).ToUpper(Russian) + ".");
+        return names[0] + " " + string.Concat(initials);
+    }
 
     private sealed record Values(ConferencePaper Paper, string Conference, PaperDetails Details, string Coauthors,
         ConferenceAmounts Amounts);

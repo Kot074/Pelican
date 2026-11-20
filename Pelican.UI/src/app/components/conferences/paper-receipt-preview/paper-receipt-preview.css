@@ -10,7 +10,7 @@
 
 .paper-receipt__dialog::backdrop { background: rgb(18 28 38 / 58%); }
 h2 { margin-bottom: 1rem; font-size: 1.25rem; }
-.paper-receipt__document { max-height: 65dvh; overflow: auto; font-size: 1rem; }
+.paper-receipt__document { max-height: 65dvh; overflow: auto; font-size: 12pt; }
 form { display: flex; justify-content: end; margin-top: 1rem; }
 
 .paper-receipt__close {

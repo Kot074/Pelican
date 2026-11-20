@@ -167,10 +167,15 @@ describe('Administration navigation', () => {
     insert('Таблица').click();
     harness.detectChanges();
     expect(editor.root.querySelectorAll('td')).toHaveLength(4);
+    const border = dialog.querySelector<HTMLSelectElement>('.templates__table-border select')!;
+    border.value = 'transparent';
+    border.dispatchEvent(new Event('change'));
+    expect(editor.root.querySelectorAll('td.ql-table-border-transparent')).toHaveLength(4);
     const selectTable = dialog.querySelector<HTMLSelectElement>('select[aria-label="Изменить таблицу"]')!;
     selectTable.value = 'addColumn';
     selectTable.dispatchEvent(new Event('change'));
     expect(editor.root.querySelectorAll('td')).toHaveLength(6);
+    expect(editor.root.querySelectorAll('td.ql-table-border-transparent')).toHaveLength(6);
     const selectField = dialog.querySelector<HTMLSelectElement>('.templates__toolbar .templates__dynamic-field select')!;
     expect(selectField.labels?.[0].textContent).toContain('Динамическое поле');
     expect(Array.from(selectField.options).filter(option => !option.hidden).map(option => option.text))
@@ -205,6 +210,7 @@ describe('Administration navigation', () => {
     http.expectOne({method: 'GET', url: templateUrl}).flush({operations: save.request.body.operations});
     await harness.fixture.whenStable();
     expect(editor.root.querySelectorAll('td')).toHaveLength(6);
+    expect(editor.root.querySelectorAll('td.ql-table-border-transparent')).toHaveLength(6);
     expect(editor.root.querySelector('td .paper-receipt__field')?.textContent).toContain('{{title}}');
     expect(editor.root.querySelector('img')?.getAttribute('src')).toBe(`data:image/png;base64,${encoded}`);
   });
@@ -236,13 +242,16 @@ describe('Administration navigation', () => {
     vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
     const font = receipt.querySelector<HTMLSelectElement>('select[aria-label="Шрифт"]')!;
     const size = receipt.querySelector<HTMLSelectElement>('select[aria-label="Кегль в пунктах"]')!;
-    const choose = (control: HTMLSelectElement, value: string) => {
+    const color = receipt.querySelector<HTMLInputElement>('input[aria-label="Цвет текста"]')!;
+    const choose = (control: HTMLSelectElement | HTMLInputElement, value: string) => {
       control.focus();
       control.value = value;
       control.dispatchEvent(new Event('change'));
     };
 
     editor.setSelection(0, 5, Quill.sources.SILENT);
+    harness.detectChanges();
+    expect(size.value).toBe('12pt');
     choose(font, 'times');
     expect(editor.root.querySelector('.ql-font-times')?.textContent).toBe('Текст');
 
@@ -252,18 +261,38 @@ describe('Administration navigation', () => {
     receipt.querySelector<HTMLButtonElement>('.ql-bold')!.click();
     choose(font, 'georgia');
     choose(size, '18pt');
+    choose(color, '#1234ab');
     expect(editor.getContents(6, 1).ops).toEqual([
-      {insert: {paperField: 'title'}, attributes: {bold: true, font: 'georgia', size: '18pt'}},
+      {insert: {paperField: 'title'}, attributes: {bold: true, font: 'georgia', size: '18pt', color: '#1234ab'}},
     ]);
+    harness.detectChanges();
+    expect(size.value).toBe('18pt');
+    editor.setSelection(0, 7, Quill.sources.SILENT);
+    harness.detectChanges();
+    expect(size.selectedOptions[0].textContent).toBe('Кегль');
+    editor.setSelection(1, Quill.sources.SILENT);
+    harness.detectChanges();
+    expect(size.value).toBe('12pt');
 
     const picture = editor.root.querySelector('img')!;
     picture.dispatchEvent(new MouseEvent('dblclick', {bubbles: true}));
     expect(imageDialog.open).toBe(true);
-    const [width, height] = Array.from(imageDialog.querySelectorAll('input'));
+    const [width, height] = Array.from(imageDialog.querySelectorAll<HTMLInputElement>('input[type="number"]'));
+    const preserveRatio = imageDialog.querySelector<HTMLInputElement>('input[role="switch"]')!;
     expect(width.valueAsNumber).toBe(200);
     expect(height.valueAsNumber).toBe(60);
     width.valueAsNumber = 120;
+    width.dispatchEvent(new Event('input'));
+    expect(height.valueAsNumber).toBe(36);
+    height.valueAsNumber = 30;
+    height.dispatchEvent(new Event('input'));
+    expect(width.valueAsNumber).toBe(100);
+    preserveRatio.checked = false;
+    preserveRatio.dispatchEvent(new Event('change'));
+    width.valueAsNumber = 120;
     height.valueAsNumber = 80;
+    height.dispatchEvent(new Event('input'));
+    expect(width.valueAsNumber).toBe(120);
     submit(imageDialog);
     expect(picture.getAttribute('width')).toBe('120');
     expect(picture.getAttribute('height')).toBe('80');
@@ -273,7 +302,7 @@ describe('Administration navigation', () => {
     const save = http.expectOne({method: 'PUT', url: templateUrl});
     expect(save.request.body.operations).toEqual([
       {insert: 'Текст', attributes: {font: 'times'}}, {insert: ' '},
-      {insert: {paperField: 'title'}, attributes: {bold: true, font: 'georgia', size: '18pt'}}, {insert: ' '},
+      {insert: {paperField: 'title'}, attributes: {bold: true, font: 'georgia', size: '18pt', color: '#1234ab'}}, {insert: ' '},
       {insert: {image}, attributes: {width: '120', height: '80'}}, {insert: '\n'},
     ]);
     save.flush(null, {status: 204, statusText: 'No Content'});

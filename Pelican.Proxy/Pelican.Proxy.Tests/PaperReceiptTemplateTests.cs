@@ -50,6 +50,8 @@ public sealed class PaperReceiptTemplateTests
     [InlineData("""[{"insert":{"paperField":"unknown"}}]""")]
     [InlineData("""[{"insert":"Текст","attributes":{"font":"unknown"}}]""")]
     [InlineData("""[{"insert":"Текст","attributes":{"size":"18px"}}]""")]
+    [InlineData("""[{"insert":"Текст","attributes":{"color":"unsupported"}}]""")]
+    [InlineData("""[{"insert":"\n","attributes":{"tableBorder":"unsupported"}}]""")]
     [InlineData("""[{"delete":1}]""")]
     [InlineData("""[{"insert":"Текст","attributes":true}]""")]
     public async Task SaveRejectsUnsupportedOperations(string json)
@@ -74,17 +76,18 @@ public sealed class PaperReceiptTemplateTests
         var coauthor = new ConsumerEntity { Id = Guid.NewGuid(), LastName = "Иванова", FirstName = "Анна" };
         var paper = new ConferencePaper
         {
-            Id = Guid.NewGuid(), ConferenceId = conference.Id, IncomingNumber = "42", AuthorName = "Петров Иван",
+            Id = Guid.NewGuid(), ConferenceId = conference.Id, IncomingNumber = "42", AuthorName = "  Иванов  Иван Иванович ",
             Details = JsonSerializer.Serialize(new PaperDetails("Исследование <A>", null, 2, "", [coauthor.Id],
                 new() { ["payment2"] = 15.5m, ["certificate"] = 20m }, false), JsonSerializerOptions.Web)
         };
         database.AddRange(conference, coauthor, paper);
         await database.SaveChangesAsync();
         var operations = JsonSerializer.Deserialize<JsonElement>($$$"""
-            [ {"insert":{"paperField":"title"},"attributes":{"bold":true,"font":"times","size":"18pt"}},
-              {"insert":"\n","attributes":{"table":"row-001"}},
+            [ {"insert":{"paperField":"title"},"attributes":{"bold":true,"font":"times","size":"18pt","color":"#1234ab"}},
+              {"insert":"\n","attributes":{"table":"row-001","tableBorder":"transparent"}},
               {"insert":{"paperField":"coauthors"}}, {"insert":{"paperField":"section"}},
-              {"insert":{"paperField":"total"}}, {"insert":"\n","attributes":{"table":"row-001"}},
+              {"insert":{"paperField":"total"}}, {"insert":"\n","attributes":{"table":"row-001","tableBorder":"transparent"}},
+              {"insert":{"paperField":"authorShort"}}, {"insert":"\n"},
               {"insert":{"image":"{{{Pixel}}}"},"attributes":{"width":"240","height":"90"}}, {"insert":"\n","attributes":{"header":2}} ]
             """);
         var ct = CancellationToken.None;
@@ -97,13 +100,15 @@ public sealed class PaperReceiptTemplateTests
         var document = Assert.IsType<PaperReceiptTemplateDocument>(result.Value);
         Assert.Null(document.Fields);
         var expected = JsonSerializer.Deserialize<JsonElement>($$$"""
-            [ {"insert":"Исследование <A>","attributes":{"bold":true,"font":"times","size":"18pt"}},
-              {"insert":"\n","attributes":{"table":"row-001"}}, {"insert":"Иванова Анна"},
-              {"insert":"51,00"}, {"insert":"\n","attributes":{"table":"row-001"}},
+            [ {"insert":"Исследование <A>","attributes":{"bold":true,"font":"times","size":"18pt","color":"#1234ab"}},
+              {"insert":"\n","attributes":{"table":"row-001","tableBorder":"transparent"}}, {"insert":"Иванова Анна"},
+              {"insert":"51,00"}, {"insert":"\n","attributes":{"table":"row-001","tableBorder":"transparent"}},
+              {"insert":"Иванов И.И."}, {"insert":"\n"},
               {"insert":{"image":"{{{Pixel}}}"},"attributes":{"width":"240","height":"90"}}, {"insert":"\n"} ]
             """);
         Assert.True(JsonElement.DeepEquals(expected, document.Operations));
         var reloaded = Assert.IsType<PaperReceiptTemplateDocument>(Assert.IsType<OkObjectResult>(await editor.Get(ct)).Value);
+        Assert.Contains(reloaded.Fields!, field => field.Key == "authorShort" && field.Label == "Автор (инициалы)");
         Assert.True(JsonElement.DeepEquals(operations, reloaded.Operations));
     }
 

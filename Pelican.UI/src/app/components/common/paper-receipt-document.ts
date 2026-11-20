@@ -1,5 +1,6 @@
 import Quill, {Parchment, type Op} from 'quill';
 import Embed from 'quill/blots/embed.js';
+import {ColorAttributor} from 'quill/formats/color.js';
 import Image from 'quill/formats/image.js';
 
 export interface PaperReceiptField {
@@ -61,13 +62,37 @@ Quill.register(new Parchment.ClassAttributor('font', 'ql-font', {
 }), true);
 
 export const paperReceiptFontSizes = [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72].map(size => `${size}pt`);
+export const paperReceiptDefaultFontSize = '12pt';
 
 Quill.register(new Parchment.StyleAttributor('size', 'font-size', {
   scope: Parchment.Scope.INLINE,
   whitelist: paperReceiptFontSizes,
 }), true);
 
-export const paperReceiptFormats = ['bold', 'italic', 'underline', 'font', 'size', 'list', 'align', 'link', 'table', 'image', 'paperField'];
+class PaperReceiptColor extends ColorAttributor {
+  override value(node: HTMLElement): string {
+    const color = super.value(node);
+    return /^#[0-9a-f]{6}$/i.test(color) ? color : '';
+  }
+}
+
+Quill.register(new PaperReceiptColor('color', 'color', {scope: Parchment.Scope.INLINE}), true);
+
+export const paperReceiptTableBorders = [
+  {value: '', label: 'Сплошные'},
+  {value: 'dashed', label: 'Штриховые'},
+  {value: 'dotted', label: 'Точечные'},
+  {value: 'transparent', label: 'Прозрачные'},
+] as const;
+
+Quill.register(new Parchment.ClassAttributor('tableBorder', 'ql-table-border', {
+  scope: Parchment.Scope.BLOCK,
+  whitelist: paperReceiptTableBorders.map(border => border.value).filter(Boolean),
+}));
+
+export const paperReceiptFormats = [
+  'bold', 'italic', 'underline', 'font', 'size', 'color', 'list', 'align', 'link', 'table', 'tableBorder', 'image', 'paperField',
+];
 
 export const paperReceiptImageTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 export const paperReceiptImageLimit = 512 * 1024;

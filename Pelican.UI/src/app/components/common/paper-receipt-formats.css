@@ -3,3 +3,7 @@
 .ql-font-times { font-family: 'Times New Roman', Times, serif; }
 .ql-font-verdana { font-family: Verdana, sans-serif; }
 .ql-font-courier { font-family: 'Courier New', Courier, monospace; }
+
+.ql-editor td.ql-table-border-dashed { border-style: dashed; }
+.ql-editor td.ql-table-border-dotted { border-style: dotted; }
+.ql-editor td.ql-table-border-transparent { border-color: transparent; }

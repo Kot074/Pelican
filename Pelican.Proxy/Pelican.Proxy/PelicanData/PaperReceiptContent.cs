@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -50,6 +51,10 @@ internal static class PaperReceiptContent
         "size" => property.Value.ValueKind == JsonValueKind.String && property.Value.GetString() is
             "8pt" or "9pt" or "10pt" or "11pt" or "12pt" or "14pt" or "16pt" or "18pt" or
             "20pt" or "22pt" or "24pt" or "26pt" or "28pt" or "36pt" or "48pt" or "72pt",
+        "color" => property.Value.ValueKind == JsonValueKind.String && property.Value.GetString() is { Length: 7 } color
+            && color[0] == '#' && uint.TryParse(color.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out _),
+        "tableBorder" => property.Value.ValueKind == JsonValueKind.String
+            && property.Value.GetString() is "dashed" or "dotted" or "transparent",
         "table" or "list" or "link" or "align" or "alt" => property.Value.ValueKind == JsonValueKind.String,
         "width" or "height" => property.Value.ValueKind is JsonValueKind.Number or JsonValueKind.String,
         "header" => property.Value.ValueKind == JsonValueKind.Number,
