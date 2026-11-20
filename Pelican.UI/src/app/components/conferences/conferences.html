@@ -39,15 +39,14 @@
   }
 
   @if (item) {
-    <form class="conferences__actions conferences__paper-search"
-          (ngSubmit)="paperQuery.set(paperSearch.value.trim().toLowerCase())">
-      <input #paperSearch type="search" placeholder="Поиск докладов" aria-label="Поиск докладов">
-      <button class="conferences__button" type="submit">Поиск</button>
+    <div class="conferences__actions conferences__paper-search">
+      <input type="search" placeholder="Поиск докладов" aria-label="Поиск докладов"
+             ngModel (ngModelChange)="paperSearchInput.next($event)">
       @if (canWrite() && !item.archived) {
         <button class="conferences__button conferences__button--primary" type="button"
                 [disabled]="busy()" (click)="edit(editor)">Добавить</button>
       }
-    </form>
+    </div>
     <div class="conferences__table">
       <table aria-label="Доклады конференции">
         <thead>

@@ -1,9 +1,10 @@
 import {DatePipe} from '@angular/common';
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {Component, computed, inject, signal} from '@angular/core';
+import {toSignal} from '@angular/core/rxjs-interop';
 import {FormsModule} from '@angular/forms';
 import {ActivatedRoute, Router, RouterLink} from '@angular/router';
-import {firstValueFrom} from 'rxjs';
+import {debounceTime, firstValueFrom, map, Subject} from 'rxjs';
 import {ConfirmService} from '../../services/confirm.service';
 import {LoginService} from '../../services/login.service';
 import {ToastService} from '../../services/toast.service';
@@ -59,7 +60,11 @@ export class Conferences {
   protected readonly conferences = signal<Conference[]>([]);
   protected readonly selected = signal<Conference | null>(null);
   protected readonly papers = signal<Paper[]>([]);
-  protected readonly paperQuery = signal('');
+  protected readonly paperSearchInput = new Subject<string>();
+  private readonly paperQuery = toSignal(this.paperSearchInput.pipe(
+    debounceTime(500),
+    map(value => value.trim().toLowerCase()),
+  ), {initialValue: ''});
   protected readonly paperColumns: readonly {key: PaperColumn; label: string}[] = [
     {key: 'incomingNumber', label: 'Вх. номер'},
     {key: 'title', label: 'Название'},

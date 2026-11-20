@@ -23,7 +23,10 @@ describe('Conference papers', () => {
     http = TestBed.inject(HttpTestingController);
   });
 
-  afterEach(() => http.verify());
+  afterEach(() => {
+    vi.useRealTimers();
+    http.verify();
+  });
 
   async function openPapers(papers: object[] = []) {
     const fixture = TestBed.createComponent(Conferences);
@@ -57,11 +60,34 @@ describe('Conference papers', () => {
       cell => cell.textContent.trim());
   }
 
+  function typePaperQuery(host: HTMLElement, query: string): void {
+    const input = host.querySelector<HTMLInputElement>('.conferences__paper-search input')!;
+    input.value = query;
+    input.dispatchEvent(new Event('input', {bubbles: true}));
+  }
+
+  it('waits 500 ms after the latest input before filtering papers', async () => {
+    const {fixture, host} = await openPapers(papers);
+    vi.useFakeTimers();
+    const searchActions = host.querySelectorAll('.conferences__paper-search button');
+    expect(Array.from(searchActions, button => button.textContent.trim())).toEqual(['Добавить']);
+
+    typePaperQuery(host, 'биология');
+    vi.advanceTimersByTime(300);
+    typePaperQuery(host, 'экология');
+    vi.advanceTimersByTime(499);
+    fixture.detectChanges();
+    expect(incomingNumbers(host)).toEqual(['2/3', '2/10', '10']);
+
+    vi.advanceTimersByTime(1);
+    fixture.detectChanges();
+    expect(incomingNumbers(host)).toEqual(['2/10']);
+  });
+
   it('searches each column and preserves the selected sort when clearing the query', async () => {
     const {fixture, host} = await openPapers(papers);
+    vi.useFakeTimers();
     host.querySelectorAll<HTMLButtonElement>('.conferences__sort-button')[1].click();
-    const form = host.querySelector<HTMLFormElement>('.conferences__paper-search')!;
-    const input = form.querySelector<HTMLInputElement>('input[type="search"]')!;
     for (const [query, expected] of [
       ['2/10', ['2/10']],
       ['  БИОЛОГ ', ['10']],
@@ -70,8 +96,8 @@ describe('Conference papers', () => {
       ['12.2025', ['2/10']],
       ['   ', ['2/3', '10', '2/10']],
     ] as const) {
-      input.value = query;
-      form.dispatchEvent(new Event('submit', {cancelable: true}));
+      typePaperQuery(host, query);
+      vi.advanceTimersByTime(500);
       fixture.detectChanges();
       expect(incomingNumbers(host)).toEqual(expected);
     }
