@@ -1,4 +1,4 @@
-import Quill, {type Op} from 'quill';
+import Quill, {Parchment, type Op} from 'quill';
 import Embed from 'quill/blots/embed.js';
 
 export interface PaperReceiptField {
@@ -30,7 +30,20 @@ class PaperField extends Embed {
 
 Quill.register(PaperField);
 
-export const paperReceiptFormats = ['bold', 'italic', 'underline', 'list', 'align', 'link', 'table', 'image', 'paperField'];
+export const paperReceiptFonts = [
+  {value: 'arial', label: 'Arial'},
+  {value: 'georgia', label: 'Georgia'},
+  {value: 'times', label: 'Times New Roman'},
+  {value: 'verdana', label: 'Verdana'},
+  {value: 'courier', label: 'Courier New'},
+] as const;
+
+Quill.register(new Parchment.ClassAttributor('font', 'ql-font', {
+  scope: Parchment.Scope.INLINE,
+  whitelist: paperReceiptFonts.map(font => font.value),
+}), true);
+
+export const paperReceiptFormats = ['bold', 'italic', 'underline', 'font', 'list', 'align', 'link', 'table', 'image', 'paperField'];
 
 export const paperReceiptImageTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 export const paperReceiptImageLimit = 512 * 1024;

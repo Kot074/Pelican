@@ -205,4 +205,74 @@ describe('Administration navigation', () => {
     expect(editor.root.querySelector('td .paper-receipt__field')?.textContent).toContain('{{title}}');
     expect(editor.root.querySelector('img')?.getAttribute('src')).toBe(`data:image/png;base64,${encoded}`);
   });
+
+  it('applies a font to the selected text and resizes the selected image', async () => {
+    const harness = await RouterTestingHarness.create('/templates');
+    const page = harness.routeNativeElement!.querySelector('.content')!;
+    const receipt = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-title"]')!;
+    const fontDialog = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-font-title"]')!;
+    const imageDialog = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-image-size-title"]')!;
+    for (const dialog of [receipt, fontDialog, imageDialog]) {
+      dialog.showModal = vi.fn(() => { dialog.open = true; });
+      dialog.close = vi.fn(() => { dialog.open = false; });
+    }
+    const http = TestBed.inject(HttpTestingController);
+    const open = page.querySelector<HTMLButtonElement>('.page-actions__button')!;
+    const image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR5sAAAAASUVORK5CYII=';
+    const button = (dialog: HTMLDialogElement, label: string) =>
+      Array.from(dialog.querySelectorAll('button')).find(item => item.textContent.trim() === label)!;
+    const submit = (dialog: HTMLDialogElement) =>
+      dialog.querySelector('form')!.dispatchEvent(new Event('submit', {cancelable: true}));
+    open.click();
+    http.expectOne({method: 'GET', url: templateUrl}).flush({operations: [
+      {insert: 'Текст '}, {insert: {image}, attributes: {width: '200', height: '60'}}, {insert: '\n'},
+    ]});
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const editor = Quill.find(receipt.querySelector('.templates__editor')!) as Quill;
+    vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
+
+    editor.setSelection(0, 5, Quill.sources.SILENT);
+    button(receipt, 'Шрифт').click();
+    expect(fontDialog.open).toBe(true);
+    const font = fontDialog.querySelector('select')!;
+    font.value = 'times';
+    font.dispatchEvent(new Event('change'));
+    harness.detectChanges();
+    expect(fontDialog.querySelector('.templates__font-sample')?.classList.contains('ql-font-times')).toBe(true);
+    submit(fontDialog);
+    expect(editor.root.querySelector('.ql-font-times')?.textContent).toBe('Текст');
+
+    const picture = editor.root.querySelector('img')!;
+    picture.click();
+    harness.detectChanges();
+    button(receipt, 'Размер изображения').click();
+    expect(imageDialog.open).toBe(true);
+    const width = imageDialog.querySelector('input')!;
+    expect(width.valueAsNumber).toBe(200);
+    width.valueAsNumber = 120;
+    submit(imageDialog);
+    expect(picture.getAttribute('width')).toBe('120');
+    expect(picture.hasAttribute('height')).toBe(false);
+
+    button(receipt, 'Сохранить').click();
+    const save = http.expectOne({method: 'PUT', url: templateUrl});
+    expect(save.request.body.operations).toEqual([
+      {insert: 'Текст', attributes: {font: 'times'}}, {insert: ' '},
+      {insert: {image}, attributes: {width: '120'}}, {insert: '\n'},
+    ]);
+    save.flush(null, {status: 204, statusText: 'No Content'});
+    await harness.fixture.whenStable();
+    open.click();
+    http.expectOne({method: 'GET', url: templateUrl}).flush(save.request.body);
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(editor.root.querySelector('.ql-font-times')?.textContent).toBe('Текст');
+    expect(editor.root.querySelector('img')?.getAttribute('width')).toBe('120');
+    editor.setSelection(6, 1, Quill.sources.SILENT);
+    harness.detectChanges();
+    button(receipt, 'Размер изображения').click();
+    button(imageDialog, 'Исходный размер').click();
+    expect(editor.root.querySelector('img')?.hasAttribute('width')).toBe(false);
+  });
 });

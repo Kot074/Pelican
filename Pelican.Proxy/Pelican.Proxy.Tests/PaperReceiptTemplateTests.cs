@@ -48,6 +48,7 @@ public sealed class PaperReceiptTemplateTests
     [InlineData("""[{"insert":{"image":"data:image/svg+xml;base64,PHN2Zy8+"}}]""")]
     [InlineData("""[{"insert":{"image":"data:image/png;base64,PHN2Zy8+"}}]""")]
     [InlineData("""[{"insert":{"paperField":"unknown"}}]""")]
+    [InlineData("""[{"insert":"Текст","attributes":{"font":"unknown"}}]""")]
     [InlineData("""[{"delete":1}]""")]
     [InlineData("""[{"insert":"Текст","attributes":true}]""")]
     public async Task SaveRejectsUnsupportedOperations(string json)
@@ -79,11 +80,11 @@ public sealed class PaperReceiptTemplateTests
         database.AddRange(conference, coauthor, paper);
         await database.SaveChangesAsync();
         var operations = JsonSerializer.Deserialize<JsonElement>($$$"""
-            [ {"insert":{"paperField":"title"},"attributes":{"bold":true}},
+            [ {"insert":{"paperField":"title"},"attributes":{"bold":true,"font":"times"}},
               {"insert":"\n","attributes":{"table":"row-001"}},
               {"insert":{"paperField":"coauthors"}}, {"insert":{"paperField":"section"}},
               {"insert":{"paperField":"total"}}, {"insert":"\n","attributes":{"table":"row-001"}},
-              {"insert":{"image":"{{{Pixel}}}"}}, {"insert":"\n","attributes":{"header":2}} ]
+              {"insert":{"image":"{{{Pixel}}}"},"attributes":{"width":"240"}}, {"insert":"\n","attributes":{"header":2}} ]
             """);
         var ct = CancellationToken.None;
         var editor = Controller(database, "Admin");
@@ -95,10 +96,10 @@ public sealed class PaperReceiptTemplateTests
         var document = Assert.IsType<PaperReceiptTemplateDocument>(result.Value);
         Assert.Null(document.Fields);
         var expected = JsonSerializer.Deserialize<JsonElement>($$$"""
-            [ {"insert":"Исследование <A>","attributes":{"bold":true}},
+            [ {"insert":"Исследование <A>","attributes":{"bold":true,"font":"times"}},
               {"insert":"\n","attributes":{"table":"row-001"}}, {"insert":"Иванова Анна"},
               {"insert":"51,00"}, {"insert":"\n","attributes":{"table":"row-001"}},
-              {"insert":{"image":"{{{Pixel}}}"}}, {"insert":"\n"} ]
+              {"insert":{"image":"{{{Pixel}}}"},"attributes":{"width":"240"}}, {"insert":"\n"} ]
             """);
         Assert.True(JsonElement.DeepEquals(expected, document.Operations));
         var reloaded = Assert.IsType<PaperReceiptTemplateDocument>(Assert.IsType<OkObjectResult>(await editor.Get(ct)).Value);

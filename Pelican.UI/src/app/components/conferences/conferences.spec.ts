@@ -276,7 +276,8 @@ describe('Conferences', () => {
 
     buttonIn(dialog, 'Прием доклада').click();
     http.expectOne({method: 'GET', url: endpoint + '/conference/papers/10/receipt'}).flush({operations: [
-      {insert: 'Биология <пример>', attributes: {bold: true}}, {insert: '\n', attributes: {table: 'row-1'}},
+      {insert: 'Биология <пример>', attributes: {bold: true, font: 'times'}}, {insert: '\n', attributes: {table: 'row-1'}},
+      {insert: {image: 'data:image/png;base64,iVBORw0KGgo='}, attributes: {width: '240'}}, {insert: '\n'},
     ]});
     await fixture.whenStable();
     fixture.detectChanges();
@@ -284,6 +285,8 @@ describe('Conferences', () => {
     expect(receipt.open).toBe(true);
     expect(receipt.querySelector('.ql-editor')?.getAttribute('contenteditable')).toBe('false');
     expect(receipt.querySelector('table td strong')?.textContent).toBe('Биология <пример>');
+    expect(receipt.querySelector('table td .ql-font-times')?.textContent).toBe('Биология <пример>');
+    expect(receipt.querySelector('.ql-editor img')?.getAttribute('width')).toBe('240');
     expect(receipt.querySelector('пример')).toBeNull();
   });
 

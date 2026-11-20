@@ -45,6 +45,8 @@ internal static class PaperReceiptContent
     private static bool IsSupportedAttribute(JsonProperty property) => property.Name switch
     {
         "bold" or "italic" or "underline" => property.Value.ValueKind == JsonValueKind.True,
+        "font" => property.Value.ValueKind == JsonValueKind.String
+            && property.Value.GetString() is "arial" or "georgia" or "times" or "verdana" or "courier",
         "table" or "list" or "link" or "align" or "alt" => property.Value.ValueKind == JsonValueKind.String,
         "width" or "height" => property.Value.ValueKind is JsonValueKind.Number or JsonValueKind.String,
         "header" => property.Value.ValueKind == JsonValueKind.Number,
