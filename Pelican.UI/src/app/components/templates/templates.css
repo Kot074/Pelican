@@ -13,19 +13,27 @@ app-templates {
 }
 
 .templates__dialog {
-  width: min(52rem, calc(100% - 2rem));
+  width: min(67.6rem, calc(100% - 2rem));
   max-height: calc(100dvh - 2rem);
   margin: auto;
   padding: 1.25rem;
   border: 0;
   border-radius: 12px;
+  overflow: auto;
+  overscroll-behavior: contain;
   color: #263746;
 }
 
 .templates__dialog::backdrop { background: rgb(18 28 38 / 58%); }
 .templates__dialog h2 { margin: 0 0 1rem; font-size: 1.25rem; }
 .templates__dialog form { display: flex; flex-wrap: wrap; justify-content: end; gap: .5rem; margin-top: 1rem; }
-.templates__editor .ql-editor { min-height: min(16rem, 40dvh); font-size: 1rem; }
+.templates__editor .ql-editor {
+  height: auto;
+  min-height: min(16rem, 40dvh);
+  max-height: 55dvh;
+  overflow-y: auto;
+  font-size: 1rem;
+}
 .templates__dialog .ql-snow .ql-tooltip::before,
 .templates__dialog .ql-snow .ql-tooltip[data-mode="link"]::before { content: "Ссылка:"; }
 .templates__dialog .ql-snow .ql-tooltip a.ql-action::after { content: "Изменить"; }
