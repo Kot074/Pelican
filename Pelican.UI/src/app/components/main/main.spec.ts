@@ -242,8 +242,10 @@ describe('Administration navigation', () => {
     vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
     const font = receipt.querySelector<HTMLSelectElement>('select[aria-label="Шрифт"]')!;
     const size = receipt.querySelector<HTMLSelectElement>('select[aria-label="Кегль в пунктах"]')!;
-    const color = receipt.querySelector<HTMLInputElement>('input[aria-label="Цвет текста"]')!;
-    const choose = (control: HTMLSelectElement | HTMLInputElement, value: string) => {
+    const palette = receipt.querySelector('.templates__palette')!;
+    expect(palette.querySelectorAll('.templates__swatch')).toHaveLength(7);
+    const color = (name: string) => palette.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
+    const choose = (control: HTMLSelectElement, value: string) => {
       control.focus();
       control.value = value;
       control.dispatchEvent(new Event('change'));
@@ -253,6 +255,10 @@ describe('Administration navigation', () => {
     harness.detectChanges();
     expect(size.value).toBe('12pt');
     choose(font, 'times');
+    const red = color('Красный');
+    expect(red.dispatchEvent(new MouseEvent('mousedown', {bubbles: true, cancelable: true}))).toBe(false);
+    red.click();
+    expect(editor.getContents(0, 5).ops).toEqual([{insert: 'Текст', attributes: {font: 'times', color: '#ff0000'}}]);
     expect(editor.root.querySelector('.ql-font-times')?.textContent).toBe('Текст');
 
     const field = editor.root.querySelector<HTMLElement>('.paper-receipt__field [contenteditable="false"]')!;
@@ -261,9 +267,9 @@ describe('Administration navigation', () => {
     receipt.querySelector<HTMLButtonElement>('.ql-bold')!.click();
     choose(font, 'georgia');
     choose(size, '18pt');
-    choose(color, '#1234ab');
+    color('Синий').click();
     expect(editor.getContents(6, 1).ops).toEqual([
-      {insert: {paperField: 'title'}, attributes: {bold: true, font: 'georgia', size: '18pt', color: '#1234ab'}},
+      {insert: {paperField: 'title'}, attributes: {bold: true, font: 'georgia', size: '18pt', color: '#0000ff'}},
     ]);
     harness.detectChanges();
     expect(size.value).toBe('18pt');
@@ -301,8 +307,8 @@ describe('Administration navigation', () => {
     button(receipt, 'Сохранить').click();
     const save = http.expectOne({method: 'PUT', url: templateUrl});
     expect(save.request.body.operations).toEqual([
-      {insert: 'Текст', attributes: {font: 'times'}}, {insert: ' '},
-      {insert: {paperField: 'title'}, attributes: {bold: true, font: 'georgia', size: '18pt', color: '#1234ab'}}, {insert: ' '},
+      {insert: 'Текст', attributes: {font: 'times', color: '#ff0000'}}, {insert: ' '},
+      {insert: {paperField: 'title'}, attributes: {bold: true, font: 'georgia', size: '18pt', color: '#0000ff'}}, {insert: ' '},
       {insert: {image}, attributes: {width: '120', height: '80'}}, {insert: '\n'},
     ]);
     save.flush(null, {status: 204, statusText: 'No Content'});

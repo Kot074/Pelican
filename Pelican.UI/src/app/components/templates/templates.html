@@ -23,8 +23,13 @@
           <option [value]="size" [selected]="selectedFontSize() === size">{{ size.slice(0, -2) }} pt</option>
         }
       </select>
-      <input #textColor class="templates__text-color" type="color" title="Цвет текста" aria-label="Цвет текста"
-             [value]="selectedColor()" [disabled]="busy()" (change)="formatTypography('color', textColor.value)">
+    </div>
+    <div class="templates__palette" role="group" aria-label="Цвет текста" (mousedown)="$event.preventDefault()">
+      @for (color of textColors; track color.value) {
+        <button type="button" class="templates__swatch" [title]="color.label" [attr.aria-label]="color.label"
+                [attr.aria-pressed]="selectedColor() === color.value" [style.background-color]="color.value"
+                [disabled]="busy()" (click)="formatTypography('color', color.value)"></button>
+      }
       <button type="button" class="templates__insert templates__color-reset" aria-label="Сбросить цвет текста"
               title="Сбросить цвет текста" [disabled]="busy()" (click)="formatTypography('color', '')">↺</button>
     </div>
@@ -60,27 +65,31 @@
   </div>
   @if (ready()) {
     <fieldset class="templates__inserts" aria-label="Таблицы и изображения" [disabled]="busy()">
-      <button class="templates__insert" type="button" [disabled]="inTable()" (click)="insertTable()">Таблица</button>
-      <select #tableAction class="templates__insert" aria-label="Изменить таблицу" [disabled]="!inTable()"
-              (change)="editTable(tableAction)">
-        <option value="" disabled selected>Изменить таблицу</option>
-        <option value="addRow">Добавить строку</option>
-        <option value="addColumn">Добавить столбец</option>
-        <option value="deleteRow">Удалить строку</option>
-        <option value="deleteColumn">Удалить столбец</option>
-        <option value="deleteTable">Удалить таблицу</option>
-      </select>
-      <label class="templates__table-border">
-        Границы таблицы
-        <select #tableBorder class="templates__insert" [disabled]="!inTable()" (change)="setTableBorder(tableBorder.value)">
-          @for (border of tableBorders; track border.value) {
-            <option [value]="border.value" [selected]="selectedTableBorder() === border.value">{{ border.label }}</option>
-          }
+      <div class="templates__insert-group" role="group" aria-label="Таблицы">
+        <button class="templates__insert" type="button" [disabled]="inTable()" (click)="insertTable()">Таблица</button>
+        <select #tableAction class="templates__insert" aria-label="Изменить таблицу" [disabled]="!inTable()"
+                (change)="editTable(tableAction)">
+          <option value="" disabled selected>Изменить таблицу</option>
+          <option value="addRow">Добавить строку</option>
+          <option value="addColumn">Добавить столбец</option>
+          <option value="deleteRow">Удалить строку</option>
+          <option value="deleteColumn">Удалить столбец</option>
+          <option value="deleteTable">Удалить таблицу</option>
         </select>
-      </label>
-      <button class="templates__insert" type="button" (click)="chooseImage()">Изображение</button>
-      <button class="templates__insert" type="button" aria-haspopup="dialog" [disabled]="!imageSelected()"
-              (click)="openImageSize(imageSizeDialog, widthInput, heightInput)">Размер изображения</button>
+        <label class="templates__table-border">
+          Границы таблицы
+          <select #tableBorder class="templates__insert" [disabled]="!inTable()" (change)="setTableBorder(tableBorder.value)">
+            @for (border of tableBorders; track border.value) {
+              <option [value]="border.value" [selected]="selectedTableBorder() === border.value">{{ border.label }}</option>
+            }
+          </select>
+        </label>
+      </div>
+      <div class="templates__insert-group templates__insert-group--images" role="group" aria-label="Изображения">
+        <button class="templates__insert" type="button" (click)="chooseImage()">Изображение</button>
+        <button class="templates__insert" type="button" aria-haspopup="dialog" [disabled]="!imageSelected()"
+                (click)="openImageSize(imageSizeDialog, widthInput, heightInput)">Размер изображения</button>
+      </div>
     </fieldset>
   }
   <div #receiptEditor class="templates__editor" [hidden]="!ready()" (click)="selectEmbed($event)"

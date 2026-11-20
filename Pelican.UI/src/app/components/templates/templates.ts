@@ -37,6 +37,15 @@ export class Templates {
   protected readonly selectedFont = signal('');
   protected readonly selectedFontSize = signal(paperReceiptDefaultFontSize);
   protected readonly selectedColor = signal('#000000');
+  protected readonly textColors = [
+    {value: '#ff0000', label: 'Красный'},
+    {value: '#ff8000', label: 'Оранжевый'},
+    {value: '#ffff00', label: 'Жёлтый'},
+    {value: '#008000', label: 'Зелёный'},
+    {value: '#00bfff', label: 'Голубой'},
+    {value: '#0000ff', label: 'Синий'},
+    {value: '#8000ff', label: 'Фиолетовый'},
+  ];
   protected readonly tableBorders = paperReceiptTableBorders;
   protected readonly selectedTableBorder = signal('');
   protected readonly preserveImageRatio = signal(true);

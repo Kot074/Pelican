@@ -42,7 +42,8 @@ app-templates {
 }
 .templates__format-actions.ql-toolbar.ql-snow { border: 0; padding: 0; }
 .templates__format-actions.ql-toolbar.ql-snow .ql-formats { margin: 0; }
-.templates__typography, .templates__dynamic-field, .templates__format-actions, .templates__table-border {
+.templates__typography, .templates__dynamic-field, .templates__format-actions, .templates__table-border,
+.templates__palette, .templates__insert-group {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -56,22 +57,26 @@ app-templates {
 }
 .templates__dynamic-field select { inline-size: 12rem; }
 .templates__table-border { font-size: .9rem; }
-.templates__text-color {
-  inline-size: 2.1rem;
-  block-size: 1.85rem;
-  padding: .15rem;
+.templates__palette { gap: .3rem; }
+.templates__swatch {
+  inline-size: 1.5rem;
+  block-size: 1.5rem;
   border: 1px solid #aeb9c4;
   border-radius: 4px;
-  background: #fff;
   cursor: pointer;
 }
-.templates__typography .templates__color-reset { padding-inline: .35rem; cursor: pointer; }
+.templates__swatch[aria-pressed='true'], .templates__swatch:focus-visible {
+  outline: 2px solid #33404c;
+  outline-offset: 1px;
+}
+.templates__palette .templates__color-reset { padding-inline: .35rem; cursor: pointer; }
 .templates__editor .ql-editor {
   height: 55dvh;
   overflow-y: auto;
   font-size: 12pt;
 }
 .templates__editor .ql-editor img { cursor: pointer; }
+.templates__editor .ql-editor td.ql-table-border-transparent { border-color: #e4e7eb; }
 .templates__editor .paper-receipt__field {
   padding: .05em .25em;
   border-radius: 4px;
@@ -87,6 +92,10 @@ app-templates {
   padding: .4rem .5rem;
   border: 1px solid #ccc;
   border-top: 0;
+}
+.templates__insert-group--images {
+  border-inline-start: 1px solid #c9d1d9;
+  padding-inline-start: .65rem;
 }
 .templates__insert {
   max-inline-size: 100%;
