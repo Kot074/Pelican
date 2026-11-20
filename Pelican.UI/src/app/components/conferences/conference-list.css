@@ -1,3 +1,5 @@
+.conferences__header--list { flex-wrap: wrap; }
+
 .conferences__list-controls { align-items: center; }
 
 .conferences__list-search { flex: 1 1 12rem; }
@@ -6,6 +8,7 @@
   display: inline-flex;
   align-items: center;
   gap: .5rem;
+  margin-inline-start: auto;
   color: #555;
 }
 

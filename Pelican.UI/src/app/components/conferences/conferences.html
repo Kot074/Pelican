@@ -1,6 +1,6 @@
 <section class="conferences" [attr.aria-busy]="busy()">
   @let item = selected();
-  <header class="conferences__header">
+  <header class="conferences__header" [class.conferences__header--list]="!conferenceId">
     @if (conferenceId) {
       <button class="conferences__button" type="button" routerLink="/conferences"
               title="К списку конференций" aria-label="К списку конференций"
@@ -10,20 +10,20 @@
       }
     } @else {
       <h1>Конференции</h1>
+      <label class="conferences__list-switch">
+        <span [class.conferences__status--selected]="!archived()">Активные</span>
+        <input #statusSwitch type="checkbox" role="switch" aria-label="Показывать архивные конференции"
+               [checked]="archived()" [disabled]="busy()" (change)="switchConferenceList(statusSwitch)">
+        <span [class.conferences__status--selected]="archived()">Архив</span>
+      </label>
     }
   </header>
   @if (busy()) { <span class="conferences__spinner" role="status" aria-label="Выполняется операция"></span> }
   @if (!conferenceId) {
     <div class="conferences__actions conferences__list-controls">
-      <label class="conferences__list-switch">
-        <span [class.conferences__status--selected]="!archived()">Активные</span>
-        <input #statusSwitch type="checkbox" role="switch" aria-label="Показывать архивные конференции"
-               [checked]="archived()" [disabled]="busy()" (change)="switchConferenceList(statusSwitch)">
-        <span [class.conferences__status--selected]="archived()">Архивные</span>
-      </label>
       <input class="conferences__list-search" type="search" placeholder="Поиск конференций"
              aria-label="Поиск конференций" ngModel (ngModelChange)="conferenceSearchInput.next($event)">
-      @if (canWrite() && !archived()) {
+      @if (canWrite()) {
         <button class="conferences__button conferences__button--primary" type="button" aria-haspopup="dialog"
                 [disabled]="busy()" (click)="openConferenceForm(conferenceEditor)">Добавить</button>
       }

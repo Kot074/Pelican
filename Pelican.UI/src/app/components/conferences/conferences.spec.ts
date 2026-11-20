@@ -66,7 +66,9 @@ describe('Conferences', () => {
     expect(conferenceNames(host)).toEqual([firstConference.name]);
     vi.useRealTimers();
 
-    const statusSwitch = host.querySelector<HTMLInputElement>('[role="switch"]')!;
+    const header = host.querySelector('header')!;
+    const statusSwitch = header.querySelector<HTMLInputElement>('[role="switch"]')!;
+    expect(statusSwitch.closest('label')?.querySelector('span:last-child')?.textContent).toBe('Архив');
     statusSwitch.click();
     http.expectOne(endpoint + '?archived=true').flush([
       {id: 'archived', name: 'Научный семинар', archived: true}, {...secondConference, archived: true},
@@ -76,6 +78,11 @@ describe('Conferences', () => {
     expect(statusSwitch.checked).toBe(true);
     expect(search.value).toBe('НАУЧ');
     expect(conferenceNames(host)).toEqual(['Научный семинар']);
+
+    const dialog = host.querySelector<HTMLDialogElement>('.conferences__list-dialog')!;
+    dialog.showModal = vi.fn(() => { dialog.open = true; });
+    buttonIn(host.querySelector('.conferences__list-controls')!, 'Добавить').click();
+    expect(dialog.open).toBe(true);
   });
 
   it('opens the name form on request and submits creation and renaming', async () => {
