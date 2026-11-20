@@ -11,6 +11,8 @@ namespace Pelican.Proxy.Tests;
 
 public sealed class PaperReceiptTemplateTests
 {
+    private const string Pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR5sAAAAASUVORK5CYII=";
+
     [Fact]
     public async Task TemplateIsSharedBetweenAdministratorsAndRequiresAdmin()
     {
@@ -32,6 +34,7 @@ public sealed class PaperReceiptTemplateTests
         var editor = Controller(database, "Admin");
         var empty = Assert.IsType<PaperReceiptTemplateDocument>(Assert.IsType<OkObjectResult>(await editor.Get(ct)).Value);
         Assert.Equal(0, empty.Operations.GetArrayLength());
+        Assert.Contains(empty.Fields!, field => field.Key == "author" && field.Label == "Автор");
         Assert.IsType<NoContentResult>(await editor.Save(document, ct));
 
         await using var otherSession = new PelicanDataDbContext(options);
@@ -42,6 +45,9 @@ public sealed class PaperReceiptTemplateTests
 
     [Theory]
     [InlineData("""[{"insert":{"image":"https://example.com/image.png"}}]""")]
+    [InlineData("""[{"insert":{"image":"data:image/svg+xml;base64,PHN2Zy8+"}}]""")]
+    [InlineData("""[{"insert":{"image":"data:image/png;base64,PHN2Zy8+"}}]""")]
+    [InlineData("""[{"insert":{"paperField":"unknown"}}]""")]
     [InlineData("""[{"delete":1}]""")]
     [InlineData("""[{"insert":"Текст","attributes":true}]""")]
     public async Task SaveRejectsUnsupportedOperations(string json)
@@ -52,6 +58,51 @@ public sealed class PaperReceiptTemplateTests
         var document = new PaperReceiptTemplateDocument(JsonSerializer.Deserialize<JsonElement>(json));
 
         Assert.IsType<BadRequestObjectResult>(await controller.Save(document, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task GeneratesDocumentForSavedPaperAndPreservesTheTemplate()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<PelicanDataDbContext>().UseSqlite(connection).Options;
+        await using var database = new PelicanDataDbContext(options);
+        await database.Database.EnsureCreatedAsync();
+        var conference = new ConferenceEntity { Id = Guid.NewGuid(), Name = "Научная конференция", Archived = true };
+        var coauthor = new ConsumerEntity { Id = Guid.NewGuid(), LastName = "Иванова", FirstName = "Анна" };
+        var paper = new ConferencePaper
+        {
+            Id = Guid.NewGuid(), ConferenceId = conference.Id, IncomingNumber = "42", AuthorName = "Петров Иван",
+            Details = JsonSerializer.Serialize(new PaperDetails("Исследование <A>", null, 2, "", [coauthor.Id],
+                new() { ["payment2"] = 15.5m, ["certificate"] = 20m }, false), JsonSerializerOptions.Web)
+        };
+        database.AddRange(conference, coauthor, paper);
+        await database.SaveChangesAsync();
+        var operations = JsonSerializer.Deserialize<JsonElement>($$$"""
+            [ {"insert":{"paperField":"title"},"attributes":{"bold":true}},
+              {"insert":"\n","attributes":{"table":"row-001"}},
+              {"insert":{"paperField":"coauthors"}}, {"insert":{"paperField":"section"}},
+              {"insert":{"paperField":"total"}}, {"insert":"\n","attributes":{"table":"row-001"}},
+              {"insert":{"image":"{{{Pixel}}}"}}, {"insert":"\n","attributes":{"header":2}} ]
+            """);
+        var ct = CancellationToken.None;
+        var editor = Controller(database, "Admin");
+        Assert.IsType<NoContentResult>(await editor.Save(new(operations), ct));
+        var viewer = Controller(database, "User");
+        Assert.IsType<NotFoundResult>(await viewer.Generate(Guid.NewGuid(), paper.Id, ct));
+
+        var result = Assert.IsType<OkObjectResult>(await viewer.Generate(conference.Id, paper.Id, ct));
+        var document = Assert.IsType<PaperReceiptTemplateDocument>(result.Value);
+        Assert.Null(document.Fields);
+        var expected = JsonSerializer.Deserialize<JsonElement>($$$"""
+            [ {"insert":"Исследование <A>","attributes":{"bold":true}},
+              {"insert":"\n","attributes":{"table":"row-001"}}, {"insert":"Иванова Анна"},
+              {"insert":"51,00"}, {"insert":"\n","attributes":{"table":"row-001"}},
+              {"insert":{"image":"{{{Pixel}}}"}}, {"insert":"\n"} ]
+            """);
+        Assert.True(JsonElement.DeepEquals(expected, document.Operations));
+        var reloaded = Assert.IsType<PaperReceiptTemplateDocument>(Assert.IsType<OkObjectResult>(await editor.Get(ct)).Value);
+        Assert.True(JsonElement.DeepEquals(operations, reloaded.Operations));
     }
 
     private static PaperReceiptTemplateController Controller(PelicanDataDbContext database, string role) =>

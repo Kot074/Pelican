@@ -142,4 +142,67 @@ describe('Administration navigation', () => {
     await harness.fixture.whenStable();
     expect(editor.root.querySelector('strong')?.textContent).toBe('Доклад принят');
   });
+
+  it('inserts an anchor, builds a table, and saves a local image without heading formats', async () => {
+    const harness = await RouterTestingHarness.create('/templates');
+    const page = harness.routeNativeElement!.querySelector('.content')!;
+    const dialog = page.querySelector('dialog')!;
+    dialog.showModal = vi.fn(() => { dialog.open = true; });
+    dialog.close = vi.fn(() => { dialog.open = false; });
+    const http = TestBed.inject(HttpTestingController);
+    page.querySelector<HTMLButtonElement>('.page-actions__button')!.click();
+    http.expectOne({method: 'GET', url: templateUrl}).flush({
+      operations: [{insert: 'Текст'}, {insert: '\n', attributes: {header: 1}}],
+      fields: [{key: 'title', label: 'Название доклада'}],
+    });
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const editor = Quill.find(dialog.querySelector('.templates__editor')!) as Quill;
+    vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
+    expect(dialog.querySelector('.ql-header')).toBeNull();
+    expect(editor.root.querySelector('p')?.textContent).toBe('Текст');
+    const insert = (label: string) => Array.from(dialog.querySelectorAll('button')).find(button => button.textContent.trim() === label)!;
+
+    editor.setSelection(0, Quill.sources.SILENT);
+    insert('Таблица').click();
+    harness.detectChanges();
+    expect(editor.root.querySelectorAll('td')).toHaveLength(4);
+    const selectTable = dialog.querySelector<HTMLSelectElement>('select[aria-label="Изменить таблицу"]')!;
+    selectTable.value = 'addColumn';
+    selectTable.dispatchEvent(new Event('change'));
+    expect(editor.root.querySelectorAll('td')).toHaveLength(6);
+    const selectField = dialog.querySelector<HTMLSelectElement>('select[aria-label="Вставить поле доклада"]')!;
+    selectField.value = 'title';
+    selectField.dispatchEvent(new Event('change'));
+    expect(editor.root.querySelector('td .paper-receipt__field')?.textContent).toContain('{{title}}');
+
+    editor.setSelection(editor.getLength() - 1, Quill.sources.SILENT);
+    const encoded = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR5sAAAAASUVORK5CYII=';
+    const file = new File([Uint8Array.from(atob(encoded), ch => ch.charCodeAt(0))], 'pixel.png', {type: 'image/png'});
+    const filePicker = vi.spyOn(HTMLInputElement.prototype, 'click').mockImplementation(function (this: HTMLInputElement) {
+      expect(this.type).toBe('file');
+      expect(this.accept).toContain('image/png');
+      Object.defineProperty(this, 'files', {value: [file]});
+      this.dispatchEvent(new Event('change'));
+    });
+    insert('Изображение').click();
+    expect(filePicker).toHaveBeenCalledOnce();
+    filePicker.mockRestore();
+    await vi.waitFor(() => expect(editor.root.querySelector('img')).toBeTruthy());
+    harness.detectChanges();
+    insert('Сохранить').click();
+    const save = http.expectOne({method: 'PUT', url: templateUrl});
+    expect(save.request.body.operations).toEqual(expect.arrayContaining([
+      expect.objectContaining({insert: {paperField: 'title'}}), {insert: {image: `data:image/png;base64,${encoded}`}},
+    ]));
+    save.flush(null, {status: 204, statusText: 'No Content'});
+    await harness.fixture.whenStable();
+
+    page.querySelector<HTMLButtonElement>('.page-actions__button')!.click();
+    http.expectOne({method: 'GET', url: templateUrl}).flush({operations: save.request.body.operations});
+    await harness.fixture.whenStable();
+    expect(editor.root.querySelectorAll('td')).toHaveLength(6);
+    expect(editor.root.querySelector('td .paper-receipt__field')?.textContent).toContain('{{title}}');
+    expect(editor.root.querySelector('img')?.getAttribute('src')).toBe(`data:image/png;base64,${encoded}`);
+  });
 });

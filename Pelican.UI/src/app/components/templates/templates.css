@@ -28,12 +28,38 @@ app-templates {
 .templates__dialog h2 { margin: 0 0 1rem; font-size: 1.25rem; }
 .templates__dialog form { display: flex; flex-wrap: wrap; justify-content: end; gap: .5rem; margin-top: 1rem; }
 .templates__editor .ql-editor {
-  height: auto;
-  min-height: min(16rem, 40dvh);
-  max-height: 55dvh;
+  height: 55dvh;
   overflow-y: auto;
   font-size: 1rem;
 }
+.templates__editor .paper-receipt__field {
+  padding: .05em .25em;
+  border-radius: 4px;
+  background: #e7f0fb;
+  color: #204a73;
+  white-space: nowrap;
+}
+.templates__inserts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  min-inline-size: 0;
+  padding: .4rem .5rem;
+  border: 1px solid #ccc;
+  border-top: 0;
+}
+.templates__insert {
+  max-inline-size: 100%;
+  padding: .3rem .5rem;
+  border: 1px solid #aeb9c4;
+  border-radius: 4px;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: .9rem;
+}
+.templates__insert:disabled { opacity: .55; }
+.templates__inserts + .templates__editor.ql-container { border-top: 0; }
 .templates__dialog .ql-snow .ql-tooltip::before,
 .templates__dialog .ql-snow .ql-tooltip[data-mode="link"]::before { content: "Ссылка:"; }
 .templates__dialog .ql-snow .ql-tooltip a.ql-action::after { content: "Изменить"; }

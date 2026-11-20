@@ -383,3 +383,5 @@
   align-items: center;
   gap: .5rem;
 }
+
+.conferences__paper-actions { flex-wrap: wrap; justify-content: end; }

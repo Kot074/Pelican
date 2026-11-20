@@ -261,6 +261,32 @@ describe('Conferences', () => {
     expect(incomingNumbers(host)).toEqual(['2/10']);
   });
 
+  it('opens a read-only receipt generated for the selected saved paper', async () => {
+    const paper = {
+      ...papers[0], authorId: 'author', pricing: {pageCost: 0, total: 0},
+      details: {...papers[0].details, costs: {}, coauthors: [], pages: 2},
+    };
+    const {fixture, host} = await openPapers([paper]);
+    const dialog = host.querySelector<HTMLDialogElement>('dialog.conferences__dialog')!;
+    dialog.showModal = vi.fn(() => { dialog.open = true; });
+    buttonIn(host, paper.details.title).click();
+    fixture.detectChanges();
+    const receipt = host.querySelector<HTMLDialogElement>('dialog.paper-receipt__dialog')!;
+    receipt.showModal = vi.fn(() => { receipt.open = true; });
+
+    buttonIn(dialog, 'Прием доклада').click();
+    http.expectOne({method: 'GET', url: endpoint + '/conference/papers/10/receipt'}).flush({operations: [
+      {insert: 'Биология <пример>', attributes: {bold: true}}, {insert: '\n', attributes: {table: 'row-1'}},
+    ]});
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(receipt.open).toBe(true);
+    expect(receipt.querySelector('.ql-editor')?.getAttribute('contenteditable')).toBe('false');
+    expect(receipt.querySelector('table td strong')?.textContent).toBe('Биология <пример>');
+    expect(receipt.querySelector('пример')).toBeNull();
+  });
+
   it('searches each column and preserves the selected sort when clearing the query', async () => {
     const {fixture, host} = await openPapers(papers);
     vi.useFakeTimers();

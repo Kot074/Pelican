@@ -1,0 +1,82 @@
+using System.Globalization;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+
+namespace Pelican.Proxy.PelicanData;
+
+public sealed record PaperReceiptField(string Key, string Label);
+
+internal static class PaperReceiptFields
+{
+    private static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
+    private static readonly (PaperReceiptField Field, Func<Values, string> Read)[] Definitions =
+    [
+        (new("conference", "Конференция"), value => value.Conference),
+        (new("incomingNumber", "Входящий номер"), value => value.Paper.IncomingNumber),
+        (new("title", "Название доклада"), value => value.Details.Title),
+        (new("section", "Секция"), value => value.Details.Section ?? ""),
+        (new("author", "Автор"), value => value.Paper.AuthorName),
+        (new("coauthors", "Соавторы"), value => value.Coauthors),
+        (new("phone", "Телефон автора"), value => value.Details.Phone),
+        (new("pages", "Количество страниц"), value => value.Details.Pages.ToString(Russian)),
+        (new("processor", "Обработал"), value => value.Paper.ProcessorName),
+        (new("receivedAt", "Дата приёма"), value => Date(value.Paper.ReceivedAt)),
+        (new("paidAt", "Дата оплаты"), value => Date(value.Paper.PaidAt)),
+        (new("noPrintedCopy", "Печатный вариант не требуется"), value => value.Details.NoPrintedCopy ? "Да" : "Нет"),
+        (new("pageCost", "Стоимость страниц"), value => Money(value.Amounts.PageCost)),
+        (new("total", "Итого"), value => Money(value.Amounts.Total)),
+        Cost("payment2", "Тариф за страницу"),
+        Cost("certificate", "Справка"),
+        Cost("diploma", "Диплом"),
+        Cost("shipping", "Пересылка"),
+        Cost("program", "Программа"),
+        Cost("digital", "Электронная версия"),
+        Cost("contest", "Участие в конкурсах"),
+        Cost("coauthorParticipation", "Участие соавторов"),
+        Cost("medal", "Медаль"),
+        Cost("agreement", "Аннотация/договор"),
+        Cost("sms", "СМС")
+    ];
+
+    internal static IReadOnlyList<PaperReceiptField> Catalog { get; } = Definitions.Select(item => item.Field).ToArray();
+
+    internal static bool Contains(string key) => Catalog.Any(field => field.Key == key);
+
+    internal static async Task<IReadOnlyDictionary<string, string>> Resolve(PelicanDataDbContext database,
+        ConferencePaper paper, string conference, bool includeCoauthors, CancellationToken cancellationToken)
+    {
+        var details = JsonSerializer.Deserialize<PaperDetails>(paper.Details, JsonSerializerOptions.Web)!;
+        var coauthors = includeCoauthors ? await ResolveCoauthors(database, details.Coauthors, cancellationToken) : "";
+        var values = new Values(paper, conference, details, coauthors, ConferencePricing.Calculate(details.Costs, details.Pages));
+        return Definitions.ToDictionary(item => item.Field.Key, item => item.Read(values));
+    }
+
+    private static async Task<string> ResolveCoauthors(PelicanDataDbContext database, Guid[] coauthors,
+        CancellationToken cancellationToken)
+    {
+        var names = new Dictionary<Guid, string>();
+        foreach (var batch in coauthors.Chunk(100))
+        {
+            var cards = await ConferenceRules.SelectParticipants(database.Set<ConsumerEntity>().AsNoTracking(), batch)
+                .Select(card => new { card.Id, card.LastName, card.FirstName, card.Patronymic })
+                .ToListAsync(cancellationToken);
+            foreach (var card in cards)
+            {
+                names[card.Id] = string.Join(" ", new[] { card.LastName, card.FirstName, card.Patronymic }
+                    .Where(value => !string.IsNullOrWhiteSpace(value)));
+            }
+        }
+
+        return string.Join(", ", coauthors.Where(names.ContainsKey).Select(id => names[id]));
+    }
+
+    private static (PaperReceiptField, Func<Values, string>) Cost(string key, string label) =>
+        (new(key, label), value => Money(value.Details.Costs.GetValueOrDefault(key)));
+
+    private static string Date(DateTime? value) => value?.ToString("dd.MM.yyyy", Russian) ?? "";
+
+    private static string Money(decimal value) => value.ToString("0.00", Russian);
+
+    private sealed record Values(ConferencePaper Paper, string Conference, PaperDetails Details, string Coauthors,
+        ConferenceAmounts Amounts);
+}

@@ -130,6 +130,10 @@
         <h2 id="conference-paper-title">{{ form.id ? 'Доклад' : 'Новый доклад' }}</h2>
         <div class="conferences__paper-actions">
           <span class="conferences__panel">Обработал: {{ form.processorName }}</span>
+          @if (form.id; as paperId) {
+            <button class="conferences__button" type="button" [disabled]="busy()"
+                    (click)="receiptPreview.open(item.id, paperId)">Прием доклада</button>
+          }
           @if (canWrite() && !item.archived) {
             @if (form.id; as id) {
               <button class="conferences__picker-close conferences__picker-close--delete" type="button"
@@ -291,4 +295,5 @@
       <app-toast-container></app-toast-container>
     }
   </dialog>
+  <app-paper-receipt-preview #receiptPreview></app-paper-receipt-preview>
 </section>

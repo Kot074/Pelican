@@ -1,0 +1,81 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace Pelican.Proxy.PelicanData;
+
+internal static class PaperReceiptContent
+{
+    private const int MaxImageBytes = 512 * 1024;
+
+    internal static bool IsSupportedOperation(JsonElement operation) =>
+        operation.ValueKind == JsonValueKind.Object &&
+        operation.TryGetProperty("insert", out var insert) &&
+        operation.EnumerateObject().All(property =>
+            property.NameEquals("insert") ||
+            (property.NameEquals("attributes") && property.Value.ValueKind == JsonValueKind.Object
+                && property.Value.EnumerateObject().All(IsSupportedAttribute))) &&
+        (insert.ValueKind == JsonValueKind.String || IsSupportedEmbed(insert));
+
+    internal static bool UsesField(JsonElement operations, string field) => operations.EnumerateArray()
+        .Any(operation => GetField(operation.GetProperty("insert")) == field);
+
+    internal static JsonElement Render(JsonElement operations, IReadOnlyDictionary<string, string> fields)
+    {
+        var rendered = new JsonArray();
+        foreach (var operation in operations.EnumerateArray())
+        {
+            var field = GetField(operation.GetProperty("insert"));
+            var value = field is null ? null : fields.GetValueOrDefault(field, "");
+            if (value == "") continue;
+
+            var output = operation.Deserialize<JsonObject>()!;
+            if (value is not null) output["insert"] = value.ReplaceLineEndings(" ");
+            if (output["attributes"] is JsonObject attributes && attributes.Remove("header") && attributes.Count == 0)
+                output.Remove("attributes");
+            rendered.Add(output);
+        }
+
+        return JsonSerializer.SerializeToElement(rendered);
+    }
+
+    private static string? GetField(JsonElement insert) =>
+        insert.ValueKind == JsonValueKind.Object && insert.TryGetProperty("paperField", out var field)
+            && field.ValueKind == JsonValueKind.String ? field.GetString() : null;
+
+    private static bool IsSupportedAttribute(JsonProperty property) => property.Name switch
+    {
+        "bold" or "italic" or "underline" => property.Value.ValueKind == JsonValueKind.True,
+        "table" or "list" or "link" or "align" or "alt" => property.Value.ValueKind == JsonValueKind.String,
+        "width" or "height" => property.Value.ValueKind is JsonValueKind.Number or JsonValueKind.String,
+        "header" => property.Value.ValueKind == JsonValueKind.Number,
+        _ => false
+    };
+
+    private static bool IsSupportedEmbed(JsonElement insert)
+    {
+        if (insert.ValueKind != JsonValueKind.Object || insert.EnumerateObject().Count() != 1) return false;
+        if (GetField(insert) is { } field) return PaperReceiptFields.Contains(field);
+        return insert.TryGetProperty("image", out var image) && image.ValueKind == JsonValueKind.String
+            && IsSupportedImage(image.GetString()!);
+    }
+
+    private static bool IsSupportedImage(string value)
+    {
+        var comma = value.IndexOf(',');
+        if (comma < 0) return false;
+        var encoded = value.AsSpan(comma + 1);
+        if (encoded.Length == 0 || encoded.Length > (MaxImageBytes + 2) / 3 * 4) return false;
+        var bytes = new byte[encoded.Length / 4 * 3];
+        if (!Convert.TryFromBase64Chars(encoded, bytes, out var length) || length > MaxImageBytes) return false;
+
+        var image = bytes.AsSpan(0, length);
+        return value[..comma] switch
+        {
+            "data:image/png;base64" => image.StartsWith(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }),
+            "data:image/jpeg;base64" => image.StartsWith(new byte[] { 255, 216, 255 }),
+            "data:image/gif;base64" => image.StartsWith("GIF87a"u8) || image.StartsWith("GIF89a"u8),
+            "data:image/webp;base64" => image.Length >= 12 && image.StartsWith("RIFF"u8) && image[8..].StartsWith("WEBP"u8),
+            _ => false
+        };
+    }
+}
