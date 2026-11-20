@@ -5,9 +5,25 @@
 </div>
 
 <dialog #receiptDialog class="templates__dialog" aria-labelledby="receipt-title" [attr.aria-busy]="busy()"
+        (click)="dismissColorPalette($event, colorPicker)" (keydown.escape)="escapeColorPalette($event, colorPicker, colorTrigger)"
         (cancel)="busy() && $event.preventDefault()">
   <h2 id="receipt-title">Прием доклада</h2>
   <div class="templates__toolbar" role="group" aria-label="Форматирование текста" [hidden]="!ready()">
+    <div #colorPicker class="templates__color-picker" (mousedown)="$event.preventDefault()">
+      <button #colorTrigger type="button" class="templates__insert templates__color-trigger" aria-label="Цвет текста"
+              title="Цвет текста" aria-controls="receipt-color-palette" [attr.aria-expanded]="colorPaletteOpen()"
+              [disabled]="busy()" (click)="colorPaletteOpen.set(!colorPaletteOpen())">
+        <span aria-hidden="true" [style.text-decoration-color]="selectedColor()">A</span>
+      </button>
+      <div id="receipt-color-palette" class="templates__palette" role="group" aria-label="Цвета текста"
+           [hidden]="!colorPaletteOpen()">
+        @for (color of textColors; track color.value) {
+          <button type="button" class="templates__swatch" [title]="color.label" [attr.aria-label]="color.label"
+                  [attr.aria-pressed]="selectedColor() === color.value" [style.background-color]="color.value"
+                  [disabled]="busy()" (click)="chooseTextColor(color.value)"></button>
+        }
+      </div>
+    </div>
     <div class="templates__typography">
       <select #fontSelect class="templates__insert" aria-label="Шрифт" [disabled]="busy()"
               (change)="formatTypography('font', fontSelect.value)">
@@ -23,15 +39,6 @@
           <option [value]="size" [selected]="selectedFontSize() === size">{{ size.slice(0, -2) }} pt</option>
         }
       </select>
-    </div>
-    <div class="templates__palette" role="group" aria-label="Цвет текста" (mousedown)="$event.preventDefault()">
-      @for (color of textColors; track color.value) {
-        <button type="button" class="templates__swatch" [title]="color.label" [attr.aria-label]="color.label"
-                [attr.aria-pressed]="selectedColor() === color.value" [style.background-color]="color.value"
-                [disabled]="busy()" (click)="formatTypography('color', color.value)"></button>
-      }
-      <button type="button" class="templates__insert templates__color-reset" aria-label="Сбросить цвет текста"
-              title="Сбросить цвет текста" [disabled]="busy()" (click)="formatTypography('color', '')">↺</button>
     </div>
     <div #receiptToolbar class="templates__format-actions">
       <span class="ql-formats">

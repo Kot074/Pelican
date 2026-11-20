@@ -37,7 +37,9 @@ export class Templates {
   protected readonly selectedFont = signal('');
   protected readonly selectedFontSize = signal(paperReceiptDefaultFontSize);
   protected readonly selectedColor = signal('#000000');
+  protected readonly colorPaletteOpen = signal(false);
   protected readonly textColors = [
+    {value: '#000000', label: 'Чёрный'},
     {value: '#ff0000', label: 'Красный'},
     {value: '#ff8000', label: 'Оранжевый'},
     {value: '#ffff00', label: 'Жёлтый'},
@@ -63,6 +65,7 @@ export class Templates {
     this.selectedFont.set('');
     this.selectedFontSize.set(paperReceiptDefaultFontSize);
     this.selectedColor.set('#000000');
+    this.colorPaletteOpen.set(false);
     this.selectedTableBorder.set('');
     this.ready.set(false);
     this.busy.set(true);
@@ -234,6 +237,25 @@ export class Templates {
 
     editor.format(format, value || false, Quill.sources.USER);
     this.updateTypography(editor, range);
+  }
+
+  protected chooseTextColor(color: string): void {
+    this.formatTypography('color', color);
+    this.colorPaletteOpen.set(false);
+  }
+
+  protected dismissColorPalette(event: MouseEvent, picker: HTMLElement): void {
+    if (this.colorPaletteOpen() && event.target instanceof Node && !picker.contains(event.target)) {
+      this.colorPaletteOpen.set(false);
+    }
+  }
+
+  protected escapeColorPalette(event: Event, picker: HTMLElement, trigger: HTMLButtonElement): void {
+    if (!this.colorPaletteOpen()) return;
+
+    event.preventDefault();
+    this.colorPaletteOpen.set(false);
+    if (picker.contains(document.activeElement)) trigger.focus();
   }
 
   private updateTypography(editor: Quill, range: Range): void {

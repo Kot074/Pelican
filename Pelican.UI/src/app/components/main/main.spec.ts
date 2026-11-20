@@ -242,9 +242,21 @@ describe('Administration navigation', () => {
     vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
     const font = receipt.querySelector<HTMLSelectElement>('select[aria-label="Шрифт"]')!;
     const size = receipt.querySelector<HTMLSelectElement>('select[aria-label="Кегль в пунктах"]')!;
-    const palette = receipt.querySelector('.templates__palette')!;
-    expect(palette.querySelectorAll('.templates__swatch')).toHaveLength(7);
-    const color = (name: string) => palette.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
+    const palette = receipt.querySelector<HTMLElement>('.templates__palette')!;
+    const colorTrigger = receipt.querySelector<HTMLButtonElement>('button[aria-label="Цвет текста"]')!;
+    expect(palette.querySelectorAll('.templates__swatch')).toHaveLength(8);
+    expect(palette.hidden).toBe(true);
+    const applyColor = (name: string) => {
+      colorTrigger.click();
+      harness.detectChanges();
+      expect(palette.hidden).toBe(false);
+      expect(colorTrigger.getAttribute('aria-expanded')).toBe('true');
+      const swatch = palette.querySelector<HTMLButtonElement>(`button[aria-label="${name}"]`)!;
+      expect(swatch.dispatchEvent(new MouseEvent('mousedown', {bubbles: true, cancelable: true}))).toBe(false);
+      swatch.click();
+      harness.detectChanges();
+      expect(palette.hidden).toBe(true);
+    };
     const choose = (control: HTMLSelectElement, value: string) => {
       control.focus();
       control.value = value;
@@ -255,10 +267,11 @@ describe('Administration navigation', () => {
     harness.detectChanges();
     expect(size.value).toBe('12pt');
     choose(font, 'times');
-    const red = color('Красный');
-    expect(red.dispatchEvent(new MouseEvent('mousedown', {bubbles: true, cancelable: true}))).toBe(false);
-    red.click();
+    applyColor('Красный');
     expect(editor.getContents(0, 5).ops).toEqual([{insert: 'Текст', attributes: {font: 'times', color: '#ff0000'}}]);
+    applyColor('Чёрный');
+    expect(editor.getContents(0, 5).ops[0].attributes?.['color']).toBe('#000000');
+    applyColor('Красный');
     expect(editor.root.querySelector('.ql-font-times')?.textContent).toBe('Текст');
 
     const field = editor.root.querySelector<HTMLElement>('.paper-receipt__field [contenteditable="false"]')!;
@@ -267,7 +280,7 @@ describe('Administration navigation', () => {
     receipt.querySelector<HTMLButtonElement>('.ql-bold')!.click();
     choose(font, 'georgia');
     choose(size, '18pt');
-    color('Синий').click();
+    applyColor('Синий');
     expect(editor.getContents(6, 1).ops).toEqual([
       {insert: {paperField: 'title'}, attributes: {bold: true, font: 'georgia', size: '18pt', color: '#0000ff'}},
     ]);
