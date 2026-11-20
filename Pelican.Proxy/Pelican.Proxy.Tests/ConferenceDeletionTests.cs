@@ -13,7 +13,7 @@ namespace Pelican.Proxy.Tests;
 public sealed class ConferenceDeletionTests
 {
     [Fact]
-    public async Task RenameAndDeleteRequireAdminAndAffectOnlySelectedConference()
+    public async Task RenameAndDeleteRequireAdminAndAnActiveConference()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:;Foreign Keys=True");
         await connection.OpenAsync();
@@ -40,11 +40,19 @@ public sealed class ConferenceDeletionTests
 
         controller.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity(
             [new Claim(ClaimTypes.Role, "Admin")], "Test"));
+        Assert.IsType<ConflictObjectResult>(await controller.Rename(conference.Id, new ConferenceName("Changed"), ct));
+        Assert.IsType<ConflictObjectResult>(await controller.Delete(conference.Id, ct));
+        var archived = await database.Set<ConferenceEntity>().AsNoTracking().SingleAsync(item => item.Id == conference.Id);
+        Assert.Equal("First", archived.Name);
+        Assert.True(archived.Archived);
+        Assert.Equal(2, await database.Set<ConferencePaper>().CountAsync(paper => paper.ConferenceId == conference.Id));
+
+        Assert.IsType<NoContentResult>(await controller.SetStatus(conference.Id, new ConferenceStatus(false), ct));
         Assert.IsType<BadRequestResult>(await controller.Rename(conference.Id, new ConferenceName(" "), ct));
         Assert.IsType<NoContentResult>(await controller.Rename(conference.Id, new ConferenceName("  Renamed  "), ct));
         var renamed = await database.Set<ConferenceEntity>().AsNoTracking().SingleAsync(item => item.Id == conference.Id);
         Assert.Equal("Renamed", renamed.Name);
-        Assert.True(renamed.Archived);
+        Assert.False(renamed.Archived);
         Assert.Equal(2, await database.Set<ConferencePaper>().CountAsync(paper => paper.ConferenceId == conference.Id));
 
         Assert.IsType<NoContentResult>(await controller.Delete(conference.Id, ct));

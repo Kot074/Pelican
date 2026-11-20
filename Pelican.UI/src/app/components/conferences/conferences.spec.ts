@@ -51,13 +51,19 @@ describe('Conferences', () => {
   }
 
   function buttonIn(parent: ParentNode, label: string): HTMLButtonElement {
-    return Array.from(parent.querySelectorAll('button')).find(button => button.textContent.trim() === label)!;
+    return Array.from(parent.querySelectorAll('button'))
+      .find(button => (button.getAttribute('aria-label') ?? button.textContent.trim()) === label)!;
   }
 
   it('switches between active and archived conferences while retaining the search', async () => {
     const {fixture, host} = await openConferenceList();
     const search = host.querySelector<HTMLInputElement>('input[aria-label="Поиск конференций"]')!;
     expect(conferenceNames(host)).toEqual([firstConference.name, secondConference.name]);
+    const activeCard = host.querySelector('.conferences__card')!;
+    const activeIcons = activeCard.querySelector('.conferences__card-icons')!;
+    expect(Array.from(activeIcons.querySelectorAll('button'), button => button.getAttribute('aria-label')))
+      .toEqual(['Переименовать', 'Удалить']);
+    expect(activeCard.querySelector('.conferences__card-status')?.textContent?.trim()).toBe('В архив');
     vi.useFakeTimers();
     search.value = 'НАУЧ';
     search.dispatchEvent(new Event('input', {bubbles: true}));
@@ -78,6 +84,9 @@ describe('Conferences', () => {
     expect(statusSwitch.checked).toBe(true);
     expect(search.value).toBe('НАУЧ');
     expect(conferenceNames(host)).toEqual(['Научный семинар']);
+    const archivedCard = host.querySelector('.conferences__card')!;
+    expect(archivedCard.querySelector('.conferences__card-icons')).toBeNull();
+    expect(archivedCard.querySelector('.conferences__card-status')?.textContent?.trim()).toBe('Вернуть в активные');
 
     const dialog = host.querySelector<HTMLDialogElement>('.conferences__list-dialog')!;
     dialog.showModal = vi.fn(() => { dialog.open = true; });

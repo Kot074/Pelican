@@ -55,9 +55,14 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         if (!CanWrite) return StatusCode(403);
         if (string.IsNullOrWhiteSpace(input.Name)) return BadRequest();
         var name = input.Name.Trim();
-        var count = await database.Set<ConferenceEntity>().Where(item => item.Id == id)
+        var count = await database.Set<ConferenceEntity>().Where(item => item.Id == id && !item.Archived)
             .ExecuteUpdateAsync(update => update.SetProperty(item => item.Name, name), ct);
-        return count == 0 ? NotFound() : NoContent();
+        if (count != 0) return NoContent();
+
+        var conference = await database.Set<ConferenceEntity>().AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, ct);
+        if (conference is null) return NotFound();
+        if (!conference.Archived && conference.Name == name) return NoContent();
+        return Conflict("Конференция находится в архиве или её статус изменился. Обновите список.");
     }
 
     [HttpDelete("{id:guid}")]
@@ -67,8 +72,12 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
 
         // The foreign key cascades to the papers. Older MySQL versions require DELETE without a table alias.
         var count = await database.Database.ExecuteSqlInterpolatedAsync(
-            $"DELETE FROM pelican_conferences WHERE Id = {id}", ct);
-        return count == 0 ? NotFound() : NoContent();
+            $"DELETE FROM pelican_conferences WHERE Id = {id} AND Archived = 0", ct);
+        if (count != 0) return NoContent();
+
+        return await database.Set<ConferenceEntity>().AnyAsync(item => item.Id == id, ct)
+            ? Conflict("Конференция находится в архиве или её статус изменился. Обновите список.")
+            : NotFound();
     }
 
     [HttpGet("{id:guid}/papers")]
