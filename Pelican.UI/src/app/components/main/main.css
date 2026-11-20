@@ -112,12 +112,28 @@
 }
 
 .menu__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
   padding: 0;
   border: 0;
   border-bottom: 2px solid transparent;
   background: none;
   font-family: inherit;
   line-height: inherit;
+}
+
+.menu__toggle::after {
+  width: .35em;
+  height: .35em;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-15%) rotate(45deg);
+  content: "";
+}
+
+.menu__toggle[aria-expanded="true"]::after {
+  transform: translateY(15%) rotate(225deg);
 }
 
 .menu a.active, .menu__administration.active > .menu__toggle {
