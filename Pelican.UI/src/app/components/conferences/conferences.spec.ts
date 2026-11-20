@@ -135,19 +135,49 @@ describe('Conferences', () => {
 
   it('deletes only the selected conference after confirmation', async () => {
     const {fixture, host} = await openConferenceList();
-    const confirm = vi.spyOn(TestBed.inject(ConfirmService), 'open')
-      .mockResolvedValueOnce(false)
-      .mockResolvedValueOnce(true);
+    const confirm = TestBed.inject(ConfirmService);
     const remove = buttonIn(host.querySelector('.conferences__card')!, 'Удалить');
     remove.click();
+    expect(confirm.getConfirmData()()?.message).toContain(`«${firstConference.name}» и все её доклады`);
+    http.expectNone({method: 'DELETE', url: endpoint + '/first'});
+    confirm.onCancel();
     await Promise.resolve();
     http.expectNone({method: 'DELETE', url: endpoint + '/first'});
 
     remove.click();
+    confirm.onConfirm();
     await Promise.resolve();
-    expect(confirm.mock.lastCall?.[0]).toContain('и все её доклады');
     http.expectOne({method: 'DELETE', url: endpoint + '/first'})
       .flush(null, {status: 204, statusText: 'No Content'});
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(conferenceNames(host)).toEqual([secondConference.name]);
+  });
+
+  it('moves a conference to the archive only after confirmation', async () => {
+    const {fixture, host} = await openConferenceList();
+    const confirm = TestBed.inject(ConfirmService);
+    const archive = buttonIn(host.querySelector('.conferences__card')!, 'В архив');
+    const request = {method: 'PUT', url: endpoint + '/first/status'};
+
+    archive.click();
+    const prompt = confirm.getConfirmData()();
+    expect(prompt?.message).toContain(firstConference.name);
+    expect(prompt?.options.confirmText).toBe('В архив');
+    http.expectNone(request);
+    confirm.onCancel();
+    await Promise.resolve();
+    http.expectNone(request);
+    expect(conferenceNames(host)).toEqual([firstConference.name, secondConference.name]);
+
+    archive.click();
+    confirm.onConfirm();
+    await Promise.resolve();
+    const change = http.expectOne(request);
+    expect(change.request.body).toEqual({archived: true});
+    change.flush(null, {status: 204, statusText: 'No Content'});
+    await Promise.resolve();
+    http.expectOne(endpoint + '?archived=false').flush([secondConference]);
     await fixture.whenStable();
     fixture.detectChanges();
     expect(conferenceNames(host)).toEqual([secondConference.name]);

@@ -49,6 +49,7 @@
               </div>
             }
             <button class="conferences__button conferences__card-status" type="button" [disabled]="busy()"
+                    [attr.aria-haspopup]="item.archived ? null : 'dialog'"
                     (click)="changeStatus(item)">{{ item.archived ? 'Вернуть в активные' : 'В архив' }}</button>
           }
         </li>

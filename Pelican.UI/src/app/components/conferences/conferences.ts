@@ -195,8 +195,16 @@ export class Conferences {
     });
   }
 
-  protected changeStatus(item: Conference): Promise<void> {
-    return this.run(async () => {
+  protected async changeStatus(item: Conference): Promise<void> {
+    if (!item.archived) {
+      const confirmed = await this.confirmation.open(
+        `Перенести конференцию «${item.name}» в архив?`,
+        {title: 'Перенос в архив', confirmText: 'В архив'},
+      );
+      if (!confirmed) return;
+    }
+
+    await this.run(async () => {
       await firstValueFrom(this.http.put(`${this.endpoint}/${item.id}/status`, {archived: !item.archived}));
       await this.loadList(item.archived);
     });
