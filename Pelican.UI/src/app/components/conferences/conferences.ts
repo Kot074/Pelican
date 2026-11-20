@@ -24,6 +24,9 @@ interface Paper {
   processorName: string; receivedAt: string; details: Details;
   pricing: {pageCost: number; total: number};
 }
+type PaperColumn = 'incomingNumber' | 'title' | 'authorName' | 'receivedAt';
+type SortDirection = 'ascending' | 'descending';
+
 interface Draft extends Omit<Details, 'costs'> {
   id?: string; incomingNumber: string; authorId: string; authorName: string;
   processorName: string; receivedAt: string;
@@ -32,7 +35,8 @@ interface Draft extends Omit<Details, 'costs'> {
 
 @Component({
   selector: 'app-conferences',
-  imports: [DatePipe, FormsModule, RouterLink, ToastContainer],
+  imports: [FormsModule, RouterLink, ToastContainer],
+  providers: [DatePipe],
   templateUrl: './conferences.html',
   styleUrls: ['./conferences.css', './conference-dialog-actions.css'],
 })
@@ -41,6 +45,7 @@ export class Conferences {
   private readonly router = inject(Router);
   protected readonly conferenceId = this.route.snapshot.paramMap.get('conferenceId');
   private readonly http = inject(HttpClient);
+  private readonly datePipe = inject(DatePipe);
   private readonly confirmation = inject(ConfirmService);
   private readonly toast = inject(ToastService);
   private readonly user = inject(LoginService).whoAmI();
@@ -55,12 +60,31 @@ export class Conferences {
   protected readonly selected = signal<Conference | null>(null);
   protected readonly papers = signal<Paper[]>([]);
   protected readonly paperQuery = signal('');
-  protected readonly filteredPapers = computed(() => {
+  protected readonly paperColumns: readonly {key: PaperColumn; label: string}[] = [
+    {key: 'incomingNumber', label: 'Вх. номер'},
+    {key: 'title', label: 'Название'},
+    {key: 'authorName', label: 'Автор'},
+    {key: 'receivedAt', label: 'Дата приема'},
+  ];
+  private readonly textOrder = new Intl.Collator('ru', {sensitivity: 'base'});
+  private readonly numberOrder = new Intl.Collator('ru', {numeric: true, sensitivity: 'base'});
+  protected readonly paperSort = signal<{column: PaperColumn; direction: SortDirection}>({
+    column: 'incomingNumber',
+    direction: 'ascending',
+  });
+  protected readonly visiblePapers = computed(() => {
     const query = this.paperQuery();
     const papers = this.papers();
-    return query ? papers.filter(paper => [paper.incomingNumber, paper.details.title, paper.authorName,
-      this.shortAuthorName(paper.authorName)]
-      .some(value => value.toLowerCase().includes(query))) : papers;
+    const matching = query ? papers.filter(paper => [
+      paper.incomingNumber,
+      paper.details.title,
+      paper.authorName,
+      this.shortAuthorName(paper.authorName),
+      this.paperDate(paper.receivedAt),
+    ].some(value => value.toLowerCase().includes(query))) : papers;
+    const {column, direction} = this.paperSort();
+    const order = direction === 'ascending' ? 1 : -1;
+    return [...matching].sort((left, right) => order * this.comparePapers(left, right, column));
   });
   protected readonly draft = signal<Draft | null>(null);
   protected readonly names = signal<Record<string, string>>({});
@@ -285,6 +309,29 @@ export class Conferences {
 
   private localDate(date: Date): string {
     return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 19);
+  }
+
+  protected sortPapers(column: PaperColumn): void {
+    const current = this.paperSort();
+    const direction = current.column === column && current.direction === 'ascending' ? 'descending' : 'ascending';
+    this.paperSort.set({column, direction});
+  }
+
+  private comparePapers(left: Paper, right: Paper, column: PaperColumn): number {
+    switch (column) {
+      case 'incomingNumber':
+        return this.numberOrder.compare(left.incomingNumber, right.incomingNumber);
+      case 'title':
+        return this.textOrder.compare(left.details.title, right.details.title);
+      case 'authorName':
+        return this.textOrder.compare(left.authorName, right.authorName);
+      case 'receivedAt':
+        return Date.parse(left.receivedAt) - Date.parse(right.receivedAt);
+    }
+  }
+
+  protected paperDate(value: string): string {
+    return this.datePipe.transform(value, 'dd.MM.yyyy') ?? '';
   }
 
   protected shortAuthorName(fullName: string): string {

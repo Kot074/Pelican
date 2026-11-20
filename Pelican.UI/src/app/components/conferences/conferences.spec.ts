@@ -6,7 +6,7 @@ import {beforeEach, afterEach, describe, expect, it, vi} from 'vitest';
 import {LoginService} from '../../services/login.service';
 import {Conferences} from './conferences';
 
-describe('Conference paper editor', () => {
+describe('Conference papers', () => {
   let http: HttpTestingController;
 
   beforeEach(() => {
@@ -25,13 +25,18 @@ describe('Conference paper editor', () => {
 
   afterEach(() => http.verify());
 
-  async function openEditor() {
+  async function openPapers(papers: object[] = []) {
     const fixture = TestBed.createComponent(Conferences);
     const host: HTMLElement = fixture.nativeElement;
     http.expectOne('/conferencesApi/conferences/conference').flush({id: 'conference', name: 'Конференция', archived: false});
-    http.expectOne('/conferencesApi/conferences/conference/papers').flush([]);
+    http.expectOne('/conferencesApi/conferences/conference/papers').flush(papers);
     await fixture.whenStable();
     fixture.detectChanges();
+    return {fixture, host};
+  }
+
+  async function openEditor() {
+    const {fixture, host} = await openPapers();
     const dialog = host.querySelector<HTMLDialogElement>('dialog')!;
     dialog.showModal = vi.fn(() => { dialog.open = true; });
     const addPaper = host.querySelector<HTMLButtonElement>('.conferences__paper-search .conferences__button--primary')!;
@@ -40,6 +45,67 @@ describe('Conference paper editor', () => {
     await fixture.whenStable();
     return {fixture, dialog};
   }
+
+  const papers = [
+    {id: '10', incomingNumber: '10', details: {title: 'Биология'}, authorName: 'Яковлев Ян', receivedAt: '2026-01-15T12:00:00'},
+    {id: '2/10', incomingNumber: '2/10', details: {title: 'Экология'}, authorName: 'Алексеев Алексей', receivedAt: '2025-12-31T12:00:00'},
+    {id: '2/3', incomingNumber: '2/3', details: {title: 'Астрономия'}, authorName: 'Иванов Иван Иванович', receivedAt: '2026-02-01T12:00:00'},
+  ];
+
+  function incomingNumbers(host: HTMLElement): string[] {
+    return Array.from(host.querySelectorAll('table[aria-label="Доклады конференции"] tbody td:first-child'),
+      cell => cell.textContent.trim());
+  }
+
+  it('searches each column and preserves the selected sort when clearing the query', async () => {
+    const {fixture, host} = await openPapers(papers);
+    host.querySelectorAll<HTMLButtonElement>('.conferences__sort-button')[1].click();
+    const form = host.querySelector<HTMLFormElement>('.conferences__paper-search')!;
+    const input = form.querySelector<HTMLInputElement>('input[type="search"]')!;
+    for (const [query, expected] of [
+      ['2/10', ['2/10']],
+      ['  БИОЛОГ ', ['10']],
+      ['ИВАНОВ И.И.', ['2/3']],
+      ['ИВАНОВИЧ', ['2/3']],
+      ['12.2025', ['2/10']],
+      ['   ', ['2/3', '10', '2/10']],
+    ] as const) {
+      input.value = query;
+      form.dispatchEvent(new Event('submit', {cancelable: true}));
+      fixture.detectChanges();
+      expect(incomingNumbers(host)).toEqual(expected);
+    }
+  });
+
+  it('sorts by each header and reverses the active direction on a second click', async () => {
+    const {fixture, host} = await openPapers(papers);
+    const headers = Array.from(host.querySelectorAll<HTMLTableCellElement>('th:has(.conferences__sort-button)'));
+    expect(incomingNumbers(host)).toEqual(['2/3', '2/10', '10']);
+    expect(headers[0].getAttribute('aria-sort')).toBe('ascending');
+    headers[0].querySelector('button')!.click();
+    fixture.detectChanges();
+    expect(incomingNumbers(host)).toEqual(['10', '2/10', '2/3']);
+    expect(headers[0].getAttribute('aria-sort')).toBe('descending');
+
+    const ascending = [
+      ['2/3', '10', '2/10'],
+      ['2/10', '2/3', '10'],
+      ['2/10', '10', '2/3'],
+    ];
+    for (const [index, expected] of ascending.entries()) {
+      const header = headers[index + 1];
+      const button = header.querySelector('button')!;
+      button.click();
+      fixture.detectChanges();
+      expect(incomingNumbers(host)).toEqual(expected);
+      expect(header.getAttribute('aria-sort')).toBe('ascending');
+      expect(headers[index].hasAttribute('aria-sort')).toBe(false);
+      button.click();
+      fixture.detectChanges();
+      expect(incomingNumbers(host)).toEqual([...expected].reverse());
+      expect(header.getAttribute('aria-sort')).toBe('descending');
+    }
+  });
 
   it('clears a zero on focus without discarding zeroes in a new amount', async () => {
     const {fixture, dialog} = await openEditor();

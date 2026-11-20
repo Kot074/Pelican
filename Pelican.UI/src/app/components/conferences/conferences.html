@@ -52,14 +52,20 @@
       <table aria-label="Доклады конференции">
         <thead>
           <tr>
-            <th scope="col">Вх. номер</th>
-            <th scope="col">Название</th>
-            <th scope="col">Автор</th>
-            <th scope="col">Дата приема</th>
+            @let sort = paperSort();
+            @for (column of paperColumns; track column.key) {
+              @let direction = sort.column === column.key ? sort.direction : null;
+              <th scope="col" [attr.aria-sort]="direction">
+                <button class="conferences__sort-button" type="button" (click)="sortPapers(column.key)">
+                  {{ column.label }}
+                  <span aria-hidden="true">{{ direction === 'ascending' ? '↑' : direction === 'descending' ? '↓' : '↕' }}</span>
+                </button>
+              </th>
+            }
           </tr>
         </thead>
         <tbody>
-          @for (paper of filteredPapers(); track paper.id) {
+          @for (paper of visiblePapers(); track paper.id) {
             <tr [class.conferences__row]="!busy()" (click)="!busy() && edit(editor, paper)">
               <td>{{ paper.incomingNumber }}</td>
               <td>
@@ -67,7 +73,7 @@
                         [disabled]="busy()">{{ paper.details.title }}</button>
               </td>
               <td>{{ shortAuthorName(paper.authorName) }}</td>
-              <td><time [attr.datetime]="paper.receivedAt">{{ paper.receivedAt | date:'dd.MM.yyyy' }}</time></td>
+              <td><time [attr.datetime]="paper.receivedAt">{{ paperDate(paper.receivedAt) }}</time></td>
             </tr>
           } @empty {
             <tr><td class="conferences__empty" colspan="4">{{ papers().length ? 'Доклады не найдены' : 'Докладов нет' }}</td></tr>
