@@ -1,9 +1,12 @@
+import {provideHttpClient} from '@angular/common/http';
+import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {Component, signal} from '@angular/core';
 import {TestBed} from '@angular/core/testing';
 import {provideRouter, Router} from '@angular/router';
 import {RouterTestingHarness} from '@angular/router/testing';
+import Quill from 'quill';
 import {of} from 'rxjs';
-import {beforeEach, describe, expect, it, vi} from 'vitest';
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {routes} from '../../app.routes';
 import {HealthCheckService} from '../../services/health-check.service';
 import {LoginService} from '../../services/login.service';
@@ -14,12 +17,15 @@ class Placeholder {}
 
 describe('Administration navigation', () => {
   const user = signal({role: 'Admin', lastName: 'Иванов', name: 'Иван'});
+  const templateUrl = '/conferencesApi/conferences/templates/paper-receipt';
 
   beforeEach(() => {
     user.update(value => ({...value, role: 'Admin'}));
     const templates = routes[0].children!.find(route => route.path === 'templates')!;
     TestBed.configureTestingModule({
       providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
         provideRouter([{
           path: '', component: Main, children: [
             {path: 'banners', component: Placeholder},
@@ -33,6 +39,8 @@ describe('Administration navigation', () => {
       ],
     });
   });
+
+  afterEach(() => TestBed.inject(HttpTestingController).verify());
 
   it('opens the submenu and closes it with Escape, an outside click or navigation', async () => {
     const harness = await RouterTestingHarness.create('/banners');
@@ -92,7 +100,46 @@ describe('Administration navigation', () => {
     expect(button.textContent.trim()).toBe('Прием доклада');
     expect(dialog.open).toBe(false);
     button.click();
+    TestBed.inject(HttpTestingController).expectOne({method: 'GET', url: templateUrl}).flush({operations: []});
+    await harness.fixture.whenStable();
     expect(dialog.open).toBe(true);
     expect(dialog.querySelector('h2')?.textContent).toBe('Прием доклада');
+    expect(dialog.querySelector('[aria-label="Текст шаблона"]')?.getAttribute('contenteditable')).toBe('true');
+    expect(dialog.querySelector('button[aria-label="Жирный"] svg')).toBeTruthy();
+  });
+
+  it('loads, saves and reopens the shared paper receipt template with formatting', async () => {
+    const harness = await RouterTestingHarness.create('/templates');
+    const page = harness.routeNativeElement!.querySelector('.content')!;
+    const open = page.querySelector<HTMLButtonElement>('.page-actions__button')!;
+    const dialog = page.querySelector('dialog')!;
+    const http = TestBed.inject(HttpTestingController);
+    dialog.showModal = vi.fn(() => { dialog.open = true; });
+    dialog.close = vi.fn(() => { dialog.open = false; });
+    const operations = [{insert: 'Доклад принят', attributes: {bold: true}}, {insert: '\n'}];
+
+    open.click();
+    http.expectOne({method: 'GET', url: templateUrl}).flush({operations: []});
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const editor = Quill.find(dialog.querySelector('.templates__editor')!) as Quill;
+    editor.setContents(operations);
+    dialog.querySelector<HTMLButtonElement>('.templates__save')!.click();
+    const save = http.expectOne({method: 'PUT', url: templateUrl});
+    expect(save.request.body).toEqual({operations});
+    save.flush(null, {status: 204, statusText: 'No Content'});
+    await harness.fixture.whenStable();
+    expect(dialog.open).toBe(false);
+
+    open.click();
+    http.expectOne({method: 'GET', url: templateUrl}).flush({operations});
+    await harness.fixture.whenStable();
+    expect(editor.root.querySelector('strong')?.textContent).toBe('Доклад принят');
+    editor.setText('Несохранённый текст');
+    dialog.close();
+    open.click();
+    http.expectOne({method: 'GET', url: templateUrl}).flush({operations});
+    await harness.fixture.whenStable();
+    expect(editor.root.querySelector('strong')?.textContent).toBe('Доклад принят');
   });
 });

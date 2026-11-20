@@ -1,12 +1,45 @@
 <h1 class="templates__title">Шаблоны</h1>
 <div class="page-actions">
   <button class="page-actions__button" type="button" aria-haspopup="dialog"
-          (click)="receiptDialog.showModal()">Прием доклада</button>
+          (click)="openReceipt(receiptDialog, receiptToolbar, receiptEditor)">Прием доклада</button>
 </div>
 
-<dialog #receiptDialog class="templates__dialog" aria-labelledby="receipt-title">
+<dialog #receiptDialog class="templates__dialog" aria-labelledby="receipt-title" [attr.aria-busy]="busy()"
+        (cancel)="busy() && $event.preventDefault()">
   <h2 id="receipt-title">Прием доклада</h2>
+  <div #receiptToolbar class="templates__toolbar" role="group" aria-label="Форматирование текста" [hidden]="!ready()">
+    <span class="ql-formats">
+      <button type="button" class="ql-header" value="1" title="Заголовок 1" aria-label="Заголовок 1"></button>
+      <button type="button" class="ql-header" value="2" title="Заголовок 2" aria-label="Заголовок 2"></button>
+    </span>
+    <span class="ql-formats">
+      <button type="button" class="ql-bold" title="Жирный" aria-label="Жирный"></button>
+      <button type="button" class="ql-italic" title="Курсив" aria-label="Курсив"></button>
+      <button type="button" class="ql-underline" title="Подчёркнутый" aria-label="Подчёркнутый"></button>
+    </span>
+    <span class="ql-formats">
+      <button type="button" class="ql-list" value="ordered" title="Нумерованный список" aria-label="Нумерованный список"></button>
+      <button type="button" class="ql-list" value="bullet" title="Маркированный список" aria-label="Маркированный список"></button>
+    </span>
+    <span class="ql-formats">
+      <button type="button" class="ql-align" value="" title="По левому краю" aria-label="По левому краю"></button>
+      <button type="button" class="ql-align" value="center" title="По центру" aria-label="По центру"></button>
+      <button type="button" class="ql-align" value="right" title="По правому краю" aria-label="По правому краю"></button>
+    </span>
+    <span class="ql-formats">
+      <button type="button" class="ql-link" title="Ссылка" aria-label="Ссылка"></button>
+    </span>
+  </div>
+  <div #receiptEditor class="templates__editor" [hidden]="!ready()"></div>
+  @if (error()) {
+    <p class="templates__error" role="alert">{{ error() }}</p>
+  }
   <form method="dialog">
-    <button type="submit" class="templates__close">Закрыть</button>
+    @if (busy()) {
+      <span class="templates__spinner" role="status" aria-label="Выполняется операция"></span>
+    }
+    <button type="button" class="templates__save" [disabled]="busy() || !ready()"
+            (click)="saveReceipt(receiptDialog)">Сохранить</button>
+    <button type="submit" class="templates__close" [disabled]="busy()">Закрыть</button>
   </form>
 </dialog>
