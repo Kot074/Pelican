@@ -35,12 +35,23 @@
     @if(isAdmin()){
       <a routerLink="/conferences" routerLinkActive="active" (click)="closeMenu()">Конференции</a>
       <a routerLink="/consumers" routerLinkActive="active" (click)="closeMenu()">Клиенты</a>
-      <a routerLink="/users" routerLinkActive="active" (click)="closeMenu()"
-         [class.disabled]="!usersServiceAvailable"
-         [title]="usersServiceAvailable ? '' : 'Сервис пользователей недоступен'">
-        Пользователи
-      </a>
-      <a routerLink="/monitoring" routerLinkActive="active" (click)="closeMenu()">Мониторинг</a>
+      <div class="menu__administration" routerLinkActive="active"
+           (keydown.escape)="closeAdministrationOnEscape($event, administrationToggle)">
+        <button #administrationToggle class="menu__toggle" type="button" aria-controls="administration-navigation"
+                [attr.aria-expanded]="isAdministrationOpen" (click)="isAdministrationOpen = !isAdministrationOpen">
+          Администрирование
+        </button>
+        <div id="administration-navigation" class="menu__submenu" [hidden]="!isAdministrationOpen">
+          <a [routerLink]="usersServiceAvailable ? '/users' : null" routerLinkActive="active" (click)="closeMenu()"
+             [class.disabled]="!usersServiceAvailable"
+             [attr.aria-disabled]="usersServiceAvailable ? null : true"
+             [title]="usersServiceAvailable ? '' : 'Сервис пользователей недоступен'">
+            Пользователи
+          </a>
+          <a routerLink="/monitoring" routerLinkActive="active" (click)="closeMenu()">Мониторинг</a>
+          <a routerLink="/templates" routerLinkActive="active" (click)="closeMenu()">Шаблоны</a>
+        </div>
+      </div>
     }
   </nav>
 </div>

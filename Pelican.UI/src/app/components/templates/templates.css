@@ -1,0 +1,10 @@
+:host {
+  display: block;
+  padding: clamp(12px, 3vw, 20px);
+}
+
+.templates__title {
+  color: #1a1a1a;
+  font-size: 1.8rem;
+  font-weight: 600;
+}

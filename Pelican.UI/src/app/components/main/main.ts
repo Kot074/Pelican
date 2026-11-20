@@ -24,6 +24,7 @@ export class Main implements OnInit {
   });
   protected currentUser = inject(LoginService).whoAmI();
   protected isMenuOpen = false;
+  protected isAdministrationOpen = false;
   protected usersServiceAvailable = false;
 
   private healthCheckService = inject(HealthCheckService);
@@ -52,18 +53,32 @@ export class Main implements OnInit {
   }
 
   protected toggleMenu(): void {
-    this.isMenuOpen = !this.isMenuOpen;
+    if (this.isMenuOpen) {
+      this.closeMenu();
+      return;
+    }
+    this.isMenuOpen = true;
   }
 
   protected closeMenu(): void {
     this.isMenuOpen = false;
+    this.isAdministrationOpen = false;
+  }
+
+  protected closeAdministrationOnEscape(event: Event, toggle: HTMLButtonElement): void {
+    if (!this.isAdministrationOpen) return;
+    event.preventDefault();
+    this.isAdministrationOpen = false;
+    toggle.focus();
   }
 
   @HostListener('document:click', ['$event'])
   protected onDocumentClick(event: MouseEvent): void {
     const target = event.target as HTMLElement;
     if (!target.closest('.menu') && !target.closest('.burger-btn')) {
-      this.isMenuOpen = false;
+      this.closeMenu();
+    } else if (!target.closest('.menu__administration')) {
+      this.isAdministrationOpen = false;
     }
   }
 }
