@@ -1,11 +1,11 @@
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {Component, inject, signal, ViewEncapsulation} from '@angular/core';
 import Quill, {Delta, type Range} from 'quill';
-import Image from 'quill/formats/image.js';
 import type Table from 'quill/modules/table.js';
 import {firstValueFrom} from 'rxjs';
 import {
-  isPaperReceiptImage, paperReceiptFonts, paperReceiptFormats, paperReceiptImageLimit, paperReceiptImageTypes, paperReceiptSizeLimit,
+  isPaperReceiptImage, PaperField, paperReceiptFonts, paperReceiptFontSizes, paperReceiptFormats, PaperReceiptImage,
+  paperReceiptImageLimit, paperReceiptImageTypes, paperReceiptSizeLimit,
   setPaperReceiptContents, type PaperReceiptDocument, type PaperReceiptField,
 } from '../common/paper-receipt-document';
 
@@ -13,6 +13,8 @@ const tableActions = {
   addRow: 'insertRowBelow', addColumn: 'insertColumnRight',
   deleteRow: 'deleteRow', deleteColumn: 'deleteColumn', deleteTable: 'deleteTable',
 } as const;
+
+interface ImageSize { width: number; height: number; }
 
 @Component({
   selector: 'app-templates',
@@ -31,9 +33,10 @@ export class Templates {
   protected readonly inTable = signal(false);
   protected readonly imageSelected = signal(false);
   protected readonly fonts = paperReceiptFonts;
+  protected readonly fontSizes = paperReceiptFontSizes;
   protected readonly selectedFont = signal('');
-  protected readonly maxImageWidth = 8192;
-  private fontRange?: Range;
+  protected readonly selectedFontSize = signal('');
+  protected readonly maxImageSide = 8192;
   private imageRange?: Range;
 
   protected async openReceipt(dialog: HTMLDialogElement, toolbar: HTMLElement, editorHost: HTMLElement): Promise<void> {
@@ -43,6 +46,8 @@ export class Templates {
     this.error.set('');
     this.inTable.set(false);
     this.imageSelected.set(false);
+    this.selectedFont.set('');
+    this.selectedFontSize.set('');
     this.ready.set(false);
     this.busy.set(true);
     dialog.showModal();
@@ -66,8 +71,15 @@ export class Templates {
     const range = editor?.getSelection(true);
     if (!editor || !range || !this.fields().some(item => item.key === field)) return;
 
-    const {bold, italic, underline, link, font} = editor.getFormat(range);
-    const attributes = {bold, italic, underline, link, font: typeof font === 'string' ? font : undefined};
+    const {bold, italic, underline, link, font, size} = editor.getFormat(range);
+    const attributes = {
+      bold: bold === true || undefined,
+      italic: italic === true || undefined,
+      underline: underline === true || undefined,
+      link: typeof link === 'string' ? link : undefined,
+      font: typeof font === 'string' ? font : undefined,
+      size: typeof size === 'string' ? size : undefined,
+    };
     editor.updateContents(new Delta().retain(range.index).delete(range.length)
       .insert({paperField: field}, attributes), Quill.sources.USER);
     editor.setSelection(range.index + 1, Quill.sources.SILENT);
@@ -117,57 +129,67 @@ export class Templates {
     input.click();
   }
 
-  protected selectImage(event: MouseEvent): void {
+  protected selectEmbed(event: MouseEvent): void {
     const editor = this.editor;
-    if (!editor || !(event.target instanceof HTMLImageElement)) return;
-    const image = Quill.find(event.target);
-    if (!(image instanceof Image)) return;
+    if (!editor || this.busy() || !(event.target instanceof Element)) return;
+    const embed = event.target.closest('img, .paper-receipt__field');
+    const blot = embed && Quill.find(embed);
+    if (!(blot instanceof PaperReceiptImage) && !(blot instanceof PaperField)) return;
 
-    editor.setSelection(editor.getIndex(image), 1, Quill.sources.USER);
+    editor.setSelection(editor.getIndex(blot), 1, Quill.sources.SILENT);
   }
 
-  protected openImageSize(dialog: HTMLDialogElement, input: HTMLInputElement): void {
+  protected openImageSizeOnDoubleClick(event: MouseEvent, dialog: HTMLDialogElement,
+                                       width: HTMLInputElement, height: HTMLInputElement): void {
+    if (this.busy() || !(event.target instanceof HTMLImageElement)) return;
+
+    this.selectEmbed(event);
+    this.openImageSize(dialog, width, height);
+  }
+
+  protected openImageSize(dialog: HTMLDialogElement, widthInput: HTMLInputElement, heightInput: HTMLInputElement): void {
     const editor = this.editor;
     const range = editor?.getSelection(true);
-    const image = range?.length === 1 ? editor?.scroll.descendants(Image, range.index, 1)[0]?.domNode : undefined;
-    if (!range || !image) return;
+    const image = range?.length === 1 ? editor?.scroll.descendants(PaperReceiptImage, range.index, 1)[0]?.domNode : undefined;
+    if (!range || !image || dialog.open) return;
 
     this.imageRange = range;
-    const width = Number(image.getAttribute('width')) || image.naturalWidth || image.width;
-    input.valueAsNumber = Math.max(1, Math.min(width, this.maxImageWidth));
+    const width = Number(image.getAttribute('width'));
+    const height = Number(image.getAttribute('height'));
+    const ratio = image.naturalWidth / image.naturalHeight || 1;
+    widthInput.valueAsNumber = this.imageInputValue(width || height * ratio || image.naturalWidth || image.width);
+    heightInput.valueAsNumber = this.imageInputValue(height || width / ratio || image.naturalHeight || image.height);
     dialog.showModal();
   }
 
-  protected applyImageSize(dialog: HTMLDialogElement, width?: number): void {
+  protected applyImageSize(dialog: HTMLDialogElement, size?: ImageSize): void {
     const editor = this.editor;
     const range = this.imageRange;
-    if (!editor || !range || (width !== undefined &&
-      (!Number.isInteger(width) || width < 1 || width > this.maxImageWidth))) return;
+    if (!editor || !range || (size && Object.values(size)
+      .some(side => !Number.isInteger(side) || side < 1 || side > this.maxImageSide))) return;
 
     dialog.close();
-    editor.formatText(range.index, 1, {width: width ?? false, height: false}, Quill.sources.USER);
+    editor.formatText(range.index, 1, size ? {...size} : {width: false, height: false}, Quill.sources.USER);
     editor.setSelection(range, Quill.sources.SILENT);
   }
 
-  protected openFont(dialog: HTMLDialogElement): void {
+  protected formatTypography(format: 'font' | 'size', value: string): void {
     const editor = this.editor;
     const range = editor?.getSelection(true);
-    if (!editor || !range) return;
+    if (!editor || !range || this.busy()) return;
 
-    this.fontRange = range;
-    const font = editor.getFormat(range)['font'];
-    this.selectedFont.set(typeof font === 'string' ? font : '');
-    dialog.showModal();
+    editor.format(format, value || false, Quill.sources.USER);
+    this.updateTypography(editor, range);
   }
 
-  protected applyFont(dialog: HTMLDialogElement): void {
-    const editor = this.editor;
-    const range = this.fontRange;
-    if (!editor || !range) return;
+  private updateTypography(editor: Quill, range: Range): void {
+    const {font, size} = editor.getFormat(range);
+    this.selectedFont.set(typeof font === 'string' ? font : '');
+    this.selectedFontSize.set(typeof size === 'string' ? size : '');
+  }
 
-    dialog.close();
-    editor.setSelection(range, Quill.sources.SILENT);
-    editor.format('font', this.selectedFont() || false, Quill.sources.USER);
+  private imageInputValue(side: number): number {
+    return Math.max(1, Math.min(Math.round(side), this.maxImageSide));
   }
 
   protected async saveReceipt(dialog: HTMLDialogElement): Promise<void> {
@@ -217,7 +239,8 @@ export class Templates {
     editor.on('editor-change', (event, range) => {
       if (event !== 'selection-change' || !range || !('index' in range)) return;
       this.inTable.set(Boolean((editor.getModule('table') as Table).getTable(range)[0]));
-      this.imageSelected.set(range.length === 1 && editor.scroll.descendants(Image, range.index, 1).length === 1);
+      this.imageSelected.set(range.length === 1 && editor.scroll.descendants(PaperReceiptImage, range.index, 1).length === 1);
+      this.updateTypography(editor, range);
     });
     editor.root.setAttribute('role', 'textbox');
     editor.root.setAttribute('aria-multiline', 'true');

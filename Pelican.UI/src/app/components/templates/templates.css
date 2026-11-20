@@ -31,7 +31,29 @@ app-templates {
 .templates__dialog .templates__settings { display: grid; gap: .75rem; justify-content: stretch; }
 .templates__settings-field { display: grid; gap: .35rem; }
 .templates__settings-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: .5rem; }
-.templates__font-sample { padding: .65rem; border-radius: 4px; background: #f5f7f9; }
+.templates__toolbar:not([hidden]) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem .65rem;
+  padding: .4rem .5rem;
+  border: 1px solid #ccc;
+}
+.templates__format-actions.ql-toolbar.ql-snow { border: 0; padding: 0; }
+.templates__format-actions.ql-toolbar.ql-snow .ql-formats { margin: 0; }
+.templates__typography, .templates__dynamic-field, .templates__format-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .4rem;
+  min-inline-size: 0;
+}
+.templates__dynamic-field {
+  margin-inline-start: auto;
+  justify-content: flex-end;
+  font-size: .9rem;
+}
+.templates__dynamic-field select { inline-size: 12rem; }
 .templates__editor .ql-editor {
   height: 55dvh;
   overflow-y: auto;
@@ -44,6 +66,7 @@ app-templates {
   background: #e7f0fb;
   color: #204a73;
   white-space: nowrap;
+  cursor: pointer;
 }
 .templates__inserts {
   display: flex;

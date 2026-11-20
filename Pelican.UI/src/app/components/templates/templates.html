@@ -7,28 +7,55 @@
 <dialog #receiptDialog class="templates__dialog" aria-labelledby="receipt-title" [attr.aria-busy]="busy()"
         (cancel)="busy() && $event.preventDefault()">
   <h2 id="receipt-title">Прием доклада</h2>
-  <div #receiptToolbar class="templates__toolbar" role="group" aria-label="Форматирование текста" [hidden]="!ready()">
-    <span class="ql-formats">
-      <button type="button" class="ql-bold" title="Жирный" aria-label="Жирный"></button>
-      <button type="button" class="ql-italic" title="Курсив" aria-label="Курсив"></button>
-      <button type="button" class="ql-underline" title="Подчёркнутый" aria-label="Подчёркнутый"></button>
-    </span>
-    <span class="ql-formats">
-      <button type="button" class="ql-list" value="ordered" title="Нумерованный список" aria-label="Нумерованный список"></button>
-      <button type="button" class="ql-list" value="bullet" title="Маркированный список" aria-label="Маркированный список"></button>
-    </span>
-    <span class="ql-formats">
-      <button type="button" class="ql-align" value="" title="По левому краю" aria-label="По левому краю"></button>
-      <button type="button" class="ql-align" value="center" title="По центру" aria-label="По центру"></button>
-      <button type="button" class="ql-align" value="right" title="По правому краю" aria-label="По правому краю"></button>
-    </span>
-    <span class="ql-formats">
-      <button type="button" class="ql-link" title="Ссылка" aria-label="Ссылка"></button>
-    </span>
+  <div class="templates__toolbar" role="group" aria-label="Форматирование текста" [hidden]="!ready()">
+    <div class="templates__typography">
+      <select #fontSelect class="templates__insert" aria-label="Шрифт" [disabled]="busy()"
+              (change)="formatTypography('font', fontSelect.value)">
+        <option value="" [selected]="!selectedFont()">Шрифт по умолчанию</option>
+        @for (font of fonts; track font.value) {
+          <option [value]="font.value" [selected]="selectedFont() === font.value">{{ font.label }}</option>
+        }
+      </select>
+      <select #sizeSelect class="templates__insert" aria-label="Кегль в пунктах" [disabled]="busy()"
+              (change)="formatTypography('size', sizeSelect.value)">
+        <option value="" [selected]="!selectedFontSize()">Кегль</option>
+        @for (size of fontSizes; track size) {
+          <option [value]="size" [selected]="selectedFontSize() === size">{{ size.slice(0, -2) }} pt</option>
+        }
+      </select>
+    </div>
+    <div #receiptToolbar class="templates__format-actions">
+      <span class="ql-formats">
+        <button type="button" class="ql-bold" title="Жирный" aria-label="Жирный"></button>
+        <button type="button" class="ql-italic" title="Курсив" aria-label="Курсив"></button>
+        <button type="button" class="ql-underline" title="Подчёркнутый" aria-label="Подчёркнутый"></button>
+      </span>
+      <span class="ql-formats">
+        <button type="button" class="ql-list" value="ordered" title="Нумерованный список" aria-label="Нумерованный список"></button>
+        <button type="button" class="ql-list" value="bullet" title="Маркированный список" aria-label="Маркированный список"></button>
+      </span>
+      <span class="ql-formats">
+        <button type="button" class="ql-align" value="" title="По левому краю" aria-label="По левому краю"></button>
+        <button type="button" class="ql-align" value="center" title="По центру" aria-label="По центру"></button>
+        <button type="button" class="ql-align" value="right" title="По правому краю" aria-label="По правому краю"></button>
+      </span>
+      <span class="ql-formats">
+        <button type="button" class="ql-link" title="Ссылка" aria-label="Ссылка"></button>
+      </span>
+    </div>
+    <label class="templates__dynamic-field">
+      Динамическое поле
+      <select #paperField class="templates__insert" [disabled]="busy() || !fields().length"
+              (change)="insertField(paperField)">
+        <option value="" hidden></option>
+        @for (field of fields(); track field.key) {
+          <option [value]="field.key">{{ field.label }}</option>
+        }
+      </select>
+    </label>
   </div>
   @if (ready()) {
-    <fieldset class="templates__inserts" aria-label="Вставка и оформление" [disabled]="busy()">
-      <button class="templates__insert" type="button" aria-haspopup="dialog" (click)="openFont(fontDialog)">Шрифт</button>
+    <fieldset class="templates__inserts" aria-label="Таблицы и изображения" [disabled]="busy()">
       <button class="templates__insert" type="button" [disabled]="inTable()" (click)="insertTable()">Таблица</button>
       <select #tableAction class="templates__insert" aria-label="Изменить таблицу" [disabled]="!inTable()"
               (change)="editTable(tableAction)">
@@ -41,17 +68,11 @@
       </select>
       <button class="templates__insert" type="button" (click)="chooseImage()">Изображение</button>
       <button class="templates__insert" type="button" aria-haspopup="dialog" [disabled]="!imageSelected()"
-              (click)="openImageSize(imageSizeDialog, widthInput)">Размер изображения</button>
-      <select #paperField class="templates__insert" aria-label="Вставить поле доклада" [disabled]="!fields().length"
-              (change)="insertField(paperField)">
-        <option value="" disabled selected>Поле доклада</option>
-        @for (field of fields(); track field.key) {
-          <option [value]="field.key">{{ field.label }}</option>
-        }
-      </select>
+              (click)="openImageSize(imageSizeDialog, widthInput, heightInput)">Размер изображения</button>
     </fieldset>
   }
-  <div #receiptEditor class="templates__editor" [hidden]="!ready()" (click)="selectImage($event)"></div>
+  <div #receiptEditor class="templates__editor" [hidden]="!ready()" (click)="selectEmbed($event)"
+       (dblclick)="openImageSizeOnDoubleClick($event, imageSizeDialog, widthInput, heightInput)"></div>
   @if (error()) {
     <p class="templates__error" role="alert">{{ error() }}</p>
   }
@@ -65,33 +86,17 @@
   </form>
 </dialog>
 
-<dialog #fontDialog class="templates__dialog templates__dialog--settings" aria-labelledby="receipt-font-title">
-  <h2 id="receipt-font-title">Выбор шрифта</h2>
-  <form method="dialog" class="templates__settings" (submit)="$event.preventDefault(); applyFont(fontDialog)">
-    <label class="templates__settings-field">
-      Шрифт
-      <select #fontSelect class="templates__insert" (change)="selectedFont.set(fontSelect.value)" autofocus>
-        <option value="" [selected]="!selectedFont()">По умолчанию</option>
-        @for (font of fonts; track font.value) {
-          <option [value]="font.value" [selected]="selectedFont() === font.value">{{ font.label }}</option>
-        }
-      </select>
-    </label>
-    <p class="templates__font-sample" [class]="selectedFont() ? 'ql-font-' + selectedFont() : ''">Пример текста, 123</p>
-    <div class="templates__settings-actions">
-      <button type="button" class="templates__close" (click)="fontDialog.close()">Отмена</button>
-      <button type="submit" class="templates__save">Применить</button>
-    </div>
-  </form>
-</dialog>
-
 <dialog #imageSizeDialog class="templates__dialog templates__dialog--settings" aria-labelledby="receipt-image-size-title">
   <h2 id="receipt-image-size-title">Размер изображения</h2>
   <form method="dialog" class="templates__settings"
-        (submit)="$event.preventDefault(); applyImageSize(imageSizeDialog, widthInput.valueAsNumber)">
+        (submit)="$event.preventDefault(); applyImageSize(imageSizeDialog, {width: widthInput.valueAsNumber, height: heightInput.valueAsNumber})">
     <label class="templates__settings-field">
       Ширина, пиксели
-      <input #widthInput class="templates__insert" type="number" min="1" [max]="maxImageWidth" step="1" required autofocus>
+      <input #widthInput class="templates__insert" type="number" min="1" [max]="maxImageSide" step="1" required autofocus>
+    </label>
+    <label class="templates__settings-field">
+      Высота, пиксели
+      <input #heightInput class="templates__insert" type="number" min="1" [max]="maxImageSide" step="1" required>
     </label>
     <div class="templates__settings-actions">
       <button type="button" class="templates__close" (click)="applyImageSize(imageSizeDialog)">Исходный размер</button>

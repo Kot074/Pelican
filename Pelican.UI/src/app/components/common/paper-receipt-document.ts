@@ -1,5 +1,6 @@
 import Quill, {Parchment, type Op} from 'quill';
 import Embed from 'quill/blots/embed.js';
+import Image from 'quill/formats/image.js';
 
 export interface PaperReceiptField {
   key: string;
@@ -11,7 +12,7 @@ export interface PaperReceiptDocument {
   fields?: PaperReceiptField[];
 }
 
-class PaperField extends Embed {
+export class PaperField extends Embed {
   static override blotName = 'paperField';
   static override tagName = 'span';
   static override className = 'paper-receipt__field';
@@ -30,6 +31,22 @@ class PaperField extends Embed {
 
 Quill.register(PaperField);
 
+export class PaperReceiptImage extends Image {
+  override format(name: string, value: string): void {
+    super.format(name, value);
+    if (name !== 'width' && name !== 'height') return;
+
+    const width = Number(this.domNode.getAttribute('width'));
+    const height = Number(this.domNode.getAttribute('height'));
+    // Keep the chosen ratio when the editor or preview constrains the width.
+    const sized = width > 0 && height > 0 && Number.isFinite(width) && Number.isFinite(height);
+    this.domNode.style.aspectRatio = sized ? `${width} / ${height}` : '';
+    this.domNode.style.height = sized ? 'auto' : '';
+  }
+}
+
+Quill.register(PaperReceiptImage, true);
+
 export const paperReceiptFonts = [
   {value: 'arial', label: 'Arial'},
   {value: 'georgia', label: 'Georgia'},
@@ -43,7 +60,14 @@ Quill.register(new Parchment.ClassAttributor('font', 'ql-font', {
   whitelist: paperReceiptFonts.map(font => font.value),
 }), true);
 
-export const paperReceiptFormats = ['bold', 'italic', 'underline', 'font', 'list', 'align', 'link', 'table', 'image', 'paperField'];
+export const paperReceiptFontSizes = [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72].map(size => `${size}pt`);
+
+Quill.register(new Parchment.StyleAttributor('size', 'font-size', {
+  scope: Parchment.Scope.INLINE,
+  whitelist: paperReceiptFontSizes,
+}), true);
+
+export const paperReceiptFormats = ['bold', 'italic', 'underline', 'font', 'size', 'list', 'align', 'link', 'table', 'image', 'paperField'];
 
 export const paperReceiptImageTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 export const paperReceiptImageLimit = 512 * 1024;

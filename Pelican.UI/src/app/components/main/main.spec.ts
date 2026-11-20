@@ -171,7 +171,10 @@ describe('Administration navigation', () => {
     selectTable.value = 'addColumn';
     selectTable.dispatchEvent(new Event('change'));
     expect(editor.root.querySelectorAll('td')).toHaveLength(6);
-    const selectField = dialog.querySelector<HTMLSelectElement>('select[aria-label="Вставить поле доклада"]')!;
+    const selectField = dialog.querySelector<HTMLSelectElement>('.templates__toolbar .templates__dynamic-field select')!;
+    expect(selectField.labels?.[0].textContent).toContain('Динамическое поле');
+    expect(Array.from(selectField.options).filter(option => !option.hidden).map(option => option.text))
+      .toEqual(['Название доклада']);
     selectField.value = 'title';
     selectField.dispatchEvent(new Event('change'));
     expect(editor.root.querySelector('td .paper-receipt__field')?.textContent).toContain('{{title}}');
@@ -206,13 +209,12 @@ describe('Administration navigation', () => {
     expect(editor.root.querySelector('img')?.getAttribute('src')).toBe(`data:image/png;base64,${encoded}`);
   });
 
-  it('applies a font to the selected text and resizes the selected image', async () => {
+  it('formats text and dynamic fields and saves both image dimensions', async () => {
     const harness = await RouterTestingHarness.create('/templates');
     const page = harness.routeNativeElement!.querySelector('.content')!;
     const receipt = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-title"]')!;
-    const fontDialog = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-font-title"]')!;
     const imageDialog = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-image-size-title"]')!;
-    for (const dialog of [receipt, fontDialog, imageDialog]) {
+    for (const dialog of [receipt, imageDialog]) {
       dialog.showModal = vi.fn(() => { dialog.open = true; });
       dialog.close = vi.fn(() => { dialog.open = false; });
     }
@@ -225,41 +227,54 @@ describe('Administration navigation', () => {
       dialog.querySelector('form')!.dispatchEvent(new Event('submit', {cancelable: true}));
     open.click();
     http.expectOne({method: 'GET', url: templateUrl}).flush({operations: [
-      {insert: 'Текст '}, {insert: {image}, attributes: {width: '200', height: '60'}}, {insert: '\n'},
+      {insert: 'Текст '}, {insert: {paperField: 'title'}}, {insert: ' '},
+      {insert: {image}, attributes: {width: '200', height: '60'}}, {insert: '\n'},
     ]});
     await harness.fixture.whenStable();
     harness.detectChanges();
     const editor = Quill.find(receipt.querySelector('.templates__editor')!) as Quill;
     vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
+    const font = receipt.querySelector<HTMLSelectElement>('select[aria-label="Шрифт"]')!;
+    const size = receipt.querySelector<HTMLSelectElement>('select[aria-label="Кегль в пунктах"]')!;
+    const choose = (control: HTMLSelectElement, value: string) => {
+      control.focus();
+      control.value = value;
+      control.dispatchEvent(new Event('change'));
+    };
 
     editor.setSelection(0, 5, Quill.sources.SILENT);
-    button(receipt, 'Шрифт').click();
-    expect(fontDialog.open).toBe(true);
-    const font = fontDialog.querySelector('select')!;
-    font.value = 'times';
-    font.dispatchEvent(new Event('change'));
-    harness.detectChanges();
-    expect(fontDialog.querySelector('.templates__font-sample')?.classList.contains('ql-font-times')).toBe(true);
-    submit(fontDialog);
+    choose(font, 'times');
     expect(editor.root.querySelector('.ql-font-times')?.textContent).toBe('Текст');
 
+    const field = editor.root.querySelector<HTMLElement>('.paper-receipt__field [contenteditable="false"]')!;
+    field.click();
+    expect(editor.getSelection()?.length).toBe(1);
+    receipt.querySelector<HTMLButtonElement>('.ql-bold')!.click();
+    choose(font, 'georgia');
+    choose(size, '18pt');
+    expect(editor.getContents(6, 1).ops).toEqual([
+      {insert: {paperField: 'title'}, attributes: {bold: true, font: 'georgia', size: '18pt'}},
+    ]);
+
     const picture = editor.root.querySelector('img')!;
-    picture.click();
-    harness.detectChanges();
-    button(receipt, 'Размер изображения').click();
+    picture.dispatchEvent(new MouseEvent('dblclick', {bubbles: true}));
     expect(imageDialog.open).toBe(true);
-    const width = imageDialog.querySelector('input')!;
+    const [width, height] = Array.from(imageDialog.querySelectorAll('input'));
     expect(width.valueAsNumber).toBe(200);
+    expect(height.valueAsNumber).toBe(60);
     width.valueAsNumber = 120;
+    height.valueAsNumber = 80;
     submit(imageDialog);
     expect(picture.getAttribute('width')).toBe('120');
-    expect(picture.hasAttribute('height')).toBe(false);
+    expect(picture.getAttribute('height')).toBe('80');
+    expect(picture.style.aspectRatio).toBe('120 / 80');
 
     button(receipt, 'Сохранить').click();
     const save = http.expectOne({method: 'PUT', url: templateUrl});
     expect(save.request.body.operations).toEqual([
       {insert: 'Текст', attributes: {font: 'times'}}, {insert: ' '},
-      {insert: {image}, attributes: {width: '120'}}, {insert: '\n'},
+      {insert: {paperField: 'title'}, attributes: {bold: true, font: 'georgia', size: '18pt'}}, {insert: ' '},
+      {insert: {image}, attributes: {width: '120', height: '80'}}, {insert: '\n'},
     ]);
     save.flush(null, {status: 204, statusText: 'No Content'});
     await harness.fixture.whenStable();
@@ -269,10 +284,13 @@ describe('Administration navigation', () => {
     harness.detectChanges();
     expect(editor.root.querySelector('.ql-font-times')?.textContent).toBe('Текст');
     expect(editor.root.querySelector('img')?.getAttribute('width')).toBe('120');
-    editor.setSelection(6, 1, Quill.sources.SILENT);
+    expect(editor.root.querySelector('img')?.getAttribute('height')).toBe('80');
+    expect(editor.getContents(6, 1).ops[0].attributes?.['size']).toBe('18pt');
+    editor.setSelection(8, 1, Quill.sources.SILENT);
     harness.detectChanges();
     button(receipt, 'Размер изображения').click();
     button(imageDialog, 'Исходный размер').click();
     expect(editor.root.querySelector('img')?.hasAttribute('width')).toBe(false);
+    expect(editor.root.querySelector('img')?.hasAttribute('height')).toBe(false);
   });
 });
