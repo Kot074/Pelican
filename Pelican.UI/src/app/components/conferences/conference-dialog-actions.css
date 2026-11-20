@@ -2,11 +2,11 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: end;
   gap: .5rem;
 }
 
 .conferences__paper-actions { margin-block: .5rem; }
+.conferences__paper-heading-meta { justify-content: end; }
 
 .conferences__picker-close {
   border: 0;
