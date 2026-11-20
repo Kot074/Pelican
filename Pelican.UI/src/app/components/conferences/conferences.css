@@ -38,10 +38,6 @@
   list-style: none;
 }
 
-.conferences__cards {
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
-}
-
 .conferences__card, .conferences__dialog {
   padding: clamp(.75rem, 3vw, 1.5rem);
   border: 1px solid var(--border);

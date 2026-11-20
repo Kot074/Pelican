@@ -5,17 +5,20 @@ import {ActivatedRoute, convertToParamMap, ParamMap, provideRouter, Router} from
 import {beforeEach, afterEach, describe, expect, it, vi} from 'vitest';
 import {ConfirmService} from '../../services/confirm.service';
 import {LoginService} from '../../services/login.service';
+import {ConfirmDialog} from '../common/confirm-dialog/confirm-dialog';
 import {Conferences} from './conferences';
 
 describe('Conferences', () => {
   let http: HttpTestingController;
   let routeParams: ParamMap;
+  let routeQueryParams: ParamMap;
   const endpoint = '/conferencesApi/conferences';
   const firstConference = {id: 'first', name: 'Научная конференция', archived: false};
   const secondConference = {id: 'second', name: 'Форум', archived: false};
 
   beforeEach(() => {
     routeParams = convertToParamMap({conferenceId: 'conference'});
+    routeQueryParams = convertToParamMap({});
     TestBed.configureTestingModule({
       imports: [Conferences],
       providers: [
@@ -23,7 +26,7 @@ describe('Conferences', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         {provide: ActivatedRoute, useFactory: () => ({
-          snapshot: {paramMap: routeParams, queryParamMap: convertToParamMap({})},
+          snapshot: {paramMap: routeParams, queryParamMap: routeQueryParams},
         })},
         {provide: LoginService, useValue: {whoAmI: () => () => ({role: 'Admin'})}},
       ],
@@ -36,11 +39,13 @@ describe('Conferences', () => {
     http.verify();
   });
 
-  async function openConferenceList() {
+  async function openConferenceList(archived = false) {
     routeParams = convertToParamMap({});
+    if (archived) routeQueryParams = convertToParamMap({archived: 'true'});
     const fixture = TestBed.createComponent(Conferences);
     const host: HTMLElement = fixture.nativeElement;
-    http.expectOne(endpoint + '?archived=false').flush([firstConference, secondConference]);
+    http.expectOne(endpoint + '?archived=' + archived)
+      .flush([firstConference, secondConference].map(conference => ({...conference, archived})));
     await fixture.whenStable();
     fixture.detectChanges();
     return {fixture, host};
@@ -60,10 +65,12 @@ describe('Conferences', () => {
     const search = host.querySelector<HTMLInputElement>('input[aria-label="Поиск конференций"]')!;
     expect(conferenceNames(host)).toEqual([firstConference.name, secondConference.name]);
     const activeCard = host.querySelector('.conferences__card')!;
-    const activeIcons = activeCard.querySelector('.conferences__card-icons')!;
-    expect(Array.from(activeIcons.querySelectorAll('button'), button => button.getAttribute('aria-label')))
-      .toEqual(['Переименовать', 'Удалить']);
-    expect(activeCard.querySelector('.conferences__card-status')?.textContent?.trim()).toBe('В архив');
+    const heading = activeCard.querySelector('.conferences__card-heading')!;
+    expect(heading.querySelector('.conferences__title')?.nextElementSibling?.getAttribute('aria-label'))
+      .toBe('Переименовать');
+    const footer = activeCard.querySelector('.conferences__card-footer')!;
+    expect(Array.from(footer.querySelectorAll('button'), button => button.textContent.trim()))
+      .toEqual(['В архив', 'Удалить']);
     vi.useFakeTimers();
     search.value = 'НАУЧ';
     search.dispatchEvent(new Event('input', {bubbles: true}));
@@ -75,6 +82,8 @@ describe('Conferences', () => {
     const header = host.querySelector('header')!;
     const statusSwitch = header.querySelector<HTMLInputElement>('[role="switch"]')!;
     expect(statusSwitch.closest('label')?.querySelector('span:last-child')?.textContent).toBe('Архив');
+    expect(statusSwitch.checked).toBe(false);
+    expect(header.querySelector('.conferences__status--selected')?.textContent).toBe('Активные');
     statusSwitch.click();
     http.expectOne(endpoint + '?archived=true').flush([
       {id: 'archived', name: 'Научный семинар', archived: true}, {...secondConference, archived: true},
@@ -85,7 +94,8 @@ describe('Conferences', () => {
     expect(search.value).toBe('НАУЧ');
     expect(conferenceNames(host)).toEqual(['Научный семинар']);
     const archivedCard = host.querySelector('.conferences__card')!;
-    expect(archivedCard.querySelector('.conferences__card-icons')).toBeNull();
+    expect(archivedCard.querySelector('.conferences__card-icon')).toBeNull();
+    expect(archivedCard.querySelector('.conferences__delete-button')).toBeNull();
     expect(archivedCard.querySelector('.conferences__card-status')?.textContent?.trim()).toBe('Вернуть в активные');
 
     const dialog = host.querySelector<HTMLDialogElement>('.conferences__list-dialog')!;
@@ -154,30 +164,42 @@ describe('Conferences', () => {
     expect(conferenceNames(host)).toEqual([secondConference.name]);
   });
 
-  it('moves a conference to the archive only after confirmation', async () => {
-    const {fixture, host} = await openConferenceList();
+  it.each([
+    {archived: false, action: 'В архив'},
+    {archived: true, action: 'Вернуть в активные'},
+  ])('changes the conference status only after confirming "$action"', async ({archived, action}) => {
+    const {fixture, host} = await openConferenceList(archived);
     const confirm = TestBed.inject(ConfirmService);
-    const archive = buttonIn(host.querySelector('.conferences__card')!, 'В архив');
+    const confirmFixture = TestBed.createComponent(ConfirmDialog);
+    confirmFixture.detectChanges();
+    const dialog: HTMLDialogElement = confirmFixture.nativeElement.querySelector('dialog');
+    dialog.showModal = vi.fn(() => { dialog.open = true; });
+    dialog.close = vi.fn(() => { dialog.open = false; });
+    const status = buttonIn(host.querySelector('.conferences__card')!, action);
     const request = {method: 'PUT', url: endpoint + '/first/status'};
 
-    archive.click();
+    status.click();
     const prompt = confirm.getConfirmData()();
     expect(prompt?.message).toContain(firstConference.name);
-    expect(prompt?.options.confirmText).toBe('В архив');
+    confirmFixture.detectChanges();
+    expect(dialog.open).toBe(true);
+    expect(dialog.querySelector('.btn-confirm--primary')?.textContent?.trim()).toBe(action);
     http.expectNone(request);
-    confirm.onCancel();
+    buttonIn(dialog, 'Отмена').click();
+    confirmFixture.detectChanges();
     await Promise.resolve();
     http.expectNone(request);
     expect(conferenceNames(host)).toEqual([firstConference.name, secondConference.name]);
 
-    archive.click();
-    confirm.onConfirm();
+    status.click();
+    confirmFixture.detectChanges();
+    buttonIn(dialog, action).click();
     await Promise.resolve();
     const change = http.expectOne(request);
-    expect(change.request.body).toEqual({archived: true});
+    expect(change.request.body).toEqual({archived: !archived});
     change.flush(null, {status: 204, statusText: 'No Content'});
     await Promise.resolve();
-    http.expectOne(endpoint + '?archived=false').flush([secondConference]);
+    http.expectOne(endpoint + '?archived=' + archived).flush([{...secondConference, archived}]);
     await fixture.whenStable();
     fixture.detectChanges();
     expect(conferenceNames(host)).toEqual([secondConference.name]);

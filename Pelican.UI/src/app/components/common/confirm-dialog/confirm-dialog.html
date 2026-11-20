@@ -11,7 +11,8 @@
       </div>
       <div class="confirm-footer">
         <button class="btn-cancel" (click)="onCancel()" type="button">{{getConfirmData()()!.options.cancelText || 'Отмена'}}</button>
-        <button class="btn-confirm" (click)="onConfirm()" type="button">{{getConfirmData()()!.options.confirmText || 'Удалить'}}</button>
+        <button class="btn-confirm" [class.btn-confirm--primary]="getConfirmData()()!.options.confirmVariant === 'primary'"
+                (click)="onConfirm()" type="button">{{getConfirmData()()!.options.confirmText || 'Удалить'}}</button>
       </div>
     </div>
   </div>

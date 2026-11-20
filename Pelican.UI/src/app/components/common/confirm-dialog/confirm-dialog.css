@@ -93,6 +93,9 @@
   background-color: #c82333;
 }
 
+.btn-confirm--primary { background-color: #2365a6; }
+.btn-confirm--primary:hover { background-color: #194e85; }
+
 @keyframes fadeIn {
   from { opacity: 0; }
   to { opacity: 1; }

@@ -196,13 +196,17 @@ export class Conferences {
   }
 
   protected async changeStatus(item: Conference): Promise<void> {
-    if (!item.archived) {
-      const confirmed = await this.confirmation.open(
-        `Перенести конференцию «${item.name}» в архив?`,
-        {title: 'Перенос в архив', confirmText: 'В архив'},
-      );
-      if (!confirmed) return;
-    }
+    const confirmed = await this.confirmation.open(
+      item.archived
+        ? `Вернуть конференцию «${item.name}» в активные?`
+        : `Перенести конференцию «${item.name}» в архив?`,
+      {
+        title: item.archived ? 'Возврат в активные' : 'Перенос в архив',
+        confirmText: item.archived ? 'Вернуть в активные' : 'В архив',
+        confirmVariant: 'primary',
+      },
+    );
+    if (!confirmed) return;
 
     await this.run(async () => {
       await firstValueFrom(this.http.put(`${this.endpoint}/${item.id}/status`, {archived: !item.archived}));
