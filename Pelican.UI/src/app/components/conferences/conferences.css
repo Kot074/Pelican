@@ -372,10 +372,6 @@
   font-weight: 600;
 }
 
-@media (min-width: 850px) {
-  .conferences__cost-fields { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-
 .conferences .conferences__checkbox { display: flex; align-items: center; margin-block-start: .75rem; }
 
 .conferences__header {
