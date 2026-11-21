@@ -30,6 +30,7 @@
   .conferences__paper-registration { grid-area: registration; }
   .conferences__paper-participants { grid-area: participants; }
   .conferences__paper-costs { grid-area: costs; }
+  .conferences__paper-participants, .conferences__paper-costs { align-self: stretch; }
   .conferences__paper-totals { grid-area: totals; }
 }
 
