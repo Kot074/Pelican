@@ -24,22 +24,27 @@ public sealed class EmailSettingsTests
     }
 
     [Theory]
-    [InlineData("SMTP.example.com", 587, false, "mail", true)]
-    [InlineData("relay.example.com", 587, false, "mail", false)]
-    [InlineData("smtp.example.com", 465, false, "mail", false)]
-    [InlineData("smtp.example.com", 587, true, "mail", false)]
-    [InlineData("smtp.example.com", 587, false, "other", false)]
+    [InlineData("SMTP.example.com", 587, false, "sender@example.com", true)]
+    [InlineData("relay.example.com", 587, false, "sender@example.com", false)]
+    [InlineData("smtp.example.com", 465, false, "sender@example.com", false)]
+    [InlineData("smtp.example.com", 587, true, "sender@example.com", false)]
+    [InlineData("smtp.example.com", 587, false, "legacy-login", false)]
+    [InlineData("smtp.example.com", 587, false, null, false)]
     public void KeepsSavedPasswordOnlyForTheSameConnection(
-        string host, int port, bool implicitTls, string username, bool expected)
+        string host, int port, bool implicitTls, string? username, bool expected)
     {
         var settings = new EmailSettings
         {
             Host = "smtp.example.com",
-            Username = "mail",
+            Sender = "sender@example.com",
+            Port = port,
+            ImplicitTls = implicitTls,
+            Username = username,
             EncryptedPassword = "saved"
         };
 
-        Assert.Equal(expected, settings.CanKeepPassword(host, port, implicitTls, username));
+        Assert.Equal(expected, settings.CanKeepPassword(host, "sender@example.com"));
+        Assert.False(settings.CanKeepPassword(host, "different@example.com"));
     }
 
     [Theory]

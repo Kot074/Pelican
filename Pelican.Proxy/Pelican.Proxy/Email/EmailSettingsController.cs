@@ -30,18 +30,10 @@ public sealed class EmailSettingsController(
 
         var host = request.Host.Trim();
         var senderAddress = request.Sender.Trim();
-        var username = string.IsNullOrWhiteSpace(request.Username) ? null : request.Username.Trim();
         if (Uri.CheckHostName(host) == UriHostNameType.Unknown || !EmailSettings.IsMailbox(senderAddress))
             return BadRequest(new { message = "Проверьте SMTP-сервер и адрес отправителя." });
-        if (username is null && !string.IsNullOrEmpty(request.Password))
-            return BadRequest(new { message = "Укажите SMTP-логин или очистите поле пароля." });
-
         var settings = await ReadSettings(cancellationToken);
-        if (username is null)
-        {
-            settings.EncryptedPassword = null;
-        }
-        else if (!string.IsNullOrEmpty(request.Password))
+        if (!string.IsNullOrEmpty(request.Password))
         {
             try
             {
@@ -53,16 +45,16 @@ public sealed class EmailSettingsController(
                     new { message = "Шифрование SMTP-пароля недоступно." });
             }
         }
-        else if (!settings.CanKeepPassword(host, request.Port, request.ImplicitTls, username))
+        else if (!settings.CanKeepPassword(host, senderAddress))
         {
-            return BadRequest(new { message = "Введите SMTP-пароль для этих параметров подключения." });
+            return BadRequest(new { message = "Введите пароль для этих параметров подключения." });
         }
 
         settings.Host = host;
-        settings.Port = request.Port;
-        settings.ImplicitTls = request.ImplicitTls;
+        settings.Port = EmailSettings.DefaultPort;
+        settings.ImplicitTls = false;
         settings.Sender = senderAddress;
-        settings.Username = username;
+        settings.Username = senderAddress;
 
         try
         {
@@ -102,6 +94,5 @@ public sealed class EmailSettingsController(
         database.Set<EmailSettings>().SingleAsync(item => item.Id == EmailSettings.SharedId, cancellationToken);
 
     private static EmailSettingsView ToView(EmailSettings settings) =>
-        new(settings.Host, settings.Port, settings.ImplicitTls, settings.Sender, settings.Username,
-            settings.EncryptedPassword is not null);
+        new(settings.Host, settings.Sender, settings.CanKeepPassword(settings.Host, settings.Sender));
 }

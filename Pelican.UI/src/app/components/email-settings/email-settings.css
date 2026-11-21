@@ -1,8 +1,14 @@
 :host {
-  display: block;
-  max-width: 48rem;
+  box-sizing: border-box;
+  display: grid;
+  min-block-size: 100%;
+  place-items: safe center;
   padding: clamp(12px, 3vw, 20px);
   color: #263746;
+}
+
+.email-settings__panel {
+  inline-size: min(100%, 32rem);
 }
 
 .email-settings__title {
@@ -12,13 +18,12 @@
   font-weight: 600;
 }
 
-.email-settings__form {
-  margin-block-end: 1rem;
+.email-settings__form + .email-settings__form {
+  margin-block-start: 1rem;
 }
 
 .email-settings__fields {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
   gap: .9rem 1rem;
   min-inline-size: 0;
   margin: 0;
@@ -39,8 +44,7 @@
   gap: .35rem;
 }
 
-.email-settings__field input,
-.email-settings__field select {
+.email-settings__field input {
   box-sizing: border-box;
   inline-size: 100%;
   min-block-size: 2.55rem;
@@ -53,7 +57,9 @@
 }
 
 .email-settings__button {
-  grid-column: 1 / -1;
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
   justify-self: start;
   min-block-size: 2.55rem;
   padding: .5rem .9rem;
@@ -71,20 +77,20 @@
   cursor: default;
 }
 
-.email-settings__button--test {
-  grid-column: auto;
-  align-self: end;
+.email-settings__spinner {
+  display: inline-block;
+  inline-size: 1rem;
+  block-size: 1rem;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: email-settings-spin .7s linear infinite;
 }
 
-.email-settings__hint {
-  grid-column: 1 / -1;
-  margin: 0;
+@keyframes email-settings-spin {
+  to { transform: rotate(1turn); }
 }
 
-.email-settings__notice {
-  color: #176139;
-}
-
-.email-settings__notice--error {
-  color: #a52321;
+@media (prefers-reduced-motion: reduce) {
+  .email-settings__spinner { animation-duration: 1.8s; }
 }

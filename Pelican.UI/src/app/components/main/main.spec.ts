@@ -10,6 +10,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest';
 import {routes} from '../../app.routes';
 import {HealthCheckService} from '../../services/health-check.service';
 import {LoginService} from '../../services/login.service';
+import {ToastService} from '../../services/toast.service';
 import {Main} from './main';
 
 @Component({template: ''})
@@ -98,31 +99,38 @@ describe('Administration navigation', () => {
     const host = harness.routeNativeElement!;
     const http = TestBed.inject(HttpTestingController);
     const endpoint = '/mysqlApi/pelican-data/email-settings';
+    const toasts = TestBed.inject(ToastService).getToasts();
     host.querySelector<HTMLButtonElement>('.menu__toggle')!.click();
     harness.detectChanges();
     host.querySelector<HTMLAnchorElement>('a[href="/email-settings"]')!.click();
     await harness.fixture.whenStable();
     http.expectOne({method: 'GET', url: endpoint}).flush({
-      host: 'smtp.example.com', port: 587, implicitTls: false, sender: 'sender@example.com',
-      username: 'mail', hasPassword: true,
+      host: 'smtp.example.com', sender: 'sender@example.com', hasPassword: true,
     });
     harness.detectChanges();
     expect(host.querySelector('.content h1')?.textContent).toBe('Настройка Email');
-    expect(host.querySelector<HTMLInputElement>('input[type="password"]')?.value).toBe('');
+    const password = host.querySelector<HTMLInputElement>('input[type="password"]')!;
+    expect(password.value).toBe('');
+    expect(password.labels?.[0].textContent.trim()).toBe('Пароль');
     http.expectNone(`${endpoint}/test`);
 
     const [settingsForm, testForm] = host.querySelectorAll<HTMLFormElement>('.email-settings__form');
+    expect(Array.from(settingsForm.querySelectorAll('[formControlName]'), field =>
+      field.getAttribute('formControlName'))).toEqual(['host', 'sender', 'password']);
     settingsForm.dispatchEvent(new Event('submit', {cancelable: true}));
     const save = http.expectOne({method: 'PUT', url: endpoint});
     expect(save.request.body).toEqual({
-      host: 'smtp.example.com', port: 587, implicitTls: false, sender: 'sender@example.com',
-      username: 'mail', password: '',
+      host: 'smtp.example.com', sender: 'sender@example.com', password: '',
     });
     save.flush({
-      host: 'smtp.example.com', port: 587, implicitTls: false, sender: 'sender@example.com',
-      username: 'mail', hasPassword: true,
+      host: 'smtp.example.com', sender: 'sender@example.com', hasPassword: true,
     });
     harness.detectChanges();
+    expect(toasts()[0]).toMatchObject({type: 'success', message: 'Настройки сохранены.'});
+
+    testForm.dispatchEvent(new Event('submit', {cancelable: true}));
+    http.expectNone(`${endpoint}/test`);
+    expect(toasts()[0]).toMatchObject({type: 'error', message: 'Введите корректный адрес получателя.'});
 
     const recipient = testForm.querySelector<HTMLInputElement>('input[type="email"]')!;
     recipient.value = 'recipient@example.com';
@@ -132,7 +140,7 @@ describe('Administration navigation', () => {
     expect(send.request.body).toEqual({recipient: 'recipient@example.com'});
     send.flush(null, {status: 204, statusText: 'No Content'});
     harness.detectChanges();
-    expect(host.querySelector('.email-settings__notice')?.textContent).toBe('SMTP-сервер принял пробное письмо.');
+    expect(toasts()[0]).toMatchObject({type: 'success', message: 'SMTP-сервер принял пробное письмо.'});
   });
 
   it('opens the paper receipt dialog from the templates page', async () => {

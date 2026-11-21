@@ -19,17 +19,17 @@ public sealed class EmailSender(PelicanDataDbContext database, EmailPasswordProt
         if (settings.Host is null || settings.Sender is null)
             throw new EmailDeliveryException("Сначала сохраните настройки SMTP.");
 
-        string? password = null;
-        if (settings.Username is not null)
+        if (!settings.CanKeepPassword(settings.Host, settings.Sender))
+            throw new EmailDeliveryException("Введите пароль и сохраните настройки SMTP.");
+
+        string password;
+        try
         {
-            try
-            {
-                password = protector.Decrypt(settings.EncryptedPassword ?? "");
-            }
-            catch (Exception exception) when (exception is CryptographicException or FormatException)
-            {
-                throw new EmailDeliveryException("Не удалось прочитать SMTP-пароль. Введите и сохраните его заново.");
-            }
+            password = protector.Decrypt(settings.EncryptedPassword ?? "");
+        }
+        catch (Exception exception) when (exception is CryptographicException or FormatException)
+        {
+            throw new EmailDeliveryException("Не удалось прочитать пароль. Введите и сохраните его заново.");
         }
 
         var message = new MimeMessage { Subject = subject, Body = new TextPart("plain") { Text = text } };
@@ -39,19 +39,15 @@ public sealed class EmailSender(PelicanDataDbContext database, EmailPasswordProt
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(15));
         using var client = new SmtpClient();
-        var encryption = settings.ImplicitTls ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTls;
-
         try
         {
-            await client.ConnectAsync(settings.Host, settings.Port, encryption, timeout.Token);
-            if (settings.Username is not null)
-                await client.AuthenticateAsync(settings.Username, password!, timeout.Token);
-
+            await client.ConnectAsync(settings.Host, EmailSettings.DefaultPort, SecureSocketOptions.StartTls, timeout.Token);
+            await client.AuthenticateAsync(settings.Sender, password, timeout.Token);
             await client.SendAsync(message, timeout.Token);
         }
         catch (MailKit.Security.AuthenticationException)
         {
-            throw new EmailDeliveryException("SMTP-сервер отклонил логин или пароль.");
+            throw new EmailDeliveryException("SMTP-сервер отклонил адрес отправителя или пароль.");
         }
         catch (SslHandshakeException)
         {
@@ -67,7 +63,7 @@ public sealed class EmailSender(PelicanDataDbContext database, EmailPasswordProt
         }
         catch (Exception exception) when (exception is IOException or SocketException or ProtocolException or NotSupportedException)
         {
-            throw new EmailDeliveryException("Не удалось связаться с SMTP-сервером. Проверьте адрес, порт и режим TLS.");
+            throw new EmailDeliveryException("Не удалось связаться с SMTP-сервером по STARTTLS на порту 587.");
         }
     }
 }
