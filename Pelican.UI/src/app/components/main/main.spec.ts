@@ -61,9 +61,9 @@ describe('Administration navigation', () => {
     const links = Array.from(submenu.querySelectorAll('a'));
     expect(links.map(link => [link.textContent.trim(), link.getAttribute('href')])).toEqual([
       ['Пользователи', '/users'],
-      ['Мониторинг', '/monitoring'],
       ['Шаблоны', '/templates'],
       ['Настройка Email', '/email-settings'],
+      ['Мониторинг', '/monitoring'],
     ]);
 
     links[0].dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
@@ -78,7 +78,7 @@ describe('Administration navigation', () => {
     host.querySelector<HTMLButtonElement>('.burger-btn')!.click();
     button.click();
     harness.detectChanges();
-    links[2].click();
+    submenu.querySelector<HTMLAnchorElement>('a[href="/templates"]')!.click();
     await harness.fixture.whenStable();
     harness.detectChanges();
     expect(host.querySelector('.content h1')?.textContent).toBe('Шаблоны');
