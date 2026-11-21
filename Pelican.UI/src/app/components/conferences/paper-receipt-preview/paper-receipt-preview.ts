@@ -67,7 +67,7 @@ export class PaperReceiptPreview {
     try {
       await firstValueFrom(this.http.post<void>(`${url}/send`, {revision}));
       this.sent.set(true);
-      this.toast.success('SMTP-сервер принял письмо для автора.');
+      this.toast.success('Письмо отправлено');
     } catch (error) {
       if (error instanceof HttpErrorResponse && typeof error.error?.message === 'string') {
         this.toast.error(error.error.message);

@@ -315,7 +315,7 @@ describe('Conferences', () => {
     http.expectOne({method: 'POST', url: url + '/send'}).flush(null, {status: 204, statusText: 'No Content'});
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(receipt.querySelector('app-toast-container .toast-success')?.textContent).toContain('SMTP-сервер принял письмо для автора.');
+    expect(receipt.querySelector('app-toast-container .toast-success .toast-message')?.textContent).toBe('Письмо отправлено');
     expect(send.disabled).toBe(true);
     expect(receipt.open).toBe(true);
     http.expectNone(() => true);
