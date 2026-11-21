@@ -4,6 +4,8 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using MimeKit;
+using Pelican.Proxy.Email;
 using Pelican.Proxy.PelicanData;
 using Xunit;
 
@@ -73,14 +75,16 @@ public sealed class PaperReceiptTemplateTests
         await using var database = new PelicanDataDbContext(options);
         await database.Database.EnsureCreatedAsync();
         var conference = new ConferenceEntity { Id = Guid.NewGuid(), Name = "Научная конференция", Archived = true };
-        var coauthor = new ConsumerEntity { Id = Guid.NewGuid(), LastName = "Иванова", FirstName = "Анна" };
+        var author = new ConsumerEntity { Id = Guid.NewGuid(), Email = "author@example.com" };
+        var coauthor = new ConsumerEntity { Id = Guid.NewGuid(), LastName = "Иванова", FirstName = "Анна", Email = "coauthor@example.com" };
         var paper = new ConferencePaper
         {
-            Id = Guid.NewGuid(), ConferenceId = conference.Id, IncomingNumber = "42", AuthorName = "  Иванов  Иван Иванович ",
+            Id = Guid.NewGuid(), ConferenceId = conference.Id, IncomingNumber = "42", AuthorId = author.Id,
+            AuthorName = "  Иванов  Иван Иванович ",
             Details = JsonSerializer.Serialize(new PaperDetails("Исследование <A>", null, 2, "", [coauthor.Id],
                 new() { ["payment2"] = 15.5m, ["certificate"] = 20m }, false), JsonSerializerOptions.Web)
         };
-        database.AddRange(conference, coauthor, paper);
+        database.AddRange(conference, author, coauthor, paper);
         await database.SaveChangesAsync();
         var operations = JsonSerializer.Deserialize<JsonElement>($$$"""
             [ {"insert":{"paperField":"title"},"attributes":{"bold":true,"font":"times","size":"18pt","color":"#1234ab"}},
@@ -110,6 +114,66 @@ public sealed class PaperReceiptTemplateTests
         var reloaded = Assert.IsType<PaperReceiptTemplateDocument>(Assert.IsType<OkObjectResult>(await editor.Get(ct)).Value);
         Assert.Contains(reloaded.Fields!, field => field.Key == "authorShort" && field.Label == "Автор (инициалы)");
         Assert.True(JsonElement.DeepEquals(operations, reloaded.Operations));
+
+        var smtp = new CapturingSender();
+        var send = new PaperReceiptSendRequest(document.Revision!);
+        Assert.Equal(403, Assert.IsType<StatusCodeResult>(await viewer.Send(conference.Id, paper.Id, send, smtp, ct)).StatusCode);
+        Assert.IsType<ConflictObjectResult>(await editor.Send(conference.Id, paper.Id, new(new string('0', 64)), smtp, ct));
+        Assert.Null(smtp.Body);
+        Assert.IsType<NoContentResult>(await editor.Send(conference.Id, paper.Id, send, smtp, ct));
+        Assert.Equal("author@example.com", smtp.Recipient);
+        var related = Assert.IsType<MultipartRelated>(smtp.Body);
+        var html = Assert.IsType<TextPart>(related.Root).Text;
+        Assert.Contains("<table ", html);
+        Assert.Contains("border:0;", html);
+        Assert.Contains("<strong>", html);
+        Assert.Contains("&lt;A&gt;", html);
+        Assert.Contains("font-size:18pt;color:#1234ab", html);
+        Assert.Contains($"src=\"cid:{related[1].ContentId}\"", html);
+        Assert.Contains("width=\"240\" height=\"90\"", html);
+
+        smtp = new CapturingSender();
+        author.Email = "";
+        await database.SaveChangesAsync();
+        Assert.IsType<UnprocessableEntityObjectResult>(await editor.Send(conference.Id, paper.Id, send, smtp, ct));
+        Assert.Null(smtp.Body);
+
+        paper.AuthorId = coauthor.Id;
+        await database.SaveChangesAsync();
+        Assert.IsType<ConflictObjectResult>(await editor.Send(conference.Id, paper.Id, send, smtp, ct));
+        Assert.Null(smtp.Body);
+    }
+
+    [Fact]
+    public void RendersListAndAlignmentAndOnlyIncludesSafeLinks()
+    {
+        var operations = JsonSerializer.Deserialize<JsonElement>("""
+            [
+              {"insert":"Первая строка","attributes":{"link":"javascript:alert(1)"}},
+              {"insert":"\n","attributes":{"list":"ordered","align":"center"}},
+              {"insert":"Вторая строка","attributes":{"link":"https://example.com/?a=1&b=2","underline":true}},
+              {"insert":"\n","attributes":{"list":"ordered"}}
+            ]
+            """);
+
+        var html = Assert.IsType<TextPart>(PaperReceiptEmail.CreateBody(operations)).Text;
+        Assert.Contains("<ol><li style=\"white-space:pre-wrap;text-align:center;\">", html);
+        Assert.Contains("https://example.com/?a=1&amp;b=2", html);
+        Assert.DoesNotContain("javascript:", html);
+        Assert.Contains("</li></ol>", html);
+    }
+
+    private sealed class CapturingSender : IEmailSender
+    {
+        public string? Recipient { get; private set; }
+        public MimeEntity? Body { get; private set; }
+
+        public Task SendAsync(string recipient, string subject, MimeEntity body, CancellationToken cancellationToken)
+        {
+            Recipient = recipient;
+            Body = body;
+            return Task.CompletedTask;
+        }
     }
 
     private static PaperReceiptTemplateController Controller(PelicanDataDbContext database, string role) =>

@@ -261,7 +261,7 @@ describe('Conferences', () => {
     expect(incomingNumbers(host)).toEqual(['2/10']);
   });
 
-  it('opens a read-only receipt generated for the selected saved paper', async () => {
+  it('previews the saved receipt and sends its revision after confirmation', async () => {
     const paper = {
       ...papers[0], authorId: 'author', pricing: {pageCost: 0, total: 0},
       details: {...papers[0].details, costs: {}, coauthors: [], pages: 2},
@@ -281,7 +281,9 @@ describe('Conferences', () => {
     expect(buttonIn(heading, 'Удалить доклад')).toBeTruthy();
     expect(Array.from(actions.querySelectorAll('button'), button => button.textContent.trim())).toEqual(['Уведомить']);
     buttonIn(actions, 'Уведомить').click();
-    http.expectOne({method: 'GET', url: endpoint + '/conference/papers/10/receipt'}).flush({operations: [
+    const url = endpoint + '/conference/papers/10/receipt';
+    const revision = 'A'.repeat(64);
+    http.expectOne({method: 'GET', url}).flush({revision, operations: [
       {insert: 'Биология <пример>', attributes: {bold: true, font: 'times'}}, {insert: '\n', attributes: {table: 'row-1'}},
       {insert: {image: 'data:image/png;base64,iVBORw0KGgo='}, attributes: {width: '240'}}, {insert: '\n'},
     ]});
@@ -296,9 +298,25 @@ describe('Conferences', () => {
     expect(receipt.querySelector('пример')).toBeNull();
     const send = buttonIn(receipt, 'Отправить');
     expect(send.disabled).toBe(false);
+    http.expectNone({method: 'POST', url: url + '/send'});
     send.click();
     fixture.detectChanges();
-    expect(receipt.querySelector('[role="status"]')?.textContent).toBe('Отправка пока недоступна.');
+    expect(send.disabled).toBe(true);
+    const failedSend = http.expectOne({method: 'POST', url: url + '/send'});
+    expect(failedSend.request.body).toEqual({revision});
+    failedSend.flush({message: 'В карточке автора нет корректного e-mail.'}, {status: 422, statusText: 'Unprocessable Entity'});
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(receipt.open).toBe(true);
+    expect(receipt.querySelector('[role="alert"]')?.textContent).toContain('В карточке автора нет корректного e-mail.');
+    expect(send.disabled).toBe(false);
+
+    send.click();
+    http.expectOne({method: 'POST', url: url + '/send'}).flush(null, {status: 204, statusText: 'No Content'});
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(receipt.querySelector('[role="status"]')?.textContent).toBe('SMTP-сервер принял письмо для автора.');
+    expect(send.disabled).toBe(true);
     expect(receipt.open).toBe(true);
     http.expectNone(() => true);
   });

@@ -1,0 +1,188 @@
+using System.Globalization;
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using MimeKit;
+using MimeKit.Utils;
+
+namespace Pelican.Proxy.PelicanData;
+
+internal static class PaperReceiptEmail
+{
+    internal static bool HasContent(JsonElement operations) => operations.EnumerateArray().Any(operation =>
+    {
+        var insert = operation.GetProperty("insert");
+        return insert.ValueKind == JsonValueKind.String
+            ? !string.IsNullOrWhiteSpace(insert.GetString())
+            : insert.TryGetProperty("image", out _);
+    });
+
+    internal static MimeEntity CreateBody(JsonElement operations)
+    {
+        var body = new BodyBuilder();
+        var lines = ReadLines(operations, body).ToArray();
+        var html = new StringBuilder("<div style=\"font-family:Arial,sans-serif;font-size:12pt\">");
+        for (var index = 0; index < lines.Length;)
+        {
+            var line = lines[index];
+            if (line.Row is not null)
+            {
+                var end = index + 1;
+                while (end < lines.Length && lines[end].Row is not null) end++;
+                AppendTable(html, lines.AsSpan(index, end - index));
+                index = end;
+            }
+            else if (line.ListTag is { } tag)
+            {
+                html.Append('<').Append(tag).Append('>');
+                do
+                {
+                    AppendLine(html, "li", lines[index++]);
+                }
+                while (index < lines.Length && lines[index].Row is null && lines[index].ListTag == tag);
+                html.Append("</").Append(tag).Append('>');
+            }
+            else
+            {
+                AppendLine(html, "p", line, "margin:0;");
+                index++;
+            }
+        }
+        body.HtmlBody = html.Append("</div>").ToString();
+        return body.ToMessageBody();
+    }
+
+    private static IEnumerable<ReceiptLine> ReadLines(JsonElement operations, BodyBuilder body)
+    {
+        var line = new StringBuilder();
+        foreach (var operation in operations.EnumerateArray())
+        {
+            operation.TryGetProperty("attributes", out var attributes);
+            var insert = operation.GetProperty("insert");
+            if (insert.ValueKind != JsonValueKind.String)
+            {
+                if (insert.TryGetProperty("image", out var image) && PaperReceiptContent.IsSupportedOperation(operation))
+                    line.Append(RenderImage(body, image.GetString()!, attributes));
+                continue;
+            }
+
+            var parts = insert.GetString()!.Split('\n');
+            for (var index = 0; index < parts.Length; index++)
+            {
+                if (index > 0)
+                {
+                    yield return new ReceiptLine(line.ToString(), attributes);
+                    line.Clear();
+                }
+                if (parts[index].Length > 0)
+                    line.Append(RenderText(parts[index], attributes));
+            }
+        }
+        if (line.Length > 0)
+            yield return new ReceiptLine(line.ToString(), default);
+    }
+
+    private static void AppendTable(StringBuilder html, ReadOnlySpan<ReceiptLine> lines)
+    {
+        var border = lines[0].Border;
+        html.Append("<table cellspacing=\"0\" cellpadding=\"0\" style=\"border-collapse:collapse;width:100%\"><tbody>");
+        string? row = null;
+        foreach (var line in lines)
+        {
+            if (line.Row != row)
+            {
+                if (row is not null) html.Append("</tr>");
+                html.Append("<tr>");
+                row = line.Row;
+            }
+            AppendLine(html, "td", line, $"padding:2px 5px;vertical-align:top;border:{border};");
+        }
+        html.Append("</tr></tbody></table>");
+    }
+
+    private static void AppendLine(StringBuilder html, string tag, ReceiptLine line, string style = "")
+    {
+        html.Append('<').Append(tag).Append(" style=\"white-space:pre-wrap;").Append(style);
+        if (Attribute(line.Attributes, "align") is ("center" or "right" or "justify" or "left") and var align)
+            html.Append("text-align:").Append(align).Append(';');
+        html.Append("\">").Append(line.Content.Length == 0 ? "<br>" : line.Content)
+            .Append("</").Append(tag).Append('>');
+    }
+
+    private static string RenderText(string text, JsonElement attributes)
+    {
+        var value = WebUtility.HtmlEncode(text);
+        if (Enabled(attributes, "bold")) value = $"<strong>{value}</strong>";
+        if (Enabled(attributes, "italic")) value = $"<em>{value}</em>";
+        if (Enabled(attributes, "underline")) value = $"<u>{value}</u>";
+
+        var style = new StringBuilder();
+        var font = Attribute(attributes, "font") switch
+        {
+            "arial" => "Arial,sans-serif",
+            "georgia" => "Georgia,serif",
+            "times" => "'Times New Roman',serif",
+            "verdana" => "Verdana,sans-serif",
+            "courier" => "'Courier New',monospace",
+            _ => null
+        };
+        if (font is not null) style.Append("font-family:").Append(font).Append(';');
+        if (Attribute(attributes, "size") is { } size && size.EndsWith("pt", StringComparison.Ordinal) &&
+            int.TryParse(size.AsSpan(0, size.Length - 2), NumberStyles.None, CultureInfo.InvariantCulture, out var points)
+            && points is >= 8 and <= 72)
+            style.Append("font-size:").Append(points).Append("pt;");
+        if (Attribute(attributes, "color") is { Length: 7 } color && color[0] == '#' &&
+            uint.TryParse(color.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out _))
+            style.Append("color:").Append(color).Append(';');
+        if (style.Length > 0) value = $"<span style=\"{style}\">{value}</span>";
+
+        if (Uri.TryCreate(Attribute(attributes, "link"), UriKind.Absolute, out var url) &&
+            url.Scheme is "https" or "http" or "mailto" or "tel" or "sms")
+            value = $"<a href=\"{WebUtility.HtmlEncode(url.AbsoluteUri)}\">{value}</a>";
+        return value;
+    }
+
+    private static string RenderImage(BodyBuilder body, string image, JsonElement attributes)
+    {
+        var subtype = image[11..image.IndexOf(';')];
+        var data = Convert.FromBase64String(image[(image.IndexOf(',') + 1)..]);
+        var resource = body.LinkedResources.Add($"image-{body.LinkedResources.Count + 1}.{subtype}",
+            data, new ContentType("image", subtype));
+        resource.ContentId = MimeUtils.GenerateMessageId();
+
+        var alt = WebUtility.HtmlEncode(Attribute(attributes, "alt") ?? "");
+        return $"<img src=\"cid:{resource.ContentId}\" alt=\"{alt}\"{Dimension(attributes, "width")}{Dimension(attributes, "height")}" +
+            " style=\"max-width:100%\">";
+    }
+
+    private static string Dimension(JsonElement attributes, string name) =>
+        attributes.ValueKind == JsonValueKind.Object && attributes.TryGetProperty(name, out var value) &&
+        int.TryParse(value.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var pixels) &&
+        pixels > 0 ? $" {name}=\"{pixels}\"" : "";
+
+    private static string? Attribute(JsonElement attributes, string name) =>
+        attributes.ValueKind == JsonValueKind.Object && attributes.TryGetProperty(name, out var value) &&
+        value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    private static bool Enabled(JsonElement attributes, string name) =>
+        attributes.ValueKind == JsonValueKind.Object && attributes.TryGetProperty(name, out var value) &&
+        value.ValueKind == JsonValueKind.True;
+
+    private sealed record ReceiptLine(string Content, JsonElement Attributes)
+    {
+        internal string? Row => Attribute(Attributes, "table");
+        internal string? ListTag => Attribute(Attributes, "list") switch
+        {
+            "ordered" => "ol",
+            "bullet" => "ul",
+            _ => null
+        };
+        internal string Border => Attribute(Attributes, "tableBorder") switch
+        {
+            "transparent" => "0",
+            "dotted" => "1px dotted #000",
+            "dashed" => "1px dashed #000",
+            _ => "1px solid #000"
+        };
+    }
+}

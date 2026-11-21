@@ -11,6 +11,7 @@ export interface PaperReceiptField {
 export interface PaperReceiptDocument {
   operations: Op[];
   fields?: PaperReceiptField[];
+  revision?: string;
 }
 
 export class PaperField extends Embed {

@@ -15,9 +15,12 @@
 | PUT | `/conferencesApi/conferences/{id}/status` | Установка статуса из поля `archived` |
 | GET | `/conferencesApi/conferences/{id}/papers` | Доклады конференции |
 | GET | `/conferencesApi/conferences/{id}/papers/{paperId}/receipt` | Формирование документа «Прием доклада» с данными сохранённого доклада |
+| POST | `/conferencesApi/conferences/{id}/papers/{paperId}/receipt/send` | Отправка подтверждения на e-mail из карточки автора. Только для роли Admin |
 | POST | `/conferencesApi/conferences/{id}/papers` | Создание доклада |
 | PUT | `/conferencesApi/conferences/{id}/papers/{paperId}` | Редактирование доклада |
 | DELETE | `/conferencesApi/conferences/{id}/papers/{paperId}` | Удаление доклада активной конференции |
+
+GET предпросмотра возвращает операции документа и `revision`. Для отправки передайте полученный `revision` в JSON. При изменении документа или автора после предпросмотра сервер возвращает `409 Conflict`, при отсутствии адреса автора или сбое SMTP — `422 Unprocessable Entity` с описанием. После приёма письма SMTP-сервером API возвращает `204 No Content`.
 
 Переименование и удаление доступны администратору для активных конференций. Имя после удаления пробелов по краям должно быть непустым, длина входного значения ограничена 255 символами. Обе операции возвращают HTTP 204 при успехе, HTTP 403 при отсутствии права записи, HTTP 404, если конференция не существует, и HTTP 409, если конференция находится в архиве. Удаление конференции каскадно удаляет её доклады.
 

@@ -1,13 +1,16 @@
 <dialog #dialog class="paper-receipt__dialog" aria-labelledby="paper-receipt-title"
-        [attr.aria-busy]="busy()" (cancel)="busy() && $event.preventDefault()">
+        [attr.aria-busy]="busy() || sending()" (cancel)="(busy() || sending()) && $event.preventDefault()">
   <h2 id="paper-receipt-title">Прием доклада</h2>
   @if (busy()) { <span class="paper-receipt__spinner" role="status" aria-label="Формирование документа"></span> }
   @if (error()) { <p role="alert">{{ error() }}</p> }
   <div #document class="paper-receipt__document" [hidden]="!ready()"></div>
   <form method="dialog">
-    <button class="paper-receipt__close" type="submit" [disabled]="busy()">Закрыть</button>
-    <button class="paper-receipt__send" type="button" [disabled]="busy() || !ready()"
-            (click)="sendUnavailable.set(true)">Отправить</button>
+    <button class="paper-receipt__close" type="submit" [disabled]="busy() || sending()">Закрыть</button>
+    @if (canSend()) {
+      <button class="paper-receipt__send" type="button" [disabled]="busy() || !ready() || sending() || sent()"
+              (click)="send()">Отправить</button>
+      @if (sending()) { <span class="paper-receipt__spinner" role="status" aria-label="Отправка письма"></span> }
+    }
   </form>
-  @if (sendUnavailable()) { <p class="paper-receipt__status" role="status">Отправка пока недоступна.</p> }
+  @if (sent()) { <p class="paper-receipt__status" role="status">SMTP-сервер принял письмо для автора.</p> }
 </dialog>

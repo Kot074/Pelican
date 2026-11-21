@@ -1,6 +1,7 @@
 using System.Security.Cryptography;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using MimeKit;
 using Pelican.Proxy.PelicanData;
 
 namespace Pelican.Proxy.Email;
@@ -11,7 +12,7 @@ namespace Pelican.Proxy.Email;
 public sealed class EmailSettingsController(
     PelicanDataDbContext database,
     EmailPasswordProtector protector,
-    EmailSender sender) : ControllerBase
+    IEmailSender sender) : ControllerBase
 {
     [HttpGet]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
@@ -81,7 +82,8 @@ public sealed class EmailSettingsController(
         try
         {
             await sender.SendAsync(recipient, "Pelican · Пробное письмо",
-                "Это пробное письмо, отправленное из настроек Email в Pelican.", cancellationToken);
+                new TextPart("plain") { Text = "Это пробное письмо, отправленное из настроек Email в Pelican." },
+                cancellationToken);
             return NoContent();
         }
         catch (EmailDeliveryException exception)

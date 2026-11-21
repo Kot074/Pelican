@@ -120,7 +120,7 @@
       </table>
     </div>
   }
-  <dialog #editor class="conferences__dialog" aria-labelledby="conference-paper-title"
+  <dialog #editor class="conferences__dialog conferences__paper-editor" aria-labelledby="conference-paper-title"
           [attr.aria-busy]="busy()" (cancel)="cancelPaper($event)" (close)="paperClosed()">
     @if (item && draft(); as form) {
       @let missingNumber = !form.incomingNumber.trim();
@@ -158,7 +158,7 @@
       @if (busy()) { <span class="conferences__spinner" role="status" aria-label="Выполняется операция"></span> }
       <form id="conference-paper-form" class="conferences__paper-form" #paperForm="ngForm"
             (ngSubmit)="!saveBlocked && save(editor, form, item)">
-        <fieldset class="conferences__group" [disabled]="busy() || !canWrite() || item.archived">
+        <fieldset class="conferences__group conferences__paper-registration" [disabled]="busy() || !canWrite() || item.archived">
           <legend>Регистрация и доклад</legend>
           <div class="conferences__registration-row conferences__registration-row--title">
             <label>Вх. номер <input class="conferences__compact-input" name="incomingNumber" [(ngModel)]="form.incomingNumber" [class.conferences__missing]="missingNumber" maxlength="150" required></label>
@@ -170,7 +170,7 @@
             <label>Дата получения <input type="datetime-local" step="1" name="date" [(ngModel)]="form.receivedAt"></label>
           </div>
         </fieldset>
-        <fieldset class="conferences__group" [disabled]="busy() || !canWrite() || item.archived">
+        <fieldset class="conferences__group conferences__paper-participants" [disabled]="busy() || !canWrite() || item.archived">
           <legend>Участники</legend>
           <div class="conferences__columns">
             <div class="conferences__panel" [class.conferences__missing]="!form.authorId">
@@ -214,7 +214,7 @@
             Печатный вариант не требуется
           </label>
         </fieldset>
-        <fieldset class="conferences__group" [disabled]="busy() || !canWrite() || item.archived">
+        <fieldset class="conferences__group conferences__paper-costs" [disabled]="busy() || !canWrite() || item.archived">
           <legend>Стоимость</legend>
           <div class="conferences__grid conferences__cost-fields">
             @for (field of fields; track field[0]) {
@@ -228,7 +228,7 @@
           </div>
         </fieldset>
         @let totals = amounts(form);
-        <div class="conferences__columns">
+        <div class="conferences__columns conferences__paper-totals">
           <dl class="conferences__totals">
             <dt>Стоимость страниц</dt><dd>{{ formatMoney(totals.pageCost) }}</dd>
           </dl>
@@ -297,5 +297,5 @@
       <app-toast-container></app-toast-container>
     }
   </dialog>
-  <app-paper-receipt-preview #receiptPreview></app-paper-receipt-preview>
+  <app-paper-receipt-preview #receiptPreview [canSend]="canWrite()"></app-paper-receipt-preview>
 </section>

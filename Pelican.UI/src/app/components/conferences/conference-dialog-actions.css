@@ -1,3 +1,33 @@
+.conferences__paper-editor {
+  box-sizing: border-box;
+  width: min(76rem, calc(100% - 1rem));
+  max-height: calc(100dvh - 1rem);
+  padding: clamp(.75rem, 2vw, 1.25rem);
+}
+
+@media (min-width: 960px) {
+  .conferences__paper-form {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-rows: auto 1fr auto;
+    grid-template-areas:
+      "registration costs"
+      "participants costs"
+      "totals totals";
+    align-items: start;
+    gap: .5rem .75rem;
+  }
+
+  .conferences__paper-form .conferences__group { margin: 0; }
+  .conferences__paper-form label { gap: .25rem; }
+  .conferences__paper-form input { padding-block: .4rem; }
+  .conferences__paper-form .conferences__cost-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .conferences__paper-registration { grid-area: registration; }
+  .conferences__paper-participants { grid-area: participants; }
+  .conferences__paper-costs { grid-area: costs; }
+  .conferences__paper-totals { grid-area: totals; }
+}
+
 .conferences__paper-actions, .conferences__paper-heading-meta {
   display: flex;
   flex-wrap: wrap;

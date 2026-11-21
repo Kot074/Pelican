@@ -51,7 +51,7 @@ builder.Services.AddSingleton<ILogService, LogService>();
 
 // Register Pelican data storage
 builder.Services.AddScoped<IPelicanDataStorage, PelicanDataStorage>();
-builder.Services.AddScoped<EmailSender>();
+builder.Services.AddScoped<IEmailSender, EmailSender>();
 builder.Services.AddSingleton<EmailPasswordProtector>();
 
 // Register EventsService

@@ -9,9 +9,14 @@ using Pelican.Proxy.PelicanData;
 
 namespace Pelican.Proxy.Email;
 
-public sealed class EmailSender(PelicanDataDbContext database, EmailPasswordProtector protector)
+public interface IEmailSender
 {
-    public async Task SendAsync(string recipient, string subject, string text, CancellationToken cancellationToken)
+    Task SendAsync(string recipient, string subject, MimeEntity body, CancellationToken cancellationToken);
+}
+
+public sealed class EmailSender(PelicanDataDbContext database, EmailPasswordProtector protector) : IEmailSender
+{
+    public async Task SendAsync(string recipient, string subject, MimeEntity body, CancellationToken cancellationToken)
     {
         var settings = await database.Set<EmailSettings>().AsNoTracking()
             .SingleAsync(item => item.Id == EmailSettings.SharedId, cancellationToken);
@@ -32,7 +37,7 @@ public sealed class EmailSender(PelicanDataDbContext database, EmailPasswordProt
             throw new EmailDeliveryException("Не удалось прочитать пароль. Введите и сохраните его заново.");
         }
 
-        var message = new MimeMessage { Subject = subject, Body = new TextPart("plain") { Text = text } };
+        var message = new MimeMessage { Subject = subject, Body = body };
         message.From.Add(MailboxAddress.Parse(settings.Sender));
         message.To.Add(MailboxAddress.Parse(recipient));
 
