@@ -1,0 +1,61 @@
+<h1 class="email-settings__title">Настройка Email</h1>
+@if (settings(); as saved) {
+  <form class="email-settings__form" [formGroup]="form" (ngSubmit)="save()" novalidate>
+    <fieldset class="email-settings__fields" [disabled]="busy()">
+      <legend>Подключение SMTP</legend>
+      <label class="email-settings__field">
+        SMTP-сервер
+        <input formControlName="host" placeholder="smtp.example.com" maxlength="253" required>
+      </label>
+      <label class="email-settings__field">
+        Порт
+        <input type="number" formControlName="port" min="1" max="65535" required>
+      </label>
+      <label class="email-settings__field">
+        Шифрование
+        <select formControlName="implicitTls">
+          <option [ngValue]="false">STARTTLS</option>
+          <option [ngValue]="true">TLS с начала соединения</option>
+        </select>
+      </label>
+      <label class="email-settings__field">
+        Адрес отправителя
+        <input type="email" formControlName="sender" maxlength="254" required>
+      </label>
+      <label class="email-settings__field">
+        SMTP-логин
+        <input formControlName="username" autocomplete="off" maxlength="254">
+      </label>
+      <label class="email-settings__field">
+        SMTP-пароль
+        <input type="password" formControlName="password" autocomplete="new-password" maxlength="1024"
+               [attr.aria-describedby]="saved.hasPassword ? 'smtp-password-hint' : null">
+        @if (saved.hasPassword) {
+          <small id="smtp-password-hint">Пароль сохранён. Для замены введите новый.</small>
+        }
+      </label>
+      <button class="email-settings__button" type="submit">Сохранить</button>
+    </fieldset>
+  </form>
+
+  <form class="email-settings__form" (submit)="$event.preventDefault(); sendTest()" novalidate>
+    <fieldset class="email-settings__fields" [disabled]="busy() || !saved.host">
+      <legend>Пробное письмо</legend>
+      <p class="email-settings__hint">{{saved.host ? 'Используются сохранённые настройки SMTP.' : 'Сначала сохраните настройки SMTP.'}}</p>
+      <label class="email-settings__field">
+        Адрес получателя
+        <input type="email" [formControl]="recipient" maxlength="254" required>
+      </label>
+      <button class="email-settings__button email-settings__button--test" type="submit">Отправить пробное письмо</button>
+    </fieldset>
+  </form>
+} @else if (busy()) {
+  <p role="status">Загрузка настроек…</p>
+} @else {
+  <button class="email-settings__button" type="button" (click)="load()">Повторить загрузку</button>
+}
+
+@if (notice(); as result) {
+  <p class="email-settings__notice" [class.email-settings__notice--error]="result.error"
+     [attr.role]="result.error ? 'alert' : 'status'">{{result.text}}</p>
+}

@@ -2,7 +2,7 @@ import { Routes } from '@angular/router';
 import {Main} from './components/main/main';
 import {Login} from './components/login/login';
 import {NotFound} from './components/not-found/not-found';
-import {mainGuard, templatesAdminGuard} from './components/main/main.guard';
+import {adminGuard, mainGuard} from './components/main/main.guard';
 import {Users} from './components/users/users';
 import {Files} from './components/files/files';
 import {News} from './components/news/news';
@@ -40,8 +40,13 @@ const mainChildren: Routes = [
   {path: 'monitoring', component: Monitoring},
   {
     path: 'templates',
-    canActivate: [templatesAdminGuard],
+    canActivate: [adminGuard],
     loadComponent: () => import('./components/templates/templates').then(module => module.Templates),
+  },
+  {
+    path: 'email-settings',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./components/email-settings/email-settings').then(module => module.EmailSettings),
   },
   {path: 'news', component: News},
   {path: 'files', component: Files},

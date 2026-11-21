@@ -19,6 +19,52 @@ namespace Pelican.Proxy.PelicanData.Migrations
                 .HasAnnotation("ProductVersion", "10.0.1")
                 .HasAnnotation("Relational:MaxIdentifierLength", 64);
 
+            modelBuilder.Entity("Pelican.Proxy.Email.EmailSettings", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("int");
+
+                    b.Property<string>("EncryptedPassword")
+                        .IsConcurrencyToken()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Host")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(253)
+                        .HasColumnType("varchar(253)");
+
+                    b.Property<bool>("ImplicitTls")
+                        .IsConcurrencyToken()
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int>("Port")
+                        .IsConcurrencyToken()
+                        .HasColumnType("int");
+
+                    b.Property<string>("Sender")
+                        .HasMaxLength(254)
+                        .HasColumnType("varchar(254)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
+
+                    b.Property<string>("Username")
+                        .IsConcurrencyToken()
+                        .HasMaxLength(254)
+                        .HasColumnType("varchar(254)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("pelican_email_settings", (string)null);
+
+                    b.HasData(
+                        new
+                        {
+                            Id = 1,
+                            ImplicitTls = false,
+                            Port = 587
+                        });
+                });
+
             modelBuilder.Entity("Pelican.Proxy.PelicanData.ConferenceEntity", b =>
                 {
                     b.Property<Guid>("Id")

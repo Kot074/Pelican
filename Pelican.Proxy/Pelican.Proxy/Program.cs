@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Pelican.Proxy.Common;
 using Pelican.Proxy.Data;
+using Pelican.Proxy.Email;
 using Pelican.Proxy.Services.AuthService;
 using Pelican.Proxy.Services.BannersService;
 using Pelican.Proxy.Services.CategoriesService;
@@ -50,6 +51,8 @@ builder.Services.AddSingleton<ILogService, LogService>();
 
 // Register Pelican data storage
 builder.Services.AddScoped<IPelicanDataStorage, PelicanDataStorage>();
+builder.Services.AddScoped<EmailSender>();
+builder.Services.AddSingleton<EmailPasswordProtector>();
 
 // Register EventsService
 builder.Services.AddScoped<IEventsService, EventsService>();

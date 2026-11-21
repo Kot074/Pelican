@@ -1,0 +1,90 @@
+:host {
+  display: block;
+  max-width: 48rem;
+  padding: clamp(12px, 3vw, 20px);
+  color: #263746;
+}
+
+.email-settings__title {
+  margin: 0 0 20px;
+  color: #1a1a1a;
+  font-size: 1.8rem;
+  font-weight: 600;
+}
+
+.email-settings__form {
+  margin-block-end: 1rem;
+}
+
+.email-settings__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: .9rem 1rem;
+  min-inline-size: 0;
+  margin: 0;
+  padding: 1rem;
+  border: 1px solid #ccd5df;
+  border-radius: 8px;
+}
+
+.email-settings__fields legend {
+  padding-inline: .35rem;
+  font-weight: 600;
+}
+
+.email-settings__field {
+  display: flex;
+  min-inline-size: 0;
+  flex-direction: column;
+  gap: .35rem;
+}
+
+.email-settings__field input,
+.email-settings__field select {
+  box-sizing: border-box;
+  inline-size: 100%;
+  min-block-size: 2.55rem;
+  padding: .4rem .6rem;
+  border: 1px solid #9ba9b7;
+  border-radius: 5px;
+  color: inherit;
+  font: inherit;
+  background: #fff;
+}
+
+.email-settings__button {
+  grid-column: 1 / -1;
+  justify-self: start;
+  min-block-size: 2.55rem;
+  padding: .5rem .9rem;
+  border: 0;
+  border-radius: 5px;
+  color: #fff;
+  background: #0366b4;
+  font: inherit;
+  cursor: pointer;
+}
+
+.email-settings__button:disabled {
+  color: #263746;
+  background: #d8e0e7;
+  cursor: default;
+}
+
+.email-settings__button--test {
+  grid-column: auto;
+  align-self: end;
+}
+
+.email-settings__hint {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
+.email-settings__notice {
+  color: #176139;
+}
+
+.email-settings__notice--error {
+  color: #a52321;
+}

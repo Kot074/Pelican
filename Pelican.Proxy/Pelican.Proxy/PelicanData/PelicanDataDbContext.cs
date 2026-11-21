@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using MySql.EntityFrameworkCore.Extensions;
+using Pelican.Proxy.Email;
 
 namespace Pelican.Proxy.PelicanData;
 
@@ -12,6 +13,19 @@ public sealed class PelicanDataDbContext(DbContextOptions<PelicanDataDbContext> 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<EmailSettings>(entity =>
+        {
+            entity.ToTable("pelican_email_settings");
+            entity.Property(settings => settings.Id).ValueGeneratedNever();
+            entity.Property(settings => settings.Host).HasMaxLength(253).IsConcurrencyToken();
+            entity.Property(settings => settings.Port).IsConcurrencyToken();
+            entity.Property(settings => settings.ImplicitTls).IsConcurrencyToken();
+            entity.Property(settings => settings.Sender).HasMaxLength(254).ForMySQLHasCharset("utf8mb4");
+            entity.Property(settings => settings.Username).HasMaxLength(254).ForMySQLHasCharset("utf8mb4").IsConcurrencyToken();
+            entity.Property(settings => settings.EncryptedPassword).HasColumnType("text").IsConcurrencyToken();
+            entity.HasData(new EmailSettings());
+        });
+
         modelBuilder.Entity<PaperReceiptTemplate>(entity =>
         {
             entity.ToTable("pelican_paper_receipt_template");

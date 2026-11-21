@@ -22,6 +22,7 @@ describe('Administration navigation', () => {
   beforeEach(() => {
     user.update(value => ({...value, role: 'Admin'}));
     const templates = routes[0].children!.find(route => route.path === 'templates')!;
+    const emailSettings = routes[0].children!.find(route => route.path === 'email-settings')!;
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(),
@@ -32,6 +33,7 @@ describe('Administration navigation', () => {
             {path: 'users', component: Placeholder},
             {path: 'monitoring', component: Placeholder},
             templates,
+            emailSettings,
           ],
         }]),
         {provide: LoginService, useValue: {whoAmI: () => user}},
@@ -60,6 +62,7 @@ describe('Administration navigation', () => {
       ['Пользователи', '/users'],
       ['Мониторинг', '/monitoring'],
       ['Шаблоны', '/templates'],
+      ['Настройка Email', '/email-settings'],
     ]);
 
     links[0].dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
@@ -83,11 +86,53 @@ describe('Administration navigation', () => {
     expect(button.parentElement?.classList.contains('active')).toBe(true);
   });
 
-  it('hides administration and redirects direct access to templates for a non-admin', async () => {
+  it.each(['/templates', '/email-settings'])('hides administration and redirects direct access to %s for a non-admin', async path => {
     user.update(value => ({...value, role: 'User'}));
-    const harness = await RouterTestingHarness.create('/templates');
+    const harness = await RouterTestingHarness.create(path);
     expect(TestBed.inject(Router).url).toBe('/banners');
     expect(harness.routeNativeElement?.querySelector('.menu__administration')).toBeNull();
+  });
+
+  it('opens Email settings and sends a test only after submitting a recipient', async () => {
+    const harness = await RouterTestingHarness.create('/banners');
+    const host = harness.routeNativeElement!;
+    const http = TestBed.inject(HttpTestingController);
+    const endpoint = '/mysqlApi/pelican-data/email-settings';
+    host.querySelector<HTMLButtonElement>('.menu__toggle')!.click();
+    harness.detectChanges();
+    host.querySelector<HTMLAnchorElement>('a[href="/email-settings"]')!.click();
+    await harness.fixture.whenStable();
+    http.expectOne({method: 'GET', url: endpoint}).flush({
+      host: 'smtp.example.com', port: 587, implicitTls: false, sender: 'sender@example.com',
+      username: 'mail', hasPassword: true,
+    });
+    harness.detectChanges();
+    expect(host.querySelector('.content h1')?.textContent).toBe('Настройка Email');
+    expect(host.querySelector<HTMLInputElement>('input[type="password"]')?.value).toBe('');
+    http.expectNone(`${endpoint}/test`);
+
+    const [settingsForm, testForm] = host.querySelectorAll<HTMLFormElement>('.email-settings__form');
+    settingsForm.dispatchEvent(new Event('submit', {cancelable: true}));
+    const save = http.expectOne({method: 'PUT', url: endpoint});
+    expect(save.request.body).toEqual({
+      host: 'smtp.example.com', port: 587, implicitTls: false, sender: 'sender@example.com',
+      username: 'mail', password: '',
+    });
+    save.flush({
+      host: 'smtp.example.com', port: 587, implicitTls: false, sender: 'sender@example.com',
+      username: 'mail', hasPassword: true,
+    });
+    harness.detectChanges();
+
+    const recipient = testForm.querySelector<HTMLInputElement>('input[type="email"]')!;
+    recipient.value = 'recipient@example.com';
+    recipient.dispatchEvent(new Event('input'));
+    testForm.dispatchEvent(new Event('submit', {cancelable: true}));
+    const send = http.expectOne({method: 'POST', url: `${endpoint}/test`});
+    expect(send.request.body).toEqual({recipient: 'recipient@example.com'});
+    send.flush(null, {status: 204, statusText: 'No Content'});
+    harness.detectChanges();
+    expect(host.querySelector('.email-settings__notice')?.textContent).toBe('SMTP-сервер принял пробное письмо.');
   });
 
   it('opens the paper receipt dialog from the templates page', async () => {

@@ -31,7 +31,7 @@ export const mainGuard = async (
   return false;
 };
 
-export const templatesAdminGuard = () => {
+export const adminGuard = () => {
   const currentUser = inject(LoginService).whoAmI();
   return currentUser()?.role === 'Admin' || inject(Router).createUrlTree(['/banners']);
 };

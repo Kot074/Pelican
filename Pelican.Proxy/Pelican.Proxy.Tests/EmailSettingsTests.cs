@@ -1,0 +1,56 @@
+using System.Security.Cryptography;
+using Microsoft.Extensions.Configuration;
+using Pelican.Proxy.Email;
+using Xunit;
+
+namespace Pelican.Proxy.Tests;
+
+public sealed class EmailSettingsTests
+{
+    [Fact]
+    public void EncryptsWithRandomNonceAndRejectsAChangedKeyOrPayload()
+    {
+        var protector = CreateProtector("first-test-key");
+        const string password = " SMTP пароль ";
+        var encrypted = protector.Encrypt(password);
+        Assert.NotEqual(password, encrypted);
+        Assert.NotEqual(encrypted, protector.Encrypt(password));
+        Assert.Equal(password, protector.Decrypt(encrypted));
+        Assert.ThrowsAny<CryptographicException>(() => CreateProtector("second-test-key").Decrypt(encrypted));
+
+        var changed = Convert.FromBase64String(encrypted);
+        changed[^1] ^= 1;
+        Assert.ThrowsAny<CryptographicException>(() => protector.Decrypt(Convert.ToBase64String(changed)));
+    }
+
+    [Theory]
+    [InlineData("SMTP.example.com", 587, false, "mail", true)]
+    [InlineData("relay.example.com", 587, false, "mail", false)]
+    [InlineData("smtp.example.com", 465, false, "mail", false)]
+    [InlineData("smtp.example.com", 587, true, "mail", false)]
+    [InlineData("smtp.example.com", 587, false, "other", false)]
+    public void KeepsSavedPasswordOnlyForTheSameConnection(
+        string host, int port, bool implicitTls, string username, bool expected)
+    {
+        var settings = new EmailSettings
+        {
+            Host = "smtp.example.com",
+            Username = "mail",
+            EncryptedPassword = "saved"
+        };
+
+        Assert.Equal(expected, settings.CanKeepPassword(host, port, implicitTls, username));
+    }
+
+    [Theory]
+    [InlineData("user@example.com", true)]
+    [InlineData("User <user@example.com>", false)]
+    [InlineData("user@example.com, second@example.com", false)]
+    [InlineData("user", false)]
+    public void AcceptsOnlyASinglePlainMailbox(string address, bool expected) =>
+        Assert.Equal(expected, EmailSettings.IsMailbox(address));
+
+    private static EmailPasswordProtector CreateProtector(string key) => new(
+        new ConfigurationBuilder().AddInMemoryCollection(
+            new Dictionary<string, string?> { ["ServiceAuthentication:Key"] = key }).Build());
+}
