@@ -22,6 +22,8 @@
 
 Теги `kot074/pelican-all-in-one:0.1.3` и `kot074/pelican-all-in-one:latest` опубликованы и проверены через Docker CLI 2026-11-10. Оба указывают на OCI index `sha256:35236f933bba1513413cb458d896221bbcc014a3331b088ca17fe338e150ff96`. Манифест `linux/amd64` имеет digest `sha256:2351ad5867c6340a685fa697acfb66ee1554ae10bc8deca1a25d2791f240dab1`.
 
+На момент проверки через Docker CLI 2026-11-10 теги `kot074/pelican-all-in-one:0.1.4` и `kot074/pelican-all-in-one:latest` указывали на OCI index `sha256:139c1ba6b8e586535c1d06c8ad62353eadb38ec5fb04e7c9d887af397d4adf9b`. Манифест `linux/amd64` имел digest `sha256:71b178ed24f46d847af17d08f6f91abaa5dbd6a23a57ebe6cb533f2400ed3a0a`.
+
 Теги `kot074/pelican-all-in-one:0.1.5` и `kot074/pelican-all-in-one:latest` опубликованы и проверены через Docker CLI 2026-11-11. Оба указывают на OCI index `sha256:d5a602ce57e65cbb316d86b996f7a20e30752e1e8cfd6a0b99436b5e2004925f`. Манифест `linux/amd64` имеет digest `sha256:4fd6f747c793fc0ef0539d58554605238a3f8c0ae7bbf55e9dc12bea05cd681b`.
 
 ## Использование
