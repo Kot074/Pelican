@@ -2,7 +2,6 @@
         [attr.aria-busy]="busy() || sending()" (cancel)="(busy() || sending()) && $event.preventDefault()">
   <h2 id="paper-receipt-title">Прием доклада</h2>
   @if (busy()) { <span class="paper-receipt__spinner" role="status" aria-label="Формирование документа"></span> }
-  @if (error()) { <p role="alert">{{ error() }}</p> }
   <div #document class="paper-receipt__document" [hidden]="!ready()"></div>
   <form method="dialog">
     <button class="paper-receipt__close" type="submit" [disabled]="busy() || sending()">Закрыть</button>
@@ -12,5 +11,5 @@
       @if (sending()) { <span class="paper-receipt__spinner" role="status" aria-label="Отправка письма"></span> }
     }
   </form>
-  @if (sent()) { <p class="paper-receipt__status" role="status">SMTP-сервер принял письмо для автора.</p> }
+  <app-toast-container></app-toast-container>
 </dialog>

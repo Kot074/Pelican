@@ -308,17 +308,26 @@ describe('Conferences', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(receipt.open).toBe(true);
-    expect(receipt.querySelector('[role="alert"]')?.textContent).toContain('В карточке автора нет корректного e-mail.');
+    expect(receipt.querySelector('app-toast-container .toast-error')?.textContent).toContain('В карточке автора нет корректного e-mail.');
     expect(send.disabled).toBe(false);
 
     send.click();
     http.expectOne({method: 'POST', url: url + '/send'}).flush(null, {status: 204, statusText: 'No Content'});
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(receipt.querySelector('[role="status"]')?.textContent).toBe('SMTP-сервер принял письмо для автора.');
+    expect(receipt.querySelector('app-toast-container .toast-success')?.textContent).toContain('SMTP-сервер принял письмо для автора.');
     expect(send.disabled).toBe(true);
     expect(receipt.open).toBe(true);
     http.expectNone(() => true);
+
+    receipt.open = false;
+    buttonIn(actions, 'Уведомить').click();
+    http.expectOne({method: 'GET', url}).flush({operations: []});
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(receipt.querySelector('app-toast-container .toast-error .toast-message')?.textContent)
+      .toContain('Сформированный документ пуст.');
+    expect(send.disabled).toBe(true);
   });
 
   it('searches each column and preserves the selected sort when clearing the query', async () => {
