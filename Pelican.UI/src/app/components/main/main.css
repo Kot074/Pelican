@@ -163,7 +163,8 @@
 
 .menu__submenu a {
   display: block;
-  padding: .5rem 0;
+  padding: .5rem 0 0;
+  margin-block-end: .5rem;
   white-space: nowrap;
 }
 
@@ -247,6 +248,10 @@
     position: static;
     padding-block: 0;
     box-shadow: none;
+  }
+
+  .menu__submenu a {
+    margin-block-end: 0;
   }
 }
 
