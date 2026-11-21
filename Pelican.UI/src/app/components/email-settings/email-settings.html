@@ -1,6 +1,6 @@
-<section class="email-settings__panel" aria-labelledby="email-settings-title">
-  <h1 id="email-settings-title" class="email-settings__title">Настройка Email</h1>
+<h1 id="email-settings-title" class="email-settings__title">Настройка Email</h1>
 
+<section class="email-settings__panel" aria-labelledby="email-settings-title">
   @if (settings(); as saved) {
     <form class="email-settings__form" [formGroup]="form" (ngSubmit)="save()" novalidate>
       <fieldset class="email-settings__fields" [disabled]="busy() !== null">

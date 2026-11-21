@@ -1,14 +1,13 @@
 :host {
   box-sizing: border-box;
-  display: grid;
-  min-block-size: 100%;
-  place-items: safe center;
+  display: block;
   padding: clamp(12px, 3vw, 20px);
   color: #263746;
 }
 
 .email-settings__panel {
-  inline-size: min(100%, 32rem);
+  max-inline-size: 32rem;
+  margin-inline: auto;
 }
 
 .email-settings__title {

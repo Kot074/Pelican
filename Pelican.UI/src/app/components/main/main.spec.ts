@@ -108,7 +108,8 @@ describe('Administration navigation', () => {
       host: 'smtp.example.com', sender: 'sender@example.com', hasPassword: true,
     });
     harness.detectChanges();
-    expect(host.querySelector('.content h1')?.textContent).toBe('Настройка Email');
+    expect(host.querySelector('app-email-settings > h1 + .email-settings__panel')?.previousElementSibling?.textContent)
+      .toBe('Настройка Email');
     const password = host.querySelector<HTMLInputElement>('input[type="password"]')!;
     expect(password.value).toBe('');
     expect(password.labels?.[0].textContent.trim()).toBe('Пароль');
