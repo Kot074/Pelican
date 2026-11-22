@@ -91,7 +91,8 @@
         <button class="templates__insert" type="button" aria-haspopup="dialog"
                 (click)="openImageSize(imageSizeDialog, widthInput, heightInput)">Размер изображения</button>
       } @else {
-        <div class="templates__dropdown" (keydown.escape)="closeDropdownOnEscape($event, tableToggle, 'table')">
+        <div class="templates__dropdown templates__dropdown--table"
+             (keydown.escape)="closeDropdownOnEscape($event, tableToggle, 'table')">
           <button #tableToggle class="templates__dropdown-toggle" type="button" aria-controls="receipt-table-actions"
                   [attr.aria-expanded]="activeDropdown() === 'table'" (click)="toggleDropdown('table')">Изменить таблицу</button>
           <div id="receipt-table-actions" class="templates__dropdown-panel templates__dropdown-list"

@@ -54,13 +54,16 @@ app-templates {
 .templates__dropdown--fields {
   margin-inline-start: auto;
 }
+.templates__dropdown--table {
+  padding-inline-end: .5rem;
+  border-inline-end: 1px solid #c9d1d9;
+}
 .templates__dropdown-toggle {
   display: inline-flex;
   align-items: center;
-  gap: .5rem;
+  gap: .25rem;
   padding: .3rem 0;
   border: 0;
-  border-bottom: 2px solid transparent;
   background: none;
   color: royalblue;
   font: inherit;
@@ -76,7 +79,6 @@ app-templates {
   content: '';
 }
 .templates__dropdown-toggle[aria-expanded="true"]::after { transform: translateY(15%) rotate(225deg); }
-.templates__dropdown-toggle:enabled:is(:hover, :focus-visible) { border-bottom-color: royalblue; }
 .templates__dropdown-panel {
   position: absolute;
   z-index: 3;
