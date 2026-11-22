@@ -1,11 +1,14 @@
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {Component, ElementRef, inject, input, signal, viewChild} from '@angular/core';
-import Quill from 'quill';
+import Quill, {type Op} from 'quill';
 import {firstValueFrom} from 'rxjs';
 import {ToastService} from '../../../services/toast.service';
-import {paperReceiptFormats, setPaperReceiptContents, type PaperReceiptDocument} from '../../common/paper-receipt-document';
+import {
+  paperReceiptDocumentFormats, paperReceiptFormats, setPaperReceiptContents, type PaperReceiptDocument,
+} from '../../common/paper-receipt-document';
 import {ToastContainer} from '../../common/toast/toast-container';
-import {printPaperReceiptDocument} from './print-paper-receipt-document';
+
+type ReceiptTab = 'letter' | 'document';
 
 @Component({
   selector: 'app-paper-receipt-preview',
@@ -18,78 +21,81 @@ export class PaperReceiptPreview {
   private readonly http = inject(HttpClient);
   private readonly toast = inject(ToastService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
-  private readonly document = viewChild.required<ElementRef<HTMLElement>>('document');
-  private viewer?: Quill;
-  protected readonly receiptUrl = signal('');
-  private pendingReceipt?: {url: string; revision: string};
+  private readonly letterHost = viewChild.required<ElementRef<HTMLElement>>('letter');
+  private readonly documentHost = viewChild.required<ElementRef<HTMLElement>>('document');
+  private letterViewer?: Quill;
+  private documentViewer?: Quill;
+  protected readonly pendingReceipt = signal<{url: string; revision: string} | null>(null);
+  protected readonly activeTab = signal<ReceiptTab>('letter');
   readonly canSend = input(false);
   protected readonly busy = signal(false);
   protected readonly sending = signal(false);
-  protected readonly printing = signal(false);
   protected readonly ready = signal(false);
   protected readonly sent = signal(false);
 
   async open(conferenceId: string, paperId: string): Promise<void> {
-    if (this.busy() || this.sending() || this.printing()) return;
+    if (this.busy() || this.sending()) return;
 
     this.busy.set(true);
     this.ready.set(false);
     this.sent.set(false);
-    this.pendingReceipt = undefined;
+    this.pendingReceipt.set(null);
+    this.activeTab.set('letter');
     const url = `/conferencesApi/conferences/${conferenceId}/papers/${paperId}/receipt`;
-    this.receiptUrl.set('');
     this.dialog().nativeElement.showModal();
     try {
-      const {operations, revision} = await firstValueFrom(this.http.get<PaperReceiptDocument>(url));
-      this.receiptUrl.set(url);
-      if (!operations.some(operation => typeof operation.insert === 'string' ? operation.insert.trim() : operation.insert)) {
-        this.toast.error('Сопроводительное письмо пусто. Проверьте шаблон письма и поля доклада.');
-        return;
-      }
-      const viewer = this.viewer ??= new Quill(this.document().nativeElement, {
-        theme: 'snow',
-        formats: paperReceiptFormats,
-        modules: {toolbar: false, table: true},
-        readOnly: true,
-      });
-      setPaperReceiptContents(viewer, operations);
-      viewer.root.scrollTop = 0;
-      if (revision) this.pendingReceipt = {url, revision};
+      const {operations, documentOperations = [], revision} = await firstValueFrom(this.http.get<PaperReceiptDocument>(url));
+      const letter = this.letterViewer ??= this.createViewer(this.letterHost().nativeElement, paperReceiptFormats);
+      const document = this.documentViewer ??= this.createViewer(this.documentHost().nativeElement, paperReceiptDocumentFormats);
+      setPaperReceiptContents(letter, operations);
+      setPaperReceiptContents(document, documentOperations);
+      letter.root.scrollTop = 0;
+      document.root.scrollTop = 0;
       this.ready.set(true);
+      if (!this.hasContent(operations)) {
+        this.toast.error('Сопроводительное письмо пусто. Проверьте шаблон письма и поля доклада.');
+      } else if (!this.hasContent(documentOperations)) {
+        this.toast.error('Документ пуст. Проверьте шаблон документа и поля доклада.');
+      } else if (revision) {
+        this.pendingReceipt.set({url, revision});
+      }
     } catch (error) {
       this.toast.error(error instanceof HttpErrorResponse && error.status === 404
-        ? 'Доклад больше недоступен.' : 'Не удалось сформировать документ.');
+        ? 'Доклад больше недоступен.' : 'Не удалось загрузить предпросмотр.');
     } finally {
       this.busy.set(false);
     }
   }
 
-  protected async printDocument(): Promise<void> {
-    const url = this.receiptUrl();
-    if (!url || this.busy() || this.sending() || this.printing()) return;
-
-    this.printing.set(true);
-    try {
-      const {operations} = await firstValueFrom(this.http.get<PaperReceiptDocument>(`${url}/document`));
-      const hasContent = operations.some(({insert}) =>
-        typeof insert === 'string' ? insert.trim() : insert && 'image' in insert);
-      if (!hasContent) {
-        this.toast.error('Документ пуст. Проверьте шаблон на вкладке «Документ».');
-        return;
-      }
-      await printPaperReceiptDocument(this.dialog().nativeElement, operations);
-    } catch (error) {
-      this.toast.error(error instanceof HttpErrorResponse && error.status === 404
-        ? 'Доклад больше недоступен.' : 'Не удалось подготовить PDF.');
-    } finally {
-      this.printing.set(false);
+  protected navigateTabs(event: KeyboardEvent, letterTab: HTMLButtonElement, documentTab: HTMLButtonElement): void {
+    let next: ReceiptTab;
+    switch (event.key) {
+      case 'Home': next = 'letter'; break;
+      case 'End': next = 'document'; break;
+      case 'ArrowLeft':
+      case 'ArrowRight': next = this.activeTab() === 'letter' ? 'document' : 'letter'; break;
+      default: return;
     }
+    event.preventDefault();
+    this.activeTab.set(next);
+    (next === 'letter' ? letterTab : documentTab).focus();
+  }
+
+  private createViewer(host: HTMLElement, formats: string[]): Quill {
+    return new Quill(host, {theme: 'snow', formats, modules: {toolbar: false, table: true}, readOnly: true});
+  }
+
+  private hasContent(operations: Op[]): boolean {
+    return operations.some(({insert}) => typeof insert === 'string'
+      ? Boolean(insert.trim())
+      : Boolean(insert && 'image' in insert));
   }
 
   protected async send(): Promise<void> {
-    if (!this.canSend() || !this.pendingReceipt || this.busy() || this.sending() || this.printing() || this.sent()) return;
+    const pending = this.pendingReceipt();
+    if (!this.canSend() || !pending || this.busy() || this.sending() || this.sent()) return;
 
-    const {url, revision} = this.pendingReceipt;
+    const {url, revision} = pending;
     this.sending.set(true);
     try {
       await firstValueFrom(this.http.post<void>(`${url}/send`, {revision}));

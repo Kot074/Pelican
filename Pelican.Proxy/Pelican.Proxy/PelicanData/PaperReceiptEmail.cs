@@ -17,15 +17,30 @@ internal static class PaperReceiptEmail
             : insert.TryGetProperty("image", out _);
     });
 
-    internal static MimeEntity CreateBody(JsonElement operations)
+    internal static MimeEntity CreateBody(JsonElement operations, byte[]? pdf = null)
     {
         var body = new BodyBuilder();
+        body.HtmlBody = RenderHtml(operations, body);
+        if (pdf is not null)
+            body.Attachments.Add("Прием доклада.pdf", pdf, new ContentType("application", "pdf"));
+        return body.ToMessageBody();
+    }
+
+    internal static string RenderDocument(JsonElement operations) => RenderHtml(operations, body: null);
+
+    private static string RenderHtml(JsonElement operations, BodyBuilder? body)
+    {
         var lines = ReadLines(operations, body).ToArray();
         var html = new StringBuilder("<div style=\"font-family:Arial,sans-serif;font-size:12pt\">");
         for (var index = 0; index < lines.Length;)
         {
             var line = lines[index];
-            if (line.Row is not null)
+            if (line.PageBreak)
+            {
+                html.Append("<div class=\"page-break\"></div>");
+                index++;
+            }
+            else if (line.Row is not null)
             {
                 var end = index + 1;
                 while (end < lines.Length && lines[end].Row is not null) end++;
@@ -48,11 +63,10 @@ internal static class PaperReceiptEmail
                 index++;
             }
         }
-        body.HtmlBody = html.Append("</div>").ToString();
-        return body.ToMessageBody();
+        return html.Append("</div>").ToString();
     }
 
-    private static IEnumerable<ReceiptLine> ReadLines(JsonElement operations, BodyBuilder body)
+    private static IEnumerable<ReceiptLine> ReadLines(JsonElement operations, BodyBuilder? body)
     {
         var line = new StringBuilder();
         foreach (var operation in operations.EnumerateArray())
@@ -63,6 +77,15 @@ internal static class PaperReceiptEmail
             {
                 if (insert.TryGetProperty("image", out var image) && PaperReceiptContent.IsSupportedOperation(operation))
                     line.Append(RenderImage(body, image.GetString()!, attributes));
+                else if (body is null && PaperReceiptContent.IsPageBreakOperation(operation))
+                {
+                    if (line.Length > 0)
+                    {
+                        yield return new ReceiptLine(line.ToString(), default);
+                        line.Clear();
+                    }
+                    yield return new ReceiptLine("", default, PageBreak: true);
+                }
                 continue;
             }
 
@@ -162,16 +185,21 @@ internal static class PaperReceiptEmail
         return value;
     }
 
-    private static string RenderImage(BodyBuilder body, string image, JsonElement attributes)
+    private static string RenderImage(BodyBuilder? body, string image, JsonElement attributes)
     {
-        var subtype = image[11..image.IndexOf(';')];
-        var data = Convert.FromBase64String(image[(image.IndexOf(',') + 1)..]);
-        var resource = body.LinkedResources.Add($"image-{body.LinkedResources.Count + 1}.{subtype}",
-            data, new ContentType("image", subtype));
-        resource.ContentId = MimeUtils.GenerateMessageId();
+        var source = image;
+        if (body is not null)
+        {
+            var subtype = image[11..image.IndexOf(';')];
+            var data = Convert.FromBase64String(image[(image.IndexOf(',') + 1)..]);
+            var resource = body.LinkedResources.Add($"image-{body.LinkedResources.Count + 1}.{subtype}",
+                data, new ContentType("image", subtype));
+            resource.ContentId = MimeUtils.GenerateMessageId();
+            source = $"cid:{resource.ContentId}";
+        }
 
         var alt = WebUtility.HtmlEncode(Attribute(attributes, "alt") ?? "");
-        return $"<img src=\"cid:{resource.ContentId}\" alt=\"{alt}\"{Dimension(attributes, "width")}{Dimension(attributes, "height")}" +
+        return $"<img src=\"{WebUtility.HtmlEncode(source)}\" alt=\"{alt}\"{Dimension(attributes, "width")}{Dimension(attributes, "height")}" +
             " style=\"max-width:100%\">";
     }
 
@@ -188,7 +216,7 @@ internal static class PaperReceiptEmail
         attributes.ValueKind == JsonValueKind.Object && attributes.TryGetProperty(name, out var value) &&
         value.ValueKind == JsonValueKind.True;
 
-    private sealed record ReceiptLine(string Content, JsonElement Attributes)
+    private sealed record ReceiptLine(string Content, JsonElement Attributes, bool PageBreak = false)
     {
         internal string? Row => Attribute(Attributes, "table");
         internal int? ColumnWidth => CellDimension("tableColumnWidth");

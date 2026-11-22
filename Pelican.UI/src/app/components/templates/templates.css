@@ -57,12 +57,6 @@ app-templates {
 }
 
 .templates__editor .paper-receipt__page-break {
-  margin-block: .5rem;
-  padding-block: .25rem;
-  border-block: 1px dashed #aeb9c4;
-  color: #4e5d6b;
-  font: .85rem system-ui, sans-serif;
-  text-align: center;
   cursor: pointer;
 }
 

@@ -53,20 +53,21 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         var receipt = await PrepareReceipt(id, paperId, cancellationToken);
         return receipt is null
             ? NotFound()
-            : Ok(new PaperReceiptTemplateDocument(receipt.Operations, Revision: receipt.Revision));
+            : Ok(new PaperReceiptTemplateDocument(receipt.Letter, Revision: receipt.Revision,
+                DocumentOperations: receipt.Document));
     }
 
     [HttpGet("{id:guid}/papers/{paperId:guid}/receipt/document")]
     public async Task<IActionResult> GenerateDocument(Guid id, Guid paperId, CancellationToken cancellationToken)
     {
-        var receipt = await PrepareReceipt(id, paperId, cancellationToken, forDocument: true);
-        return receipt is null ? NotFound() : Ok(new PaperReceiptTemplateDocument(receipt.Operations));
+        var receipt = await PrepareReceipt(id, paperId, cancellationToken);
+        return receipt is null ? NotFound() : Ok(new PaperReceiptTemplateDocument(receipt.Document));
     }
 
     [HttpPost("{id:guid}/papers/{paperId:guid}/receipt/send")]
     [RequestSizeLimit(4 * 1024)]
     public async Task<IActionResult> Send(Guid id, Guid paperId, PaperReceiptSendRequest request,
-        [FromServices] IEmailSender sender, CancellationToken cancellationToken)
+        [FromServices] IEmailSender sender, [FromServices] IPaperReceiptPdf pdf, CancellationToken cancellationToken)
     {
         if (!User.IsInRole("Admin")) return StatusCode(403);
 
@@ -74,8 +75,10 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         if (receipt is null) return NotFound();
         if (request.Revision != receipt.Revision)
             return Conflict(new { message = "Данные изменились. Закройте окно и откройте предпросмотр заново." });
-        if (!PaperReceiptEmail.HasContent(receipt.Operations))
+        if (!PaperReceiptEmail.HasContent(receipt.Letter))
             return UnprocessableEntity(new { message = "Сопроводительное письмо пусто." });
+        if (!PaperReceiptEmail.HasContent(receipt.Document))
+            return UnprocessableEntity(new { message = "Документ пуст." });
 
         var recipient = await database.Set<ConsumerEntity>().AsNoTracking()
             .Where(author => author.Id == receipt.AuthorId)
@@ -87,18 +90,22 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
 
         try
         {
-            await sender.SendAsync(recipient, "Прием доклада", PaperReceiptEmail.CreateBody(receipt.Operations),
-                cancellationToken);
+            var attachment = await pdf.CreateAsync(receipt.Document, cancellationToken);
+            var body = PaperReceiptEmail.CreateBody(receipt.Letter, attachment);
+            await sender.SendAsync(recipient, "Прием доклада", body, cancellationToken);
             return NoContent();
         }
         catch (EmailDeliveryException error)
         {
             return UnprocessableEntity(new { message = error.Message });
         }
+        catch (PaperReceiptPdfException)
+        {
+            return UnprocessableEntity(new { message = "Не удалось сформировать PDF для вложения." });
+        }
     }
 
-    private async Task<PreparedReceipt?> PrepareReceipt(Guid id, Guid paperId, CancellationToken cancellationToken,
-        bool forDocument = false)
+    private async Task<PreparedReceipt?> PrepareReceipt(Guid id, Guid paperId, CancellationToken cancellationToken)
     {
         var source = await (from paper in database.Set<ConferencePaper>().AsNoTracking()
                             join conference in database.Set<ConferenceEntity>().AsNoTracking()
@@ -109,18 +116,16 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         if (source is null) return null;
 
         var template = await LoadTemplate(cancellationToken);
-        var operations = ParseOperations(forDocument ? template.DocumentOperations ?? "[]" : template.Operations);
+        var letter = ParseOperations(template.Operations);
+        var document = ParseOperations(template.DocumentOperations ?? "[]");
         var fields = await PaperReceiptFields.Resolve(database, source.Paper, source.Conference,
-            PaperReceiptContent.UsesField(operations, "coauthors"), cancellationToken);
-        var rendered = PaperReceiptContent.Render(operations, fields);
-        var revision = forDocument ? null : ComputeRevision(id, paperId, source.Paper.AuthorId, rendered);
-        return new PreparedReceipt(source.Paper.AuthorId, rendered, revision);
-    }
-
-    private static string ComputeRevision(Guid conferenceId, Guid paperId, Guid authorId, JsonElement operations)
-    {
-        var revisionInput = $"{conferenceId:N}{paperId:N}{authorId:N}{operations.GetRawText()}";
-        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(revisionInput)));
+            PaperReceiptContent.UsesField(letter, "coauthors") || PaperReceiptContent.UsesField(document, "coauthors"),
+            cancellationToken);
+        var renderedLetter = PaperReceiptContent.Render(letter, fields);
+        var renderedDocument = PaperReceiptContent.Render(document, fields);
+        var revisionInput = $"{id:N}{paperId:N}{source.Paper.AuthorId:N}\n{renderedLetter.GetRawText()}\n{renderedDocument.GetRawText()}";
+        var revision = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(revisionInput)));
+        return new PreparedReceipt(source.Paper.AuthorId, renderedLetter, renderedDocument, revision);
     }
 
     private Task<PaperReceiptTemplate> LoadTemplate(CancellationToken cancellationToken) =>
@@ -135,7 +140,7 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         operations.EnumerateArray().All(operation => PaperReceiptContent.IsSupportedOperation(operation) ||
             (allowPageBreaks && PaperReceiptContent.IsPageBreakOperation(operation)));
 
-    private sealed record PreparedReceipt(Guid AuthorId, JsonElement Operations, string? Revision);
+    private sealed record PreparedReceipt(Guid AuthorId, JsonElement Letter, JsonElement Document, string Revision);
 }
 
 public sealed record PaperReceiptTemplateDocument(JsonElement Operations = default,

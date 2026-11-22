@@ -4,6 +4,15 @@
 .ql-font-verdana { font-family: Verdana, sans-serif; }
 .ql-font-courier { font-family: 'Courier New', Courier, monospace; }
 
+.ql-editor .paper-receipt__page-break {
+  margin-block: .5rem;
+  padding-block: .25rem;
+  border-block: 1px dashed #aeb9c4;
+  color: #4e5d6b;
+  font: .85rem system-ui, sans-serif;
+  text-align: center;
+}
+
 .ql-editor td.ql-table-border-dashed { border-style: dashed; }
 .ql-editor td.ql-table-border-dotted { border-style: dotted; }
 .ql-editor td.ql-table-border-transparent { border-color: transparent; }

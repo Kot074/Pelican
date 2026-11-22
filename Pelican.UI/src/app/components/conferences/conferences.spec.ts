@@ -286,7 +286,7 @@ describe('Conferences', () => {
     http.expectOne({method: 'GET', url}).flush({revision, operations: [
       {insert: 'Биология <пример>', attributes: {bold: true, font: 'times'}}, {insert: '\n', attributes: {table: 'row-1'}},
       {insert: {image: 'data:image/png;base64,iVBORw0KGgo='}, attributes: {width: '240'}}, {insert: '\n'},
-    ]});
+    ], documentOperations: [{insert: 'Первая страница\n'}, {insert: {pageBreak: true}}, {insert: 'Вторая страница\n'}]});
     await fixture.whenStable();
     fixture.detectChanges();
 
@@ -296,6 +296,17 @@ describe('Conferences', () => {
     expect(receipt.querySelector('table td .ql-font-times')?.textContent).toBe('Биология <пример>');
     expect(receipt.querySelector('.ql-editor img')?.getAttribute('width')).toBe('240');
     expect(receipt.querySelector('пример')).toBeNull();
+    const letterPanel = receipt.querySelector<HTMLElement>('#paper-receipt-panel-letter')!;
+    const documentPanel = receipt.querySelector<HTMLElement>('#paper-receipt-panel-document')!;
+    expect(letterPanel.hidden).toBe(false);
+    expect(documentPanel.hidden).toBe(true);
+    expect(buttonIn(receipt, 'Сохранить PDF')).toBeUndefined();
+    buttonIn(receipt, 'Документ').click();
+    fixture.detectChanges();
+    expect(letterPanel.hidden).toBe(true);
+    expect(documentPanel.hidden).toBe(false);
+    expect(documentPanel.querySelector('.ql-editor')?.getAttribute('contenteditable')).toBe('false');
+    expect(documentPanel.querySelector('.ql-editor')?.textContent).toBe('Первая страницаРазрыв страницыВторая страница');
     const send = buttonIn(receipt, 'Отправить');
     expect(send.disabled).toBe(false);
     http.expectNone({method: 'POST', url: url + '/send'});
@@ -327,6 +338,18 @@ describe('Conferences', () => {
     fixture.detectChanges();
     expect(receipt.querySelector('app-toast-container .toast-error .toast-message')?.textContent)
       .toContain('Сопроводительное письмо пусто.');
+    expect(send.disabled).toBe(true);
+    expect(letterPanel.hidden).toBe(false);
+    expect(buttonIn(receipt, 'Документ').getAttribute('aria-selected')).toBe('false');
+
+    receipt.open = false;
+    buttonIn(actions, 'Уведомить').click();
+    http.expectOne({method: 'GET', url}).flush({revision, operations: [{insert: 'Письмо\n'}], documentOperations: []});
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(letterPanel.textContent).toContain('Письмо');
+    expect(documentPanel.textContent).not.toContain('Вторая страница');
+    expect(receipt.querySelector('app-toast-container .toast-error .toast-message')?.textContent).toContain('Документ пуст.');
     expect(send.disabled).toBe(true);
   });
 

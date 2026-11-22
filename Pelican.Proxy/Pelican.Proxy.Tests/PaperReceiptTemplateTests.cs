@@ -147,6 +147,7 @@ public sealed class PaperReceiptTemplateTests
         var result = Assert.IsType<OkObjectResult>(await viewer.Generate(conference.Id, paper.Id, ct));
         var document = Assert.IsType<PaperReceiptTemplateDocument>(result.Value);
         Assert.Null(document.Fields);
+        Assert.True(JsonElement.DeepEquals(expectedPdf, document.DocumentOperations!.Value));
         var expected = JsonSerializer.Deserialize<JsonElement>($$$"""
             [ {"insert":"Исследование <A>","attributes":{"bold":true,"font":"times","size":"18pt","color":"#1234ab"}},
               {"insert":"\n","attributes":{"table":"row-001","tableBorder":"transparent","tableColumnWidth":"180px","tableRowHeight":"60px","tableAlignment":"center","align":"right"}}, {"insert":"Иванова Анна"},
@@ -161,14 +162,39 @@ public sealed class PaperReceiptTemplateTests
         Assert.True(JsonElement.DeepEquals(pdfOperations, reloaded.DocumentOperations!.Value));
 
         var smtp = new CapturingSender();
+        var renderer = new CapturingPdfRenderer();
         var send = new PaperReceiptSendRequest(document.Revision!);
-        Assert.Equal(403, Assert.IsType<StatusCodeResult>(await viewer.Send(conference.Id, paper.Id, send, smtp, ct)).StatusCode);
-        Assert.IsType<ConflictObjectResult>(await editor.Send(conference.Id, paper.Id, new(new string('0', 64)), smtp, ct));
+        Assert.Equal(403, Assert.IsType<StatusCodeResult>(await viewer.Send(conference.Id, paper.Id, send, smtp, renderer, ct)).StatusCode);
+        Assert.IsType<ConflictObjectResult>(await editor.Send(conference.Id, paper.Id, new(new string('0', 64)), smtp, renderer, ct));
+
+        Assert.IsType<NoContentResult>(await editor.Save(new(DocumentOperations: JsonSerializer.Deserialize<JsonElement>("[]")), ct));
+        Assert.IsType<ConflictObjectResult>(await editor.Send(conference.Id, paper.Id, send, smtp, renderer, ct));
+        var emptyPreview = Assert.IsType<PaperReceiptTemplateDocument>(
+            Assert.IsType<OkObjectResult>(await editor.Generate(conference.Id, paper.Id, ct)).Value);
+        Assert.IsType<UnprocessableEntityObjectResult>(
+            await editor.Send(conference.Id, paper.Id, new(emptyPreview.Revision!), smtp, renderer, ct));
+        Assert.Null(renderer.Operations);
+        Assert.IsType<NoContentResult>(await editor.Save(pdfUpdate, ct));
+        renderer.Fail = true;
+        Assert.IsType<UnprocessableEntityObjectResult>(await editor.Send(conference.Id, paper.Id, send, smtp, renderer, ct));
         Assert.Null(smtp.Body);
-        Assert.IsType<NoContentResult>(await editor.Send(conference.Id, paper.Id, send, smtp, ct));
+        renderer.Fail = false;
+        Assert.IsType<NoContentResult>(await editor.Send(conference.Id, paper.Id, send, smtp, renderer, ct));
+        Assert.True(JsonElement.DeepEquals(expectedPdf, renderer.Operations!.Value));
         Assert.Equal("author@example.com", smtp.Recipient);
-        var related = Assert.IsType<MultipartRelated>(smtp.Body);
+        var mixed = Assert.IsType<Multipart>(smtp.Body);
+        Assert.Equal("mixed", mixed.ContentType.MediaSubtype);
+        Assert.Equal(2, mixed.Count);
+        var attachment = Assert.IsType<MimePart>(mixed[1]);
+        Assert.Equal("application/pdf", attachment.ContentType.MimeType);
+        Assert.Equal("Прием доклада.pdf", attachment.FileName);
+        Assert.True(attachment.IsAttachment);
+        using var decoded = new MemoryStream();
+        Assert.IsAssignableFrom<IMimeContent>(attachment.Content).DecodeTo(decoded);
+        Assert.Equal(CapturingPdfRenderer.Bytes, decoded.ToArray());
+        var related = Assert.IsType<MultipartRelated>(mixed[0]);
         var html = Assert.IsType<TextPart>(related.Root).Text;
+        Assert.DoesNotContain("Подтверждение", html);
         Assert.Contains("<table ", html);
         Assert.Contains("border-collapse:separate;border-spacing:0", html);
         Assert.Contains("border:1px solid transparent;width:180px;", html);
@@ -187,13 +213,41 @@ public sealed class PaperReceiptTemplateTests
         smtp = new CapturingSender();
         author.Email = "";
         await database.SaveChangesAsync();
-        Assert.IsType<UnprocessableEntityObjectResult>(await editor.Send(conference.Id, paper.Id, send, smtp, ct));
+        Assert.IsType<UnprocessableEntityObjectResult>(await editor.Send(conference.Id, paper.Id, send, smtp, renderer, ct));
         Assert.Null(smtp.Body);
 
         paper.AuthorId = coauthor.Id;
         await database.SaveChangesAsync();
-        Assert.IsType<ConflictObjectResult>(await editor.Send(conference.Id, paper.Id, send, smtp, ct));
+        Assert.IsType<ConflictObjectResult>(await editor.Send(conference.Id, paper.Id, send, smtp, renderer, ct));
         Assert.Null(smtp.Body);
+    }
+
+    [Fact]
+    public void GeneratesPrintableHtmlWithPageBreaksAndSelfContainedImages()
+    {
+        var operations = JsonSerializer.Deserialize<JsonElement>($$$"""
+            [{"insert":"Страница 1 <текст>\n"},{"insert":{"pageBreak":true}},
+             {"insert":{"image":"{{{Pixel}}}"}},{"insert":"Страница 2\n"}]
+            """);
+        var html = PaperReceiptPdf.CreateHtml(operations);
+        Assert.Contains("Страница 1 &lt;текст&gt;</p><div class=\"page-break\"></div><p", html);
+        Assert.Contains("break-after: page", html);
+        Assert.Contains($"src=\"{Pixel}\"", html);
+        Assert.Contains("Страница 2", html);
+    }
+
+    private sealed class CapturingPdfRenderer : IPaperReceiptPdf
+    {
+        internal static readonly byte[] Bytes = "%PDF-1.7\n"u8.ToArray();
+        internal JsonElement? Operations { get; private set; }
+        internal bool Fail { get; set; }
+
+        public Task<byte[]> CreateAsync(JsonElement operations, CancellationToken cancellationToken)
+        {
+            if (Fail) throw new PaperReceiptPdfException(new InvalidOperationException());
+            Operations = operations;
+            return Task.FromResult(Bytes);
+        }
     }
 
     [Fact]
