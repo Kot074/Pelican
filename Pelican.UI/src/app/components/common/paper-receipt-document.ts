@@ -2,6 +2,7 @@ import Quill, {Parchment, type Op} from 'quill';
 import Embed from 'quill/blots/embed.js';
 import {ColorAttributor} from 'quill/formats/color.js';
 import Image from 'quill/formats/image.js';
+import {TableContainer} from 'quill/formats/table.js';
 
 export interface PaperReceiptField {
   key: string;
@@ -116,12 +117,44 @@ class PaperReceiptCellDimension extends Parchment.Attributor {
   }
 }
 
-Quill.register(new PaperReceiptCellDimension('tableColumnWidth', 'data-column-width', 'width'));
+const columnWidthAttribute = 'data-column-width';
+Quill.register(new PaperReceiptCellDimension('tableColumnWidth', columnWidthAttribute, 'width'));
 Quill.register(new PaperReceiptCellDimension('tableRowHeight', 'data-row-height', 'height'));
+
+class PaperReceiptTable extends TableContainer {
+  override optimize(context: Record<string, unknown>): void {
+    super.optimize(context);
+
+    const table = this.domNode as HTMLTableElement;
+    const columns = Array.from(table.rows[0]?.cells ?? []);
+    let automaticColumns = 0;
+    let explicitWidth = 0;
+    for (const cell of columns) {
+      const width = cell.getAttribute(columnWidthAttribute);
+      if (width) explicitWidth += Number(width.slice(0, -2));
+      else automaticColumns++;
+    }
+
+    // Fixed table layout keeps automatic columns at their original share of the editor.
+    // The collapsed outer borders take one pixel of the table's width.
+    const automaticWidth = explicitWidth ? `calc((100cqi - 1px) / ${columns.length})` : '';
+    const tableWidth = explicitWidth
+      ? `calc(${explicitWidth + 1}px + (100cqi - 1px) * ${automaticColumns} / ${columns.length})` : '';
+    for (const [property, value] of [
+      ['--receipt-auto-column-width', automaticWidth],
+      ['--receipt-table-width', tableWidth],
+    ]) {
+      // Quill observes styles, so writing the same value here would retrigger optimization.
+      if (table.style.getPropertyValue(property) !== value) table.style.setProperty(property, value);
+    }
+  }
+}
+
+Quill.register('formats/table-container', PaperReceiptTable, true);
 
 export const paperReceiptFormats = [
   'bold', 'italic', 'underline', 'font', 'size', 'color', 'list', 'align', 'link', 'table', 'tableBorder', 'image', 'paperField',
-  'tableColumnWidth', 'tableRowHeight',
+  'table-container', 'tableColumnWidth', 'tableRowHeight',
 ];
 
 export const paperReceiptImageTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];

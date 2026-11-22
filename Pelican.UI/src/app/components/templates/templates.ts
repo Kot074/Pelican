@@ -161,6 +161,7 @@ export class Templates {
     const [, row, cell] = table.getTable(range);
     if (!row || !cell) return;
     if (action === 'tableColumnWidth' || action === 'tableRowHeight') {
+      if (target) editor.setSelection(range, Quill.sources.SILENT);
       this.openTableSize(action, range, cell);
       return;
     }

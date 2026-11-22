@@ -298,6 +298,7 @@ describe('Administration navigation', () => {
     const editor = Quill.find(receipt.querySelector('.templates__editor')!) as Quill;
     vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
     const cells = () => Array.from(editor.root.querySelectorAll('td'));
+    const tableWidth = () => editor.root.querySelector('table')!.style.getPropertyValue('--receipt-table-width');
     const rightClickCell = (index: number) => {
       expect(cells()[index].dispatchEvent(new MouseEvent('contextmenu', {button: 2, bubbles: true, cancelable: true}))).toBe(false);
     };
@@ -316,6 +317,7 @@ describe('Administration navigation', () => {
     expect(sizing.querySelector('h2')?.textContent).toBe('Ширина столбца');
     apply(180);
     expect(cells().map(cell => cell.style.width)).toEqual(['', '180px', '', '180px']);
+    expect(tableWidth()).toBe('calc(181px + (100cqi - 1px) * 1 / 2)');
 
     editor.setSelection(0, Quill.sources.SILENT);
     harness.detectChanges();
@@ -343,12 +345,14 @@ describe('Administration navigation', () => {
     await harness.fixture.whenStable();
     expect(cells()[2].style.width).toBe('180px');
     expect(cells()[2].style.height).toBe('60px');
+    expect(tableWidth()).toBe('calc(181px + (100cqi - 1px) * 2 / 3)');
     rightClickCell(5);
     menuAction('Изменить ширину столбца');
     expect(size.valueAsNumber).toBe(180);
     Array.from(sizing.querySelectorAll('button')).find(button => button.textContent.trim() === 'Автоматически')!.click();
     expect(cells().every(cell => !cell.style.width)).toBe(true);
     expect(cells()[2].style.height).toBe('60px');
+    expect(tableWidth()).toBe('');
   });
 
   it('copies, cuts and pastes the selection through the editor context menu', async () => {
