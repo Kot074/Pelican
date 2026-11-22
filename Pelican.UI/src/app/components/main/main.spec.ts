@@ -157,7 +157,7 @@ describe('Administration navigation', () => {
     TestBed.inject(HttpTestingController).expectOne({method: 'GET', url: templateUrl}).flush({operations: []});
     await harness.fixture.whenStable();
     expect(dialog.open).toBe(true);
-    expect(dialog.querySelector('h2')?.textContent).toBe('Прием доклада');
+    expect(dialog.querySelector('h2')?.textContent).toBe('Шаблоны уведомления о приеме доклада');
     expect(dialog.querySelector('[aria-label="Текст шаблона"]')?.getAttribute('contenteditable')).toBe('true');
     expect(dialog.querySelector('button[aria-label="Жирный"] svg')).toBeTruthy();
   });

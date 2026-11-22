@@ -26,16 +26,16 @@ internal static class PaperReceiptFields
         (new("noPrintedCopy", "Печатный вариант не требуется"), value => value.Details.NoPrintedCopy ? "Да" : "Нет"),
         (new("pageCost", "Стоимость страниц"), value => Money(value.Amounts.PageCost)),
         (new("total", "Итого"), value => Money(value.Amounts.Total)),
-        Cost("payment2", "Тариф за страницу"),
-        Cost("certificate", "Справка"),
-        Cost("diploma", "Диплом"),
-        Cost("shipping", "Пересылка"),
-        Cost("program", "Программа"),
-        Cost("digital", "Электронная версия"),
-        Cost("contest", "Участие в конкурсах"),
-        Cost("coauthorParticipation", "Участие соавторов"),
-        Cost("medal", "Медаль"),
-        Cost("agreement", "Аннотация/договор"),
+        Cost("payment2", "за страницу"),
+        Cost("certificate", "справки"),
+        Cost("diploma", "диплома"),
+        Cost("shipping", "пересылки"),
+        Cost("program", "программы"),
+        Cost("digital", "электронной версии"),
+        Cost("contest", "участия в конкурсах"),
+        Cost("coauthorParticipation", "участия соавторов"),
+        Cost("medal", "медали"),
+        Cost("agreement", "аннотации/договора"),
         Cost("sms", "СМС")
     ];
 
@@ -71,8 +71,8 @@ internal static class PaperReceiptFields
         return string.Join(", ", coauthors.Where(names.ContainsKey).Select(id => names[id]));
     }
 
-    private static (PaperReceiptField, Func<Values, string>) Cost(string key, string label) =>
-        (new(key, label), value => Money(value.Details.Costs.GetValueOrDefault(key)));
+    private static (PaperReceiptField, Func<Values, string>) Cost(string key, string labelSuffix) =>
+        (new(key, $"Стоимость {labelSuffix}"), value => Money(value.Details.Costs.GetValueOrDefault(key)));
 
     private static string Date(DateTime? value) => value?.ToString("dd.MM.yyyy", Russian) ?? "";
 

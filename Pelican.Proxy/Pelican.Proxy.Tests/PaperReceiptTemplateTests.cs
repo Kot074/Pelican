@@ -15,6 +15,24 @@ public sealed class PaperReceiptTemplateTests
 {
     private const string Pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR5sAAAAASUVORK5CYII=";
 
+    [Theory]
+    [InlineData("payment2")]
+    [InlineData("certificate")]
+    [InlineData("diploma")]
+    [InlineData("shipping")]
+    [InlineData("program")]
+    [InlineData("digital")]
+    [InlineData("contest")]
+    [InlineData("coauthorParticipation")]
+    [InlineData("medal")]
+    [InlineData("agreement")]
+    [InlineData("sms")]
+    public void CostFieldLabelsStartWithCost(string key)
+    {
+        var field = Assert.Single(PaperReceiptFields.Catalog, field => field.Key == key);
+        Assert.StartsWith("Стоимость ", field.Label, StringComparison.Ordinal);
+    }
+
     [Fact]
     public async Task TemplateIsSharedBetweenAdministratorsAndRequiresAdmin()
     {
