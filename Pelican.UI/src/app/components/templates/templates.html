@@ -155,7 +155,8 @@
     </fieldset>
   }
   <div #receiptEditor class="templates__editor" [hidden]="!ready()" (click)="selectEmbed($event)"
-       (pointerdown)="beginPointerSelection($event)" (keyup)="cellSelectionKeyup($event)"
+       (pointerdown)="beginPointerSelection($event)" (pointermove)="trackPointerSelection($event)"
+       (pointerleave)="trackPointerSelection($event)" (keyup)="cellSelectionKeyup($event)"
        (contextmenu)="openEditorMenu($event, editorMenu)"
        (dblclick)="openImageSizeOnDoubleClick($event, imageSizeDialog, widthInput, heightInput)"></div>
   <div #editorMenu popover="auto" class="templates__context-menu" role="group" aria-label="Действия редактора"

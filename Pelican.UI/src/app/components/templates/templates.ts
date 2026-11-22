@@ -1,7 +1,7 @@
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {ChangeDetectorRef, Component, computed, ElementRef, inject, signal, viewChild, ViewEncapsulation} from '@angular/core';
 import Quill, {Delta, type Op, type Range} from 'quill';
-import type {TableCell, TableContainer, TableRow} from 'quill/formats/table.js';
+import {TableCell, type TableContainer, type TableRow} from 'quill/formats/table.js';
 import type Clipboard from 'quill/modules/clipboard.js';
 import {deleteRange} from 'quill/modules/keyboard.js';
 import type Table from 'quill/modules/table.js';
@@ -45,6 +45,11 @@ interface CellSelection {
   columns: number;
   caret?: number;
 }
+interface CellSelectionPointer {
+  id: number;
+  anchor?: TableCell;
+  focus?: TableCell;
+}
 
 @Component({
   selector: 'app-templates',
@@ -65,7 +70,7 @@ export class Templates {
   private readonly endpoint = '/conferencesApi/conferences/templates/paper-receipt';
   private editor?: Quill;
   private cellSelection?: CellSelection;
-  private selectionPointer?: number;
+  private selectionPointer?: CellSelectionPointer;
   private extendingSelectionWithShift = false;
   private drafts: Record<TemplateTab, TemplateDraft> = {letter: {operations: []}, document: {operations: []}};
   protected readonly activeTab = signal<TemplateTab>('letter');
@@ -360,13 +365,16 @@ export class Templates {
     const [firstTable, , first] = table.getTable(range);
     const [lastTable, , last] = table.getTable({index: range.index + range.length, length: 0});
     if (!first || !last || firstTable !== lastTable || first === last) return;
+    return this.getCellRectangle(first, last);
+  }
 
+  private getCellRectangle(first: TableCell, last: TableCell): CellSelection {
     const firstNode = first.domNode as HTMLTableCellElement;
     const lastNode = last.domNode as HTMLTableCellElement;
     let left = Math.min(first.cellOffset(), last.cellOffset());
     let right = Math.max(first.cellOffset() + firstNode.colSpan, last.cellOffset() + lastNode.colSpan);
-    let top = first.rowOffset();
-    let bottom = Math.max(top + firstNode.rowSpan, last.rowOffset() + lastNode.rowSpan);
+    let top = Math.min(first.rowOffset(), last.rowOffset());
+    let bottom = Math.max(first.rowOffset() + firstNode.rowSpan, last.rowOffset() + lastNode.rowSpan);
     const tableRows: TableRow[] = (first.table() as TableContainer).rows();
     const grid = tableRows.map(row => row.children.map(cell => cell));
     const spans = grid.flatMap((cells, y) => cells.flatMap((cell, x) => {
@@ -430,13 +438,41 @@ export class Templates {
   protected beginPointerSelection(event: PointerEvent): void {
     if (event.button !== 0 || !(event.target instanceof Node) || !this.editor?.root.contains(event.target)) return;
     this.clearCellSelection();
-    this.selectionPointer = event.pointerId;
+    const anchor = event.pointerType === 'touch' ? undefined : this.cellAtPointer(event);
+    this.selectionPointer = {id: event.pointerId, anchor, focus: anchor};
+  }
+
+  protected trackPointerSelection(event: PointerEvent): void {
+    const pointer = this.selectionPointer;
+    if (!pointer?.anchor || pointer.id !== event.pointerId) return;
+    const focus = this.cellAtPointer(event);
+    if (pointer.focus === focus) return;
+    pointer.focus = focus;
+    this.updateNativeCellSelection();
   }
 
   protected finishPointerSelection(event: PointerEvent): void {
-    if (this.selectionPointer === undefined || event.pointerId !== this.selectionPointer) return;
+    const pointer = this.selectionPointer;
+    const editor = this.editor;
+    if (!pointer || pointer.id !== event.pointerId || !editor) return;
+    pointer.focus = this.cellAtPointer(event);
+    const handled = this.updatePointerCells();
     this.selectionPointer = undefined;
-    this.updateNativeCellSelection();
+    if (handled) this.collapseCellSelection(editor);
+    else this.updateNativeCellSelection();
+  }
+
+  private cellAtPointer(event: PointerEvent): TableCell | undefined {
+    const node = event.target instanceof Element ? event.target.closest('td') : null;
+    const blot = node && Quill.find(node);
+    return blot instanceof TableCell ? blot : undefined;
+  }
+
+  private updatePointerCells(): boolean {
+    const {anchor, focus} = this.selectionPointer ?? {};
+    if (!anchor || !focus || anchor.table() !== focus.table()) return false;
+    this.setCellSelection(anchor === focus ? undefined : this.getCellRectangle(anchor, focus));
+    return true;
   }
 
   private cellSelectionKeydown(editor: Quill, event: KeyboardEvent): void {
@@ -464,6 +500,7 @@ export class Templates {
   protected updateNativeCellSelection(): void {
     const editor = this.editor;
     if (!editor || !this.ready() || this.busy()) return;
+    if (this.updatePointerCells()) return;
     const [range] = editor.selection.getRange();
     if (!range) {
       if (this.cellSelection?.caret === undefined) this.setCellSelection(undefined);
@@ -915,7 +952,9 @@ export class Templates {
     editor.root.addEventListener('keydown', event => this.cellSelectionKeydown(editor, event), {capture: true});
     editor.on('editor-change', (event, value, _previous, source) => {
       if (event === 'text-change') this.clearCellSelection();
-      if (event === 'selection-change' && value && 'index' in value) this.updateCellSelection(editor, value);
+      if (event === 'selection-change' && value && 'index' in value && !this.updatePointerCells()) {
+        this.updateCellSelection(editor, value);
+      }
       const range = event === 'selection-change' && value && 'index' in value ? value
         : event === 'text-change' && source === Quill.sources.USER ? editor.selection.lastRange : null;
       if (range) this.updateSelection(editor, range);

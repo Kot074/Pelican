@@ -594,7 +594,8 @@ describe('Administration navigation', () => {
 
     editor.root.focus();
     pointer(cells[4], 'pointerdown');
-    select(cells[4], cells[1]);
+    pointer(cells[1], 'pointermove');
+    select(cells[1], cells[1]);
     expect(selected()).toEqual(['Верхняя', 'Нижняя']);
     expect(editor.root.classList.contains('templates__surface--cells-selected')).toBe(true);
     pointer(cells[1], 'pointerup');
@@ -609,6 +610,7 @@ describe('Administration navigation', () => {
     expect(editor.root.classList.contains('templates__surface--cells-selected')).toBe(false);
 
     pointer(cells[1], 'pointerdown');
+    pointer(cells[4], 'pointermove');
     select(cells[1], cells[4]);
     pointer(cells[4], 'pointerup');
     const menu = receipt.querySelector<HTMLElement>('.templates__context-menu')!;
