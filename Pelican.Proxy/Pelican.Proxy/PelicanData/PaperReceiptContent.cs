@@ -14,7 +14,7 @@ internal static class PaperReceiptContent
         operation.EnumerateObject().All(property =>
             property.NameEquals("insert") ||
             (property.NameEquals("attributes") && property.Value.ValueKind == JsonValueKind.Object
-                && property.Value.EnumerateObject().All(IsSupportedAttribute))) &&
+                && property.Value.EnumerateObject().All(attribute => IsSupportedAttribute(attribute, insert, property.Value)))) &&
         (insert.ValueKind == JsonValueKind.String || IsSupportedEmbed(insert));
 
     internal static bool UsesField(JsonElement operations, string field) => operations.EnumerateArray()
@@ -43,7 +43,16 @@ internal static class PaperReceiptContent
         insert.ValueKind == JsonValueKind.Object && insert.TryGetProperty("paperField", out var field)
             && field.ValueKind == JsonValueKind.String ? field.GetString() : null;
 
-    private static bool IsSupportedAttribute(JsonProperty property) => property.Name switch
+    internal static int? TableDimension(JsonElement value)
+    {
+        if (value.ValueKind != JsonValueKind.String || value.GetString() is not { Length: >= 3 and <= 6 } text ||
+            text[0] == '0' || !text.EndsWith("px", StringComparison.Ordinal)) return null;
+
+        return int.TryParse(text.AsSpan(0, text.Length - 2), NumberStyles.None, CultureInfo.InvariantCulture,
+            out var size) && size is >= 1 and <= 4096 ? size : null;
+    }
+
+    private static bool IsSupportedAttribute(JsonProperty property, JsonElement insert, JsonElement attributes) => property.Name switch
     {
         "bold" or "italic" or "underline" => property.Value.ValueKind == JsonValueKind.True,
         "font" => property.Value.ValueKind == JsonValueKind.String
@@ -55,6 +64,10 @@ internal static class PaperReceiptContent
             && color[0] == '#' && uint.TryParse(color.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out _),
         "tableBorder" => property.Value.ValueKind == JsonValueKind.String
             && property.Value.GetString() is "dashed" or "dotted" or "transparent",
+        "tableColumnWidth" or "tableRowHeight" => insert.ValueKind == JsonValueKind.String
+            && insert.GetString() is { } text && text.Length > 0 && text.All(character => character == '\n')
+            && attributes.TryGetProperty("table", out var table) && table.ValueKind == JsonValueKind.String
+            && TableDimension(property.Value) is not null,
         "table" or "list" or "link" or "align" or "alt" => property.Value.ValueKind == JsonValueKind.String,
         "width" or "height" => property.Value.ValueKind is JsonValueKind.Number or JsonValueKind.String,
         "header" => property.Value.ValueKind == JsonValueKind.Number,

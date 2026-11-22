@@ -7,3 +7,5 @@
 .ql-editor td.ql-table-border-dashed { border-style: dashed; }
 .ql-editor td.ql-table-border-dotted { border-style: dotted; }
 .ql-editor td.ql-table-border-transparent { border-color: transparent; }
+.ql-editor table:has(td[data-column-width]) { table-layout: auto; width: auto; }
+.ql-editor td { overflow-wrap: anywhere; }

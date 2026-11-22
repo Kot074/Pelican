@@ -91,8 +91,37 @@ Quill.register(new Parchment.ClassAttributor('tableBorder', 'ql-table-border', {
   whitelist: paperReceiptTableBorders.map(border => border.value).filter(Boolean),
 }));
 
+export const paperReceiptTableDimensionLimit = 4096;
+
+class PaperReceiptCellDimension extends Parchment.Attributor {
+  constructor(name: string, attribute: string, private readonly property: 'width' | 'height') {
+    super(name, attribute, {scope: Parchment.Scope.BLOCK});
+  }
+
+  override canAdd(node: HTMLElement, value: unknown): boolean {
+    return node.tagName === 'TD' && typeof value === 'string' && /^[1-9]\d{0,3}px$/.test(value)
+      && Number(value.slice(0, -2)) <= paperReceiptTableDimensionLimit && super.canAdd(node, value);
+  }
+
+  override add(node: HTMLElement, value: string): boolean {
+    if (!super.add(node, value)) return false;
+
+    node.style[this.property] = value;
+    return true;
+  }
+
+  override remove(node: HTMLElement): void {
+    super.remove(node);
+    node.style.removeProperty(this.property);
+  }
+}
+
+Quill.register(new PaperReceiptCellDimension('tableColumnWidth', 'data-column-width', 'width'));
+Quill.register(new PaperReceiptCellDimension('tableRowHeight', 'data-row-height', 'height'));
+
 export const paperReceiptFormats = [
   'bold', 'italic', 'underline', 'font', 'size', 'color', 'list', 'align', 'link', 'table', 'tableBorder', 'image', 'paperField',
+  'tableColumnWidth', 'tableRowHeight',
 ];
 
 export const paperReceiptImageTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];

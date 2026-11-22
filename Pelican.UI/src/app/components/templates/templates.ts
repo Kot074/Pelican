@@ -1,13 +1,17 @@
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
-import {Component, inject, signal, ViewEncapsulation} from '@angular/core';
+import {ChangeDetectorRef, Component, ElementRef, inject, signal, viewChild, ViewEncapsulation} from '@angular/core';
 import Quill, {Delta, type Range} from 'quill';
+import type {TableCell, TableContainer} from 'quill/formats/table.js';
+import type Clipboard from 'quill/modules/clipboard.js';
+import {deleteRange} from 'quill/modules/keyboard.js';
 import type Table from 'quill/modules/table.js';
 import {firstValueFrom} from 'rxjs';
 import {
   isPaperReceiptImage, PaperField, paperReceiptDefaultFontSize, paperReceiptFonts, paperReceiptFontSizes, paperReceiptFormats,
   PaperReceiptImage, paperReceiptImageLimit, paperReceiptImageTypes, paperReceiptSizeLimit, paperReceiptTableBorders,
-  setPaperReceiptContents, type PaperReceiptDocument, type PaperReceiptField,
+  paperReceiptTableDimensionLimit, setPaperReceiptContents, type PaperReceiptDocument, type PaperReceiptField,
 } from '../common/paper-receipt-document';
+import {readTemplateClipboard, writeTemplateClipboard, type TemplateClipboard} from './templates-clipboard';
 
 const tableActions = {
   addRow: 'insertRowBelow', addColumn: 'insertColumnRight',
@@ -15,6 +19,13 @@ const tableActions = {
 } as const;
 
 interface ImageSize { width: number; height: number; }
+type TableDimension = 'tableColumnWidth' | 'tableRowHeight';
+type ClipboardAction = 'copy' | 'cut' | 'paste';
+interface EditorMenuContext {
+  range: Range;
+  cellRange?: Range;
+  imageRange?: Range;
+}
 
 @Component({
   selector: 'app-templates',
@@ -24,6 +35,9 @@ interface ImageSize { width: number; height: number; }
 })
 export class Templates {
   private readonly http = inject(HttpClient);
+  private readonly changeDetector = inject(ChangeDetectorRef);
+  private readonly tableSizeDialog = viewChild.required<ElementRef<HTMLDialogElement>>('tableSizeDialog');
+  private readonly tableSizeInput = viewChild.required<ElementRef<HTMLInputElement>>('tableSizeInput');
   private readonly endpoint = '/conferencesApi/conferences/templates/paper-receipt';
   private editor?: Quill;
   protected readonly busy = signal(false);
@@ -31,6 +45,18 @@ export class Templates {
   protected readonly error = signal('');
   protected readonly fields = signal<PaperReceiptField[]>([]);
   protected readonly inTable = signal(false);
+  protected readonly editorMenuContext = signal<EditorMenuContext | null>(null);
+  protected readonly tableSizing = signal<{dimension: TableDimension; range: Range} | null>(null);
+  protected readonly maxTableDimension = paperReceiptTableDimensionLimit;
+  protected readonly tableMenuActions = [
+    {value: 'addRow', label: 'Добавить строку'},
+    {value: 'addColumn', label: 'Добавить столбец'},
+    {value: 'deleteRow', label: 'Удалить строку'},
+    {value: 'deleteColumn', label: 'Удалить столбец'},
+    {value: 'deleteTable', label: 'Удалить таблицу'},
+    {value: 'tableColumnWidth', label: 'Изменить ширину столбца'},
+    {value: 'tableRowHeight', label: 'Изменить высоту строки'},
+  ] as const;
   protected readonly imageSelected = signal(false);
   protected readonly fonts = paperReceiptFonts;
   protected readonly fontSizes = paperReceiptFontSizes;
@@ -121,25 +147,206 @@ export class Templates {
   }
 
   protected editTable(select: HTMLSelectElement): void {
-    const action = select.value as keyof typeof tableActions;
+    const action = select.value;
     select.value = '';
+    this.runTableAction(action);
+  }
+
+  protected runTableAction(action: string, target?: Range): void {
     const editor = this.editor;
-    const range = editor?.getSelection(true);
-    if (!editor || !range || !Object.hasOwn(tableActions, action)) return;
+    const range = target ?? editor?.getSelection(true);
+    if (!editor || !range || this.busy()) return;
 
     const table = editor.getModule('table') as Table;
     const [, row, cell] = table.getTable(range);
     if (!row || !cell) return;
-    const container = cell.table();
+    if (action === 'tableColumnWidth' || action === 'tableRowHeight') {
+      this.openTableSize(action, range, cell);
+      return;
+    }
+    if (!Object.hasOwn(tableActions, action)) return;
+
+    const column = cell.cellOffset();
     const border = cell.formats()['tableBorder'];
     const removeLast = (action === 'deleteRow' && row.parent.children.length === 1)
       || (action === 'deleteColumn' && row.children.length === 1);
-    table[removeLast ? 'deleteTable' : tableActions[action]]();
-    if (border && (action === 'addRow' || action === 'addColumn')) {
-      editor.formatLine(editor.getIndex(container), container.length(), 'tableBorder', border, Quill.sources.USER);
+    editor.setSelection(range, Quill.sources.SILENT);
+    table[removeLast ? 'deleteTable' : tableActions[action as keyof typeof tableActions]]();
+    if (action === 'addRow' && row.next) {
+      this.formatCells(editor, row.next.children.map(newCell => newCell), (newCell) => ({
+        tableBorder: border,
+        tableColumnWidth: row.children.at(newCell.cellOffset())?.formats()['tableColumnWidth'],
+      }));
+    } else if (action === 'addColumn') {
+      const added = (cell.table() as TableContainer).cells(column + 1) as TableCell[];
+      this.formatCells(editor, added, newCell => ({
+        tableBorder: border,
+        tableRowHeight: newCell.row().children.at(column)?.formats()['tableRowHeight'],
+      }));
     }
     const selection = editor.getSelection();
     if (selection) this.updateSelection(editor, selection);
+  }
+
+  private openTableSize(dimension: TableDimension, range: Range, cell: TableCell): void {
+    const dialog = this.tableSizeDialog().nativeElement;
+    if (dialog.open) return;
+
+    const current = cell.formats()[dimension] as string | undefined;
+    const bounds = cell.domNode.getBoundingClientRect();
+    const size = current ? Number(current.slice(0, -2)) : dimension === 'tableColumnWidth' ? bounds.width : bounds.height;
+    this.tableSizing.set({dimension, range});
+    this.changeDetector.detectChanges();
+    this.tableSizeInput().nativeElement.valueAsNumber = Math.max(1, Math.min(this.maxTableDimension, Math.round(size)));
+    dialog.showModal();
+    this.tableSizeInput().nativeElement.select();
+  }
+
+  protected applyTableSize(size?: number): void {
+    const editor = this.editor;
+    const sizing = this.tableSizing();
+    if (!editor || !sizing || (size !== undefined
+      && (!Number.isInteger(size) || size < 1 || size > this.maxTableDimension))) return;
+
+    const {dimension, range} = sizing;
+    const cell = (editor.getModule('table') as Table).getTable(range)[2];
+    if (!cell) return;
+    const cells = dimension === 'tableColumnWidth'
+      ? (cell.table() as TableContainer).cells(cell.cellOffset()) as TableCell[]
+      : cell.row().children.map(other => other);
+    editor.history.cutoff();
+    this.formatCells(editor, cells, () => ({[dimension]: size === undefined ? null : `${size}px`}));
+    editor.history.cutoff();
+    this.tableSizeDialog().nativeElement.close();
+    editor.setSelection(range, Quill.sources.SILENT);
+  }
+
+  private formatCells(editor: Quill, cells: TableCell[],
+                      formats: (cell: TableCell) => Record<string, string | null | undefined>): void {
+    const changes = new Delta();
+    let offset = 0;
+    for (const cell of cells) {
+      const attributes = Object.fromEntries(Object.entries(formats(cell)).filter(([, value]) => value !== undefined));
+      if (!Object.keys(attributes).length) continue;
+
+      const newline = editor.getIndex(cell) + cell.length() - 1;
+      changes.retain(newline - offset).retain(1, attributes);
+      offset = newline + 1;
+    }
+    if (changes.ops.length) editor.updateContents(changes, Quill.sources.USER);
+  }
+
+  protected openEditorMenu(event: MouseEvent, menu: HTMLElement): void {
+    const editor = this.editor;
+    if (!editor || !this.ready() || this.busy() || !(event.target instanceof Element)
+      || !editor.root.contains(event.target)) return;
+
+    event.preventDefault();
+    const selection = editor.getSelection() ?? editor.selection.savedRange;
+    const hasPoint = event.button === 2 || event.clientX !== 0 || event.clientY !== 0;
+    const [line] = editor.getLine(selection.index);
+    const target = hasPoint ? event.target : line?.domNode;
+    const cell = target instanceof Element ? target.closest('td') : null;
+    const cellBlot = cell && Quill.find(cell);
+    const cellRange = cellBlot && !(cellBlot instanceof Quill) ? {index: editor.getIndex(cellBlot), length: 0} : undefined;
+    const imageBlot = hasPoint
+      ? Quill.find(event.target.closest('img') ?? event.target)
+      : selection.length === 1 ? editor.scroll.descendants(PaperReceiptImage, selection.index, 1)[0] : undefined;
+    const imageRange = imageBlot instanceof PaperReceiptImage
+      ? {index: editor.getIndex(imageBlot), length: 1} : undefined;
+    const hit = hasPoint ? imageRange ?? this.rangeAtPoint(editor, event) ?? cellRange : undefined;
+    const range = hit && (!selection.length || hit.index < selection.index || hit.index >= selection.index + selection.length)
+      ? hit : selection;
+
+    this.editorMenuContext.set({range, cellRange, imageRange});
+    this.changeDetector.detectChanges();
+    menu.showPopover();
+    const bounds = hasPoint ? null : editor.getBounds(range.index, range.length);
+    const container = editor.container.getBoundingClientRect();
+    const x = hasPoint ? event.clientX : container.left + (bounds?.left ?? 0);
+    const y = hasPoint ? event.clientY : container.top + (bounds?.bottom ?? 0);
+    const menuBounds = menu.getBoundingClientRect();
+    menu.style.left = `${Math.max(4, Math.min(x, document.documentElement.clientWidth - menuBounds.width - 4))}px`;
+    menu.style.top = `${Math.max(4, Math.min(y, document.documentElement.clientHeight - menuBounds.height - 4))}px`;
+    menu.querySelector<HTMLButtonElement>('button:not(:disabled)')?.focus();
+  }
+
+  private rangeAtPoint(editor: Quill, event: MouseEvent): Range | undefined {
+    const caret = document.caretPositionFromPoint?.(event.clientX, event.clientY);
+    const native = document.createRange();
+    if (caret) {
+      native.setStart(caret.offsetNode, caret.offset);
+    } else {
+      const fallback = document.caretRangeFromPoint?.(event.clientX, event.clientY);
+      if (!fallback) return;
+      native.setStart(fallback.startContainer, fallback.startOffset);
+    }
+    native.collapse(true);
+    const normalized = editor.selection.normalizeNative(native);
+    return normalized ? editor.selection.normalizedToRange(normalized) : undefined;
+  }
+
+  protected editorMenuKeydown(event: KeyboardEvent, menu: HTMLElement): void {
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      event.stopPropagation();
+      const range = this.editorMenuContext()?.range;
+      menu.hidePopover();
+      if (range) this.editor?.setSelection(range, Quill.sources.SILENT);
+      return;
+    }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return;
+
+    event.preventDefault();
+    const items = Array.from(menu.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+    const index = items.findIndex(item => item === document.activeElement);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
+      : (index + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+    items[next]?.focus();
+  }
+
+  protected async runClipboardAction(action: ClipboardAction, menu: HTMLElement): Promise<void> {
+    const editor = this.editor;
+    const range = this.editorMenuContext()?.range;
+    if (!editor || !range || this.busy() || (action !== 'paste' && !range.length)) return;
+
+    menu.hidePopover();
+    this.error.set('');
+    editor.setSelection(range, Quill.sources.SILENT);
+    const clipboard = editor.getModule('clipboard') as Clipboard;
+    if (action !== 'paste' && document.execCommand?.(action)) return;
+
+    let paste: TemplateClipboard | undefined;
+    let written = false;
+    this.busy.set(true);
+    editor.disable();
+    try {
+      if (action === 'paste') {
+        paste = await readTemplateClipboard();
+      } else {
+        await writeTemplateClipboard(clipboard.onCopy(range, action === 'cut'));
+        written = true;
+      }
+    } catch {
+      this.error.set(action === 'paste'
+        ? 'Не удалось прочитать буфер обмена. Разрешите доступ или вставьте содержимое с клавиатуры.'
+        : 'Не удалось записать данные в буфер обмена.');
+    } finally {
+      editor.enable();
+      this.busy.set(false);
+    }
+
+    if (written && action === 'cut') deleteRange({quill: editor, range});
+    if (paste) this.pasteClipboard(editor, clipboard, range, paste);
+  }
+
+  private pasteClipboard(editor: Quill, clipboard: Clipboard, range: Range, {text, html, files}: TemplateClipboard): void {
+    const body = files.length && html ? new DOMParser().parseFromString(html, 'text/html').body : undefined;
+    if (files.length && (!body || (body.childElementCount === 1 && body.firstElementChild?.tagName === 'IMG'))) {
+      editor.uploader.upload(range, files);
+    } else if (html || text) {
+      clipboard.onPaste(range, {html, text});
+    }
   }
 
   protected setTableBorder(value: string): void {
@@ -187,9 +394,10 @@ export class Templates {
     this.openImageSize(dialog, width, height);
   }
 
-  protected openImageSize(dialog: HTMLDialogElement, widthInput: HTMLInputElement, heightInput: HTMLInputElement): void {
+  protected openImageSize(dialog: HTMLDialogElement, widthInput: HTMLInputElement, heightInput: HTMLInputElement,
+                          target?: Range): void {
     const editor = this.editor;
-    const range = editor?.getSelection(true);
+    const range = target ?? editor?.getSelection(true);
     const image = range?.length === 1 ? editor?.scroll.descendants(PaperReceiptImage, range.index, 1)[0]?.domNode : undefined;
     if (!range || !image || dialog.open) return;
 

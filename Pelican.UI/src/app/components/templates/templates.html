@@ -77,11 +77,9 @@
         <select #tableAction class="templates__insert" aria-label="Изменить таблицу" [disabled]="!inTable()"
                 (change)="editTable(tableAction)">
           <option value="" disabled selected>Изменить таблицу</option>
-          <option value="addRow">Добавить строку</option>
-          <option value="addColumn">Добавить столбец</option>
-          <option value="deleteRow">Удалить строку</option>
-          <option value="deleteColumn">Удалить столбец</option>
-          <option value="deleteTable">Удалить таблицу</option>
+            @for (action of tableMenuActions; track action.value) {
+              <option [value]="action.value">{{ action.label }}</option>
+            }
         </select>
         <label class="templates__table-border">
           Границы таблицы
@@ -100,7 +98,30 @@
     </fieldset>
   }
   <div #receiptEditor class="templates__editor" [hidden]="!ready()" (click)="selectEmbed($event)"
+       (contextmenu)="openEditorMenu($event, editorMenu)"
        (dblclick)="openImageSizeOnDoubleClick($event, imageSizeDialog, widthInput, heightInput)"></div>
+  <div #editorMenu popover="auto" class="templates__context-menu" role="group" aria-label="Действия редактора"
+       (keydown)="editorMenuKeydown($event, editorMenu)">
+    @let context = editorMenuContext();
+    <button type="button" [disabled]="!context?.range?.length" (click)="runClipboardAction('copy', editorMenu)">Копировать</button>
+    <button type="button" [disabled]="!context?.range?.length" (click)="runClipboardAction('cut', editorMenu)">Вырезать</button>
+    <button type="button" (click)="runClipboardAction('paste', editorMenu)">Вставить</button>
+    @if (context?.cellRange; as cellRange) {
+      <div class="templates__context-group" role="group" aria-label="Изменить таблицу">
+        @for (action of tableMenuActions; track action.value) {
+          <button type="button" (click)="editorMenu.hidePopover(); runTableAction(action.value, cellRange)">{{ action.label }}</button>
+        }
+      </div>
+    }
+    @if (context?.imageRange; as imageRange) {
+      <div class="templates__context-group">
+        <button type="button" aria-haspopup="dialog"
+                (click)="editorMenu.hidePopover(); openImageSize(imageSizeDialog, widthInput, heightInput, imageRange)">
+          Изменить размер изображения
+        </button>
+      </div>
+    }
+  </div>
   @if (error()) {
     <p class="templates__error" role="alert">{{ error() }}</p>
   }
@@ -111,6 +132,23 @@
     <button type="button" class="templates__save" [disabled]="busy() || !ready()"
             (click)="saveReceipt(receiptDialog)">Сохранить</button>
     <button type="submit" class="templates__close" [disabled]="busy()">Закрыть</button>
+  </form>
+</dialog>
+
+<dialog #tableSizeDialog class="templates__dialog templates__dialog--settings" aria-labelledby="receipt-table-size-title"
+        (close)="tableSizing.set(null)">
+  <h2 id="receipt-table-size-title">{{ tableSizing()?.dimension === 'tableColumnWidth' ? 'Ширина столбца' : 'Высота строки' }}</h2>
+  <form method="dialog" class="templates__settings"
+        (submit)="$event.preventDefault(); applyTableSize(tableSizeInput.valueAsNumber)">
+    <label class="templates__settings-field">
+      Размер, пиксели
+      <input #tableSizeInput class="templates__insert" type="number" min="1" [max]="maxTableDimension" step="1" required autofocus>
+    </label>
+    <div class="templates__settings-actions">
+      <button type="button" class="templates__close" (click)="applyTableSize()">Автоматически</button>
+      <button type="button" class="templates__close" (click)="tableSizeDialog.close()">Отмена</button>
+      <button type="submit" class="templates__save">Применить</button>
+    </div>
   </form>
 </dialog>
 

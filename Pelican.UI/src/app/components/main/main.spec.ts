@@ -269,6 +269,135 @@ describe('Administration navigation', () => {
     expect(editor.root.querySelector('img')?.getAttribute('src')).toBe(`data:image/png;base64,${encoded}`);
   });
 
+  it('targets the clicked table cell and persists dimensions across row and column changes', async () => {
+    const harness = await RouterTestingHarness.create('/templates');
+    const page = harness.routeNativeElement!.querySelector('.content')!;
+    const receipt = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-title"]')!;
+    const sizing = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-table-size-title"]')!;
+    for (const dialog of [receipt, sizing]) {
+      dialog.showModal = vi.fn(() => { dialog.open = true; });
+      dialog.close = vi.fn(() => { dialog.open = false; });
+    }
+    const menu = receipt.querySelector<HTMLElement>('.templates__context-menu')!;
+    menu.showPopover = vi.fn();
+    menu.hidePopover = vi.fn();
+    const http = TestBed.inject(HttpTestingController);
+    const open = page.querySelector<HTMLButtonElement>('.page-actions__button')!;
+    const menuAction = (label: string) =>
+      Array.from(menu.querySelectorAll('button')).find(button => button.textContent.trim() === label)!.click();
+    open.click();
+    http.expectOne({method: 'GET', url: templateUrl}).flush({operations: [
+      {insert: 'Первая'}, {insert: '\n', attributes: {table: 'row-1'}},
+      {insert: 'Вторая'}, {insert: '\n', attributes: {table: 'row-1'}},
+      {insert: 'Третья'}, {insert: '\n', attributes: {table: 'row-2'}},
+      {insert: 'Четвёртая'}, {insert: '\n', attributes: {table: 'row-2'}},
+      {insert: 'Текст\n'},
+    ]});
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const editor = Quill.find(receipt.querySelector('.templates__editor')!) as Quill;
+    vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
+    const cells = () => Array.from(editor.root.querySelectorAll('td'));
+    const rightClickCell = (index: number) => {
+      expect(cells()[index].dispatchEvent(new MouseEvent('contextmenu', {button: 2, bubbles: true, cancelable: true}))).toBe(false);
+    };
+    const size = sizing.querySelector<HTMLInputElement>('input')!;
+    const apply = (value: number) => {
+      expect(sizing.open).toBe(true);
+      size.valueAsNumber = value;
+      sizing.querySelector('form')!.dispatchEvent(new Event('submit', {cancelable: true}));
+    };
+
+    editor.setSelection(editor.getLength() - 1, Quill.sources.SILENT);
+    rightClickCell(1);
+    expect(menu.showPopover).toHaveBeenCalledOnce();
+    expect(menu.textContent).not.toContain('Изменить размер изображения');
+    menuAction('Изменить ширину столбца');
+    expect(sizing.querySelector('h2')?.textContent).toBe('Ширина столбца');
+    apply(180);
+    expect(cells().map(cell => cell.style.width)).toEqual(['', '180px', '', '180px']);
+
+    editor.setSelection(0, Quill.sources.SILENT);
+    harness.detectChanges();
+    const tableActions = receipt.querySelector<HTMLSelectElement>('select[aria-label="Изменить таблицу"]')!;
+    tableActions.value = 'tableRowHeight';
+    tableActions.dispatchEvent(new Event('change'));
+    expect(sizing.querySelector('h2')?.textContent).toBe('Высота строки');
+    apply(60);
+    expect(cells().map(cell => cell.style.height)).toEqual(['60px', '60px', '', '']);
+
+    rightClickCell(1);
+    menuAction('Добавить строку');
+    expect(cells().map(cell => cell.style.width)).toEqual(['', '180px', '', '180px', '', '180px']);
+    rightClickCell(0);
+    menuAction('Добавить столбец');
+    expect(cells().map(cell => cell.style.height)).toEqual(['60px', '60px', '60px', '', '', '', '', '', '']);
+    expect(cells().map(cell => cell.style.width)).toEqual(['', '', '180px', '', '', '180px', '', '', '180px']);
+
+    receipt.querySelector<HTMLButtonElement>('.templates__save')!.click();
+    const save = http.expectOne({method: 'PUT', url: templateUrl});
+    save.flush(null, {status: 204, statusText: 'No Content'});
+    await harness.fixture.whenStable();
+    open.click();
+    http.expectOne({method: 'GET', url: templateUrl}).flush(save.request.body);
+    await harness.fixture.whenStable();
+    expect(cells()[2].style.width).toBe('180px');
+    expect(cells()[2].style.height).toBe('60px');
+    rightClickCell(5);
+    menuAction('Изменить ширину столбца');
+    expect(size.valueAsNumber).toBe(180);
+    Array.from(sizing.querySelectorAll('button')).find(button => button.textContent.trim() === 'Автоматически')!.click();
+    expect(cells().every(cell => !cell.style.width)).toBe(true);
+    expect(cells()[2].style.height).toBe('60px');
+  });
+
+  it('copies, cuts and pastes the selection through the editor context menu', async () => {
+    const harness = await RouterTestingHarness.create('/templates');
+    const page = harness.routeNativeElement!.querySelector('.content')!;
+    const receipt = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-title"]')!;
+    receipt.showModal = vi.fn(() => { receipt.open = true; });
+    const menu = receipt.querySelector<HTMLElement>('.templates__context-menu')!;
+    menu.showPopover = vi.fn();
+    menu.hidePopover = vi.fn();
+    const http = TestBed.inject(HttpTestingController);
+    page.querySelector<HTMLButtonElement>('.page-actions__button')!.click();
+    http.expectOne({method: 'GET', url: templateUrl}).flush({operations: [{insert: 'Первая строка\n'}]});
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const editor = Quill.find(receipt.querySelector('.templates__editor')!) as Quill;
+    vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
+    const readText = vi.fn().mockResolvedValue('Новая');
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', {configurable: true, value: {readText, writeText}});
+    const run = async (label: string) => {
+      editor.setSelection(0, 6, Quill.sources.SILENT);
+      editor.root.querySelector('p')!.dispatchEvent(new MouseEvent('contextmenu', {button: 2, bubbles: true, cancelable: true}));
+      expect(Array.from(menu.querySelectorAll('button'), button => button.textContent.trim()))
+        .toEqual(['Копировать', 'Вырезать', 'Вставить']);
+      Array.from(menu.querySelectorAll('button')).find(button => button.textContent.trim() === label)!.click();
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+    };
+    try {
+      await run('Копировать');
+      expect(writeText).toHaveBeenCalledWith('Первая');
+      expect(editor.getText()).toBe('Первая строка\n');
+      writeText.mockRejectedValueOnce(new Error('Clipboard denied'));
+      await run('Вырезать');
+      expect(editor.getText()).toBe('Первая строка\n');
+      expect(receipt.querySelector('[role="alert"]')?.textContent).toContain('Не удалось записать');
+      await run('Вставить');
+      expect(editor.getText()).toBe('Новая строка\n');
+      editor.setSelection(0, 6, Quill.sources.SILENT);
+      await run('Вырезать');
+      expect(editor.getText()).toBe('строка\n');
+    } finally {
+      if (original) Object.defineProperty(navigator, 'clipboard', original);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+  });
+
   it('formats text and dynamic fields and saves both image dimensions', async () => {
     const harness = await RouterTestingHarness.create('/templates');
     const page = harness.routeNativeElement!.querySelector('.content')!;
@@ -349,6 +478,15 @@ describe('Administration navigation', () => {
 
     const picture = editor.root.querySelector('img')!;
     picture.dispatchEvent(new MouseEvent('dblclick', {bubbles: true}));
+    expect(imageDialog.open).toBe(true);
+    imageDialog.close();
+    const imageMenu = receipt.querySelector<HTMLElement>('.templates__context-menu')!;
+    imageMenu.showPopover = vi.fn();
+    imageMenu.hidePopover = vi.fn();
+    picture.dispatchEvent(new MouseEvent('contextmenu', {button: 2, bubbles: true, cancelable: true}));
+    expect(imageMenu.textContent).not.toContain('Добавить строку');
+    Array.from(imageMenu.querySelectorAll('button'))
+      .find(item => item.textContent.trim() === 'Изменить размер изображения')!.click();
     expect(imageDialog.open).toBe(true);
     const [width, height] = Array.from(imageDialog.querySelectorAll<HTMLInputElement>('input[type="number"]'));
     const preserveRatio = imageDialog.querySelector<HTMLInputElement>('input[role="switch"]')!;

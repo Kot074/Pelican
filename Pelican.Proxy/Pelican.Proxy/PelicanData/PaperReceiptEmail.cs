@@ -85,7 +85,15 @@ internal static class PaperReceiptEmail
     private static void AppendTable(StringBuilder html, ReadOnlySpan<ReceiptLine> lines)
     {
         var border = lines[0].Border;
-        html.Append("<table cellspacing=\"0\" cellpadding=\"0\" style=\"border-collapse:collapse;width:100%\"><tbody>");
+        var tableWidth = "100%";
+        foreach (var line in lines)
+        {
+            if (line.ColumnWidth is null) continue;
+            tableWidth = "auto";
+            break;
+        }
+        html.Append("<table cellspacing=\"0\" cellpadding=\"0\" style=\"border-collapse:collapse;width:")
+            .Append(tableWidth).Append("\"><tbody>");
         string? row = null;
         foreach (var line in lines)
         {
@@ -103,6 +111,13 @@ internal static class PaperReceiptEmail
     private static void AppendLine(StringBuilder html, string tag, ReceiptLine line, string style = "")
     {
         html.Append('<').Append(tag).Append(" style=\"white-space:pre-wrap;").Append(style);
+        if (tag == "td")
+        {
+            if (line.ColumnWidth is { } width)
+                html.Append("width:").Append(width).Append("px;");
+            if (line.RowHeight is { } height)
+                html.Append("height:").Append(height).Append("px;");
+        }
         if (Attribute(line.Attributes, "align") is ("center" or "right" or "justify" or "left") and var align)
             html.Append("text-align:").Append(align).Append(';');
         html.Append("\">").Append(line.Content.Length == 0 ? "<br>" : line.Content)
@@ -171,6 +186,13 @@ internal static class PaperReceiptEmail
     private sealed record ReceiptLine(string Content, JsonElement Attributes)
     {
         internal string? Row => Attribute(Attributes, "table");
+        internal int? ColumnWidth => CellDimension("tableColumnWidth");
+        internal int? RowHeight => CellDimension("tableRowHeight");
+
+        private int? CellDimension(string name) =>
+            Attributes.ValueKind == JsonValueKind.Object && Attributes.TryGetProperty(name, out var value)
+                ? PaperReceiptContent.TableDimension(value) : null;
+
         internal string? ListTag => Attribute(Attributes, "list") switch
         {
             "ordered" => "ol",
