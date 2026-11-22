@@ -6,6 +6,7 @@
 
 <dialog #receiptDialog class="templates__dialog" aria-labelledby="receipt-title" [attr.aria-busy]="busy()"
         (click)="dismissColorPalette($event, colorPicker); dismissDropdown($event)"
+        (close)="clearCellSelection()"
         (keydown.escape)="escapeColorPalette($event, colorPicker, colorTrigger)"
         (cancel)="busy() && $event.preventDefault()">
   <h2 id="receipt-title">Шаблоны уведомления о приеме доклада</h2>
@@ -154,6 +155,7 @@
     </fieldset>
   }
   <div #receiptEditor class="templates__editor" [hidden]="!ready()" (click)="selectEmbed($event)"
+       (pointerdown)="beginPointerSelection($event)" (keyup)="cellSelectionKeyup($event)"
        (contextmenu)="openEditorMenu($event, editorMenu)"
        (dblclick)="openImageSizeOnDoubleClick($event, imageSizeDialog, widthInput, heightInput)"></div>
   <div #editorMenu popover="auto" class="templates__context-menu" role="group" aria-label="Действия редактора"
@@ -165,8 +167,8 @@
     @if (context?.cellRange; as cellRange) {
       <div class="templates__context-group" role="group" aria-label="Изменить таблицу">
         @for (action of tableMenuActions; track action.value) {
-          <button type="button" [disabled]="action.value === 'mergeCells' && !context?.mergeRange"
-                  (click)="editorMenu.hidePopover(); runTableAction(action.value, action.value === 'mergeCells' ? context?.mergeRange : cellRange)">
+          <button type="button" [disabled]="action.value === 'mergeCells' && !context?.canMerge"
+                  (click)="editorMenu.hidePopover(); runTableAction(action.value, cellRange)">
             {{ action.label }}
           </button>
         }

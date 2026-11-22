@@ -37,7 +37,13 @@ interface EditorMenuContext {
   range: Range;
   cellRange?: Range;
   imageRange?: Range;
-  mergeRange?: Range;
+  canMerge?: boolean;
+}
+interface CellSelection {
+  cells: TableCell[];
+  rows: number;
+  columns: number;
+  caret?: number;
 }
 
 @Component({
@@ -45,6 +51,11 @@ interface EditorMenuContext {
   templateUrl: './templates.html',
   styleUrl: './templates.css',
   encapsulation: ViewEncapsulation.None,
+  host: {
+    '(document:selectionchange)': 'updateNativeCellSelection()',
+    '(document:pointerup)': 'finishPointerSelection($event)',
+    '(document:pointercancel)': 'finishPointerSelection($event)',
+  },
 })
 export class Templates {
   private readonly http = inject(HttpClient);
@@ -53,6 +64,9 @@ export class Templates {
   private readonly tableSizeInput = viewChild.required<ElementRef<HTMLInputElement>>('tableSizeInput');
   private readonly endpoint = '/conferencesApi/conferences/templates/paper-receipt';
   private editor?: Quill;
+  private cellSelection?: CellSelection;
+  private selectionPointer?: number;
+  private extendingSelectionWithShift = false;
   private drafts: Record<TemplateTab, TemplateDraft> = {letter: {operations: []}, document: {operations: []}};
   protected readonly activeTab = signal<TemplateTab>('letter');
   protected readonly busy = signal(false);
@@ -182,6 +196,7 @@ export class Templates {
   }
 
   private resetEditorControls(): void {
+    this.clearCellSelection();
     this.editorMenuContext.set(null);
     this.inTable.set(false);
     this.imageSelected.set(false);
@@ -277,13 +292,14 @@ export class Templates {
   protected runTableAction(action: string, target?: Range): void {
     this.activeDropdown.set(null);
     const editor = this.editor;
-    const range = target ?? editor?.getSelection(true);
-    if (!editor || !range || this.busy()) return;
+    if (!editor || this.busy()) return;
     if (action === 'mergeCells') {
-      this.mergeCells(editor, range);
+      if (this.cellSelection && this.canMergeCells()) this.mergeCells(editor, this.cellSelection);
       return;
     }
 
+    const range = target ?? editor.getSelection(true);
+    if (!range) return;
     const table = editor.getModule('table') as Table;
     const [, row, cell] = table.getTable(range);
     if (!row || !cell) return;
@@ -338,7 +354,7 @@ export class Templates {
     });
   }
 
-  private mergeSelection(editor: Quill, range: Range) {
+  private getCellSelection(editor: Quill, range: Range): CellSelection | undefined {
     if (!range.length) return;
     const table = editor.getModule('table') as Table;
     const [firstTable, , first] = table.getTable(range);
@@ -347,37 +363,39 @@ export class Templates {
 
     const firstNode = first.domNode as HTMLTableCellElement;
     const lastNode = last.domNode as HTMLTableCellElement;
-    const left = Math.min(first.cellOffset(), last.cellOffset());
-    const right = Math.max(first.cellOffset() + firstNode.colSpan, last.cellOffset() + lastNode.colSpan);
-    const top = first.rowOffset();
-    const bottom = Math.max(top + firstNode.rowSpan, last.rowOffset() + lastNode.rowSpan);
+    let left = Math.min(first.cellOffset(), last.cellOffset());
+    let right = Math.max(first.cellOffset() + firstNode.colSpan, last.cellOffset() + lastNode.colSpan);
+    let top = first.rowOffset();
+    let bottom = Math.max(top + firstNode.rowSpan, last.rowOffset() + lastNode.rowSpan);
+    const tableRows: TableRow[] = (first.table() as TableContainer).rows();
+    const grid = tableRows.map(row => row.children.map(cell => cell));
+    const spans = grid.flatMap((cells, y) => cells.flatMap((cell, x) => {
+      const node = cell.domNode as HTMLTableCellElement;
+      return !node.hidden && (node.colSpan > 1 || node.rowSpan > 1)
+        ? [{x, y, right: x + node.colSpan, bottom: y + node.rowSpan}] : [];
+    }));
+    // Include all of each intersecting merged cell, even when its origin lies outside the initial range.
+    let expanded: boolean;
+    do {
+      expanded = false;
+      for (const span of spans) {
+        if (span.x >= right || span.right <= left || span.y >= bottom || span.bottom <= top) continue;
+        if (span.x >= left && span.right <= right && span.y >= top && span.bottom <= bottom) continue;
+        left = Math.min(left, span.x);
+        right = Math.max(right, span.right);
+        top = Math.min(top, span.y);
+        bottom = Math.max(bottom, span.bottom);
+        expanded = true;
+      }
+    } while (expanded);
+
     const rows = bottom - top;
     const columns = right - left;
-    if (rows > 999 || columns > 999) return;
-
-    const tableRows: TableRow[] = (first.table() as TableContainer).rows();
-    const rectangle = tableRows.slice(top, bottom)
-      .map(row => row.children.map(cell => cell).slice(left, right));
-    if (rectangle.length !== rows || rectangle.some(cells => cells.length !== columns)) return;
-    const cells = rectangle.flat();
-    const selectedCells = new Set(cells);
-    // An existing merged cell may be included only as a whole.
-    for (const row of tableRows) {
-      for (const cell of row.children.map(other => other)) {
-        const node = cell.domNode as HTMLTableCellElement;
-        if (node.hidden || (node.colSpan === 1 && node.rowSpan === 1)) continue;
-        const x = cell.cellOffset();
-        const y = cell.rowOffset();
-        const intersects = x < right && x + node.colSpan > left && y < bottom && y + node.rowSpan > top;
-        if (intersects && (!selectedCells.has(cell) || x + node.colSpan > right || y + node.rowSpan > bottom)) return;
-      }
-    }
+    const cells = grid.slice(top, bottom).flatMap(row => row.slice(left, right));
     return {cells, rows, columns};
   }
 
-  private mergeCells(editor: Quill, range: Range): void {
-    const selection = this.mergeSelection(editor, range);
-    if (!selection) return;
+  private mergeCells(editor: Quill, selection: CellSelection): void {
     const {cells: [anchor, ...rest], rows, columns} = selection;
     const index = editor.getIndex(anchor);
     const content = new Delta();
@@ -407,6 +425,90 @@ export class Templates {
     editor.updateContents(change, Quill.sources.USER);
     editor.history.cutoff();
     editor.setSelection(index, 0, Quill.sources.USER);
+  }
+
+  protected beginPointerSelection(event: PointerEvent): void {
+    if (event.button !== 0 || !(event.target instanceof Node) || !this.editor?.root.contains(event.target)) return;
+    this.clearCellSelection();
+    this.selectionPointer = event.pointerId;
+  }
+
+  protected finishPointerSelection(event: PointerEvent): void {
+    if (this.selectionPointer === undefined || event.pointerId !== this.selectionPointer) return;
+    this.selectionPointer = undefined;
+    this.updateNativeCellSelection();
+  }
+
+  private cellSelectionKeydown(editor: Quill, event: KeyboardEvent): void {
+    if (event.key === 'Escape' && this.cellSelection) {
+      event.preventDefault();
+      this.collapseCellSelection(editor);
+      this.clearCellSelection();
+    } else if (event.key.startsWith('Arrow') || event.key === 'Home' || event.key === 'End' || event.key === 'Shift') {
+      this.extendingSelectionWithShift = event.shiftKey;
+      if (!event.shiftKey) {
+        this.collapseCellSelection(editor);
+        this.clearCellSelection();
+      }
+    } else if (!['Control', 'Meta', 'Alt'].includes(event.key)) {
+      this.collapseCellSelection(editor);
+    }
+  }
+
+  protected cellSelectionKeyup(event: KeyboardEvent): void {
+    if (!this.extendingSelectionWithShift || event.shiftKey) return;
+    this.extendingSelectionWithShift = false;
+    this.updateNativeCellSelection();
+  }
+
+  protected updateNativeCellSelection(): void {
+    const editor = this.editor;
+    if (!editor || !this.ready() || this.busy()) return;
+    const [range] = editor.selection.getRange();
+    if (!range) {
+      if (this.cellSelection?.caret === undefined) this.setCellSelection(undefined);
+      return;
+    }
+
+    this.updateCellSelection(editor, range);
+    if (this.selectionPointer === undefined && !this.extendingSelectionWithShift) this.collapseCellSelection(editor);
+  }
+
+  protected clearCellSelection(): void {
+    this.setCellSelection(undefined);
+    this.selectionPointer = undefined;
+    this.extendingSelectionWithShift = false;
+  }
+
+  private setCellSelection(selection?: CellSelection): void {
+    const previous = new Set(this.cellSelection?.cells);
+    const next = new Set(selection?.cells);
+    for (const cell of previous) {
+      if (!next.has(cell)) cell.domNode.classList.remove('templates__cell--selected');
+    }
+    for (const cell of next) {
+      if (!previous.has(cell) && !cell.domNode.hidden) cell.domNode.classList.add('templates__cell--selected');
+    }
+    this.editor?.root.classList.toggle('templates__surface--cells-selected', Boolean(selection));
+    this.cellSelection = selection;
+    this.canMergeCells.set(Boolean(selection && selection.rows <= 999 && selection.columns <= 999
+      && selection.cells.length === selection.rows * selection.columns
+      && selection.cells.filter(cell => !cell.domNode.hidden).length > 1));
+  }
+
+  private updateCellSelection(editor: Quill, range: Range): void {
+    if (!range.length && range.index === this.cellSelection?.caret) return;
+    this.setCellSelection(this.getCellSelection(editor, range));
+  }
+
+  private collapseCellSelection(editor: Quill): void {
+    const selection = this.cellSelection;
+    if (!selection || selection.caret !== undefined) return;
+    const first = selection.cells.find(cell => !cell.domNode.hidden);
+    if (!first) return;
+    // Keep the rectangle while restoring a real caret for Quill's text-editing commands.
+    selection.caret = editor.getIndex(first);
+    editor.setSelection(selection.caret, 0, Quill.sources.SILENT);
   }
 
   private openTableSize(dimension: TableDimension, range: Range, cell: TableCell): void {
@@ -464,6 +566,7 @@ export class Templates {
 
     event.preventDefault();
     this.activeDropdown.set(null);
+    this.collapseCellSelection(editor);
     const selection = editor.getSelection() ?? editor.selection.savedRange;
     const hasPoint = event.button === 2 || event.clientX !== 0 || event.clientY !== 0;
     const [line] = editor.getLine(selection.index);
@@ -477,12 +580,11 @@ export class Templates {
     const imageRange = imageBlot instanceof PaperReceiptImage
       ? {index: editor.getIndex(imageBlot), length: 1} : undefined;
     const hit = hasPoint ? imageRange ?? this.rangeAtPoint(editor, event) ?? cellRange : undefined;
-    const mergeRange = cellRange && this.mergeSelection(editor, selection)?.cells.some(other => other === cellBlot)
-      ? selection : undefined;
+    const canMerge = this.canMergeCells() && this.cellSelection?.cells.some(other => other === cellBlot);
     const range = hit && (!selection.length || hit.index < selection.index || hit.index >= selection.index + selection.length)
       ? hit : selection;
 
-    this.editorMenuContext.set({range, cellRange, imageRange, mergeRange});
+    this.editorMenuContext.set({range, cellRange, imageRange, canMerge});
     this.changeDetector.detectChanges();
     menu.showPopover();
     const bounds = hasPoint ? null : editor.getBounds(range.index, range.length);
@@ -606,7 +708,7 @@ export class Templates {
 
   protected selectEmbed(event: MouseEvent): void {
     const editor = this.editor;
-    if (!editor || this.busy() || !(event.target instanceof Element)) return;
+    if (!editor || this.busy() || this.cellSelection || !(event.target instanceof Element)) return;
     const embed = event.target.closest('img, .paper-receipt__field, .paper-receipt__page-break');
     const blot = embed && Quill.find(embed);
     if (!(blot instanceof PaperReceiptImage) && !(blot instanceof PaperField) && !(blot instanceof PaperReceiptPageBreak)) return;
@@ -718,7 +820,6 @@ export class Templates {
     this.selectedTableBorder.set(formats?.['tableBorder'] ?? '');
     this.selectedTableAlignment.set(formats?.['tableAlignment'] ?? 'left');
     this.selectedVerticalAlignment.set(formats?.['tableVerticalAlign'] ?? 'top');
-    this.canMergeCells.set(Boolean(this.mergeSelection(editor, range)));
     this.imageSelected.set(range.length === 1 && editor.scroll.descendants(PaperReceiptImage, range.index, 1).length === 1);
     if (this.activeDropdown() === 'table' && (!cell || this.imageSelected())) this.activeDropdown.set(null);
     this.updateTypography(editor, range);
@@ -811,7 +912,10 @@ export class Templates {
       formats: paperReceiptDocumentFormats,
       placeholder: 'Введите текст шаблона',
     });
+    editor.root.addEventListener('keydown', event => this.cellSelectionKeydown(editor, event), {capture: true});
     editor.on('editor-change', (event, value, _previous, source) => {
+      if (event === 'text-change') this.clearCellSelection();
+      if (event === 'selection-change' && value && 'index' in value) this.updateCellSelection(editor, value);
       const range = event === 'selection-change' && value && 'index' in value ? value
         : event === 'text-change' && source === Quill.sources.USER ? editor.selection.lastRange : null;
       if (range) this.updateSelection(editor, range);

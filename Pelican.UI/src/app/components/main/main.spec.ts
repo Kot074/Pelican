@@ -564,6 +564,70 @@ describe('Administration navigation', () => {
     expect(cells()[1].dataset['tableVerticalAlign']).toBe('bottom');
   });
 
+  it('highlights only the selected column cells and keeps text selection within a cell', async () => {
+    const harness = await RouterTestingHarness.create('/templates');
+    const page = harness.routeNativeElement!.querySelector('.content')!;
+    const receipt = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-title"]')!;
+    receipt.showModal = vi.fn(() => { receipt.open = true; });
+    page.querySelector<HTMLButtonElement>('.page-actions__button')!.click();
+    TestBed.inject(HttpTestingController).expectOne({method: 'GET', url: templateUrl}).flush({operations: [
+      {insert: 'Слева сверху'}, {insert: '\n', attributes: {table: 'row-1'}},
+      {insert: 'Верхняя'}, {insert: '\n', attributes: {table: 'row-1'}},
+      {insert: 'Справа сверху'}, {insert: '\n', attributes: {table: 'row-1'}},
+      {insert: 'Слева снизу'}, {insert: '\n', attributes: {table: 'row-2'}},
+      {insert: 'Нижняя'}, {insert: '\n', attributes: {table: 'row-2'}},
+      {insert: 'Справа снизу'}, {insert: '\n', attributes: {table: 'row-2'}},
+    ]});
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const editor = Quill.find(receipt.querySelector('.templates__editor')!) as Quill;
+    vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
+    const cells = Array.from(editor.root.querySelectorAll('td'));
+    const native = document.getSelection()!;
+    const selected = () => Array.from(editor.root.querySelectorAll('.templates__cell--selected'), cell => cell.textContent);
+    const pointer = (cell: HTMLTableCellElement, type: string) =>
+      cell.dispatchEvent(new PointerEvent(type, {bubbles: true, pointerId: 1, button: 0}));
+    const select = (from: HTMLTableCellElement, to: HTMLTableCellElement) => {
+      native.setBaseAndExtent(from.firstChild!, 1, to.firstChild!, 3);
+      document.dispatchEvent(new Event('selectionchange'));
+    };
+
+    editor.root.focus();
+    pointer(cells[4], 'pointerdown');
+    select(cells[4], cells[1]);
+    expect(selected()).toEqual(['Верхняя', 'Нижняя']);
+    expect(editor.root.classList.contains('templates__surface--cells-selected')).toBe(true);
+    pointer(cells[1], 'pointerup');
+    expect(native.isCollapsed).toBe(true);
+    expect(selected()).toEqual(['Верхняя', 'Нижняя']);
+
+    pointer(cells[1], 'pointerdown');
+    select(cells[1], cells[1]);
+    pointer(cells[1], 'pointerup');
+    expect(native.toString()).toBe('ер');
+    expect(selected()).toEqual([]);
+    expect(editor.root.classList.contains('templates__surface--cells-selected')).toBe(false);
+
+    pointer(cells[1], 'pointerdown');
+    select(cells[1], cells[4]);
+    pointer(cells[4], 'pointerup');
+    const menu = receipt.querySelector<HTMLElement>('.templates__context-menu')!;
+    menu.showPopover = vi.fn();
+    menu.hidePopover = vi.fn();
+    cells[4].dispatchEvent(new MouseEvent('contextmenu', {button: 2, bubbles: true, cancelable: true}));
+    const merge = Array.from(menu.querySelectorAll<HTMLButtonElement>('button'))
+      .find(button => button.textContent.trim() === 'Объединить ячейки')!;
+    expect(merge.disabled).toBe(false);
+    expect(selected()).toEqual(['Верхняя', 'Нижняя']);
+    merge.click();
+    expect(cells[1].rowSpan).toBe(2);
+    expect(cells[1].colSpan).toBe(1);
+    expect(cells[1].textContent).toBe('Верхняя Нижняя');
+    expect(cells.filter(cell => !cell.hidden).map(cell => cell.textContent))
+      .toEqual(['Слева сверху', 'Верхняя Нижняя', 'Справа сверху', 'Слева снизу', 'Справа снизу']);
+    expect(selected()).toEqual([]);
+  });
+
   it('keeps the context panel mounted and shows only actions for the current selection', async () => {
     const harness = await RouterTestingHarness.create('/templates');
     const page = harness.routeNativeElement!.querySelector('.content')!;

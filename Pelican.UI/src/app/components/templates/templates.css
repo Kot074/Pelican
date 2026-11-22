@@ -228,6 +228,17 @@ app-templates {
 }
 .templates__insert:disabled { opacity: .55; }
 .templates__editor.ql-container { border-top: 0; }
+.templates__cell--selected {
+  background-color: #e7f0fb;
+  outline: 2px solid #4e82c2;
+  outline-offset: -2px;
+}
+.templates__surface--cells-selected::selection,
+.templates__surface--cells-selected *::selection {
+  background-color: transparent;
+  color: inherit;
+}
+.templates__surface--cells-selected { caret-color: transparent; }
 .templates__context-menu {
   position: fixed;
   inset: auto;
