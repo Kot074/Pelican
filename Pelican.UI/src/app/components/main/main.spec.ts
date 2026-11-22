@@ -216,11 +216,17 @@ describe('Administration navigation', () => {
     expect(dialog.querySelector('.ql-header')).toBeNull();
     expect(editor.root.querySelector('p')?.textContent).toBe('Текст');
     const insert = (label: string) => Array.from(dialog.querySelectorAll('button')).find(button => button.textContent.trim() === label)!;
+    const toolbar = dialog.querySelector('.templates__toolbar')!;
+    const tableButton = toolbar.querySelector<HTMLButtonElement>('button[aria-label="Добавить таблицу"]')!;
+    const imageButton = toolbar.querySelector<HTMLButtonElement>('button[aria-label="Добавить изображение"]')!;
+    expect(tableButton.querySelector('svg')).toBeTruthy();
+    expect(imageButton.querySelector('svg')).toBeTruthy();
 
     editor.setSelection(0, Quill.sources.SILENT);
-    insert('Таблица').click();
+    tableButton.click();
     harness.detectChanges();
     expect(editor.root.querySelectorAll('td')).toHaveLength(4);
+    expect(tableButton.disabled).toBe(true);
     const border = dialog.querySelector<HTMLSelectElement>('.templates__table-border select')!;
     border.value = 'transparent';
     border.dispatchEvent(new Event('change'));
@@ -247,7 +253,7 @@ describe('Administration navigation', () => {
       Object.defineProperty(this, 'files', {value: [file]});
       this.dispatchEvent(new Event('change'));
     });
-    insert('Изображение').click();
+    imageButton.click();
     expect(filePicker).toHaveBeenCalledOnce();
     filePicker.mockRestore();
     await vi.waitFor(() => expect(editor.root.querySelector('img')).toBeTruthy());

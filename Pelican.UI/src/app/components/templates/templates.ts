@@ -135,7 +135,7 @@ export class Templates {
     editor.setSelection(range.index + 1, Quill.sources.SILENT);
   }
 
-  protected insertTable(): void {
+  private insertTable(): void {
     const editor = this.editor;
     const range = editor?.getSelection(true);
     if (!editor || !range) return;
@@ -372,7 +372,7 @@ export class Templates {
     this.updateSelection(editor, range);
   }
 
-  protected chooseImage(): void {
+  private chooseImage(): void {
     const range = this.editor?.getSelection(true);
     if (!range) return;
 
@@ -537,7 +537,10 @@ export class Templates {
       theme: 'snow',
       bounds: dialog,
       modules: {
-        toolbar,
+        toolbar: {
+          container: toolbar,
+          handlers: {table: () => this.insertTable(), image: () => this.chooseImage()},
+        },
         table: true,
         keyboard: {
           bindings: {
