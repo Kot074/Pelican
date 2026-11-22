@@ -39,13 +39,11 @@ Quill.register(PaperField);
 
 const paragraphAlignments = ['left', 'center', 'right', 'justify'];
 const paragraphLists = ['ordered', 'bullet'];
+// These attributes belong to the break embed. Registered inline attributes
+// would be consumed by an enclosing bold, link, or typography wrapper.
 const paragraphAttributes = [
-  new Parchment.Attributor('paragraphAlign', 'data-paragraph-align', {
-    scope: Parchment.Scope.INLINE, whitelist: paragraphAlignments,
-  }),
-  new Parchment.Attributor('paragraphList', 'data-paragraph-list', {
-    scope: Parchment.Scope.INLINE, whitelist: paragraphLists,
-  }),
+  new Parchment.Attributor('paragraphAlign', 'data-paragraph-align', {whitelist: paragraphAlignments}),
+  new Parchment.Attributor('paragraphList', 'data-paragraph-list', {whitelist: paragraphLists}),
 ];
 
 export class PaperReceiptLineBreak extends Embed {
@@ -98,7 +96,6 @@ export class PaperReceiptLineBreak extends Embed {
 }
 
 Quill.register(PaperReceiptLineBreak);
-paragraphAttributes.forEach(attribute => Quill.register(attribute));
 
 export class PaperReceiptPageBreak extends BlockEmbed {
   static override blotName = 'pageBreak';
@@ -480,7 +477,7 @@ export const paperReceiptFormats = [
   'bold', 'italic', 'underline', 'font', 'size', 'color', 'list', 'align', 'link', 'table', 'tableBorder', 'image', 'paperField',
   'table-container', 'tableColumnWidth', 'tableRowHeight', 'tableAlignment', 'tableVerticalAlign', 'tableColSpan', 'tableRowSpan',
   PaperReceiptLineBreak.blotName,
-  PaperReceiptParagraph.blotName, 'paragraphAlign', 'paragraphList', 'cellAlign', 'cellList',
+  PaperReceiptParagraph.blotName, 'cellAlign', 'cellList',
 ];
 
 export const paperReceiptDocumentFormats = [...paperReceiptFormats, PaperReceiptPageBreak.blotName];

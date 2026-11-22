@@ -834,6 +834,48 @@ describe('Administration navigation', () => {
     expect(editor.root.querySelector('p')?.className).toBe('');
   });
 
+  it('retains numbering and paragraph alignment when Enter splits formatted text inside a cell', async () => {
+    const harness = await RouterTestingHarness.create('/templates');
+    const receipt = harness.routeNativeElement!.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-title"]')!;
+    receipt.showModal = vi.fn(() => { receipt.open = true; });
+    receipt.close = vi.fn(() => { receipt.open = false; });
+    const http = TestBed.inject(HttpTestingController);
+    const open = harness.routeNativeElement!.querySelector<HTMLButtonElement>('.page-actions__button')!;
+    open.click();
+    http.expectOne({method: 'GET', url: templateUrl}).flush({operations: [
+      {insert: 'Первый пункт', attributes: {bold: true, color: '#ff0000'}},
+      {insert: '\n', attributes: {table: 'row-1', cellList: 'ordered', cellAlign: 'center'}},
+      {insert: 'После таблицы\n'},
+    ]});
+    await harness.fixture.whenStable();
+    const editor = Quill.find(receipt.querySelector('.templates__editor')!) as Quill;
+    vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
+    const expectNumberedItems = () => {
+      const paragraphs = Array.from(editor.root.querySelectorAll<HTMLElement>('td .paper-receipt__paragraph'));
+      expect(paragraphs.map(paragraph => [paragraph.dataset['marker'], paragraph.dataset['align']]))
+        .toEqual([['1.', 'center'], ['2.', 'center']]);
+      expect(paragraphs.map(paragraph => paragraph.textContent?.replaceAll('\uFEFF', ''))).toEqual(['Первый', ' пункт']);
+    };
+
+    editor.setSelection(6, 0, Quill.sources.SILENT);
+    editor.root.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+    expectNumberedItems();
+    expect(editor.root.querySelector('td .paper-receipt__line-break')?.getAttribute('data-paragraph-list')).toBe('ordered');
+    expect(editor.getContents().ops).toContainEqual({
+      insert: {lineBreak: true},
+      attributes: {bold: true, color: '#ff0000', paragraphList: 'ordered', paragraphAlign: 'center'},
+    });
+
+    receipt.querySelector<HTMLButtonElement>('.templates__save')!.click();
+    const save = http.expectOne({method: 'PUT', url: templateUrl});
+    save.flush(null, {status: 204, statusText: 'No Content'});
+    await harness.fixture.whenStable();
+    open.click();
+    http.expectOne({method: 'GET', url: templateUrl}).flush(save.request.body);
+    await harness.fixture.whenStable();
+    expectNumberedItems();
+  });
+
   it('formats the live selection in a new cell before a toolbar press can restore a stale caret', async () => {
     const harness = await RouterTestingHarness.create('/templates');
     const page = harness.routeNativeElement!;
