@@ -8,7 +8,8 @@ import type Table from 'quill/modules/table.js';
 import {firstValueFrom} from 'rxjs';
 import {
   isPaperReceiptImage, PaperField, paperReceiptDefaultFontSize, paperReceiptFonts, paperReceiptFontSizes, paperReceiptFormats,
-  PaperReceiptImage, paperReceiptImageLimit, paperReceiptImageTypes, paperReceiptSizeLimit, paperReceiptTableBorders,
+  PaperReceiptImage, paperReceiptImageLimit, paperReceiptImageTypes, paperReceiptSizeLimit, paperReceiptTableAlignments,
+  paperReceiptTableBorders,
   paperReceiptTableDimensionLimit, setPaperReceiptContents, type PaperReceiptDocument, type PaperReceiptField,
 } from '../common/paper-receipt-document';
 import {readTemplateClipboard, writeTemplateClipboard, type TemplateClipboard} from './templates-clipboard';
@@ -76,6 +77,8 @@ export class Templates {
   ];
   protected readonly tableBorders = paperReceiptTableBorders;
   protected readonly selectedTableBorder = signal('');
+  protected readonly tableAlignments = paperReceiptTableAlignments;
+  protected readonly selectedTableAlignment = signal('left');
   protected readonly preserveImageRatio = signal(true);
   protected readonly maxImageSide = 8192;
   private imageRange?: Range;
@@ -93,6 +96,7 @@ export class Templates {
     this.selectedColor.set('#000000');
     this.colorPaletteOpen.set(false);
     this.selectedTableBorder.set('');
+    this.selectedTableAlignment.set('left');
     this.ready.set(false);
     this.busy.set(true);
     dialog.showModal();
@@ -144,6 +148,7 @@ export class Templates {
     table.insertTable(2, 2);
     this.inTable.set(true);
     this.selectedTableBorder.set('');
+    this.selectedTableAlignment.set('left');
   }
 
   protected editTable(select: HTMLSelectElement): void {
@@ -168,20 +173,22 @@ export class Templates {
     if (!Object.hasOwn(tableActions, action)) return;
 
     const column = cell.cellOffset();
-    const border = cell.formats()['tableBorder'];
+    const {tableBorder, tableAlignment} = cell.formats();
     const removeLast = (action === 'deleteRow' && row.parent.children.length === 1)
       || (action === 'deleteColumn' && row.children.length === 1);
     editor.setSelection(range, Quill.sources.SILENT);
     table[removeLast ? 'deleteTable' : tableActions[action as keyof typeof tableActions]]();
     if (action === 'addRow' && row.next) {
       this.formatCells(editor, row.next.children.map(newCell => newCell), (newCell) => ({
-        tableBorder: border,
+        tableBorder,
+        tableAlignment,
         tableColumnWidth: row.children.at(newCell.cellOffset())?.formats()['tableColumnWidth'],
       }));
     } else if (action === 'addColumn') {
       const added = (cell.table() as TableContainer).cells(column + 1) as TableCell[];
       this.formatCells(editor, added, newCell => ({
-        tableBorder: border,
+        tableBorder,
+        tableAlignment,
         tableRowHeight: newCell.row().children.at(column)?.formats()['tableRowHeight'],
       }));
     }
@@ -350,17 +357,19 @@ export class Templates {
     }
   }
 
-  protected setTableBorder(value: string): void {
+  protected setTableFormat(format: 'tableBorder' | 'tableAlignment', value: string, target?: Range): void {
     const editor = this.editor;
-    const range = editor?.getSelection(true);
+    const range = target ?? editor?.getSelection(true);
     if (!editor || !range || this.busy()) return;
 
     const cell = (editor.getModule('table') as Table).getTable(range)[2];
     if (!cell) return;
 
+    if (target) editor.setSelection(range, Quill.sources.SILENT);
     const container = cell.table();
-    editor.formatLine(editor.getIndex(container), container.length(), 'tableBorder', value || false, Quill.sources.USER);
-    this.selectedTableBorder.set(value);
+    const setting = format === 'tableAlignment' && value === 'left' ? false : value || false;
+    editor.formatLine(editor.getIndex(container), container.length(), format, setting, Quill.sources.USER);
+    this.updateSelection(editor, range);
   }
 
   protected chooseImage(): void {
@@ -486,8 +495,10 @@ export class Templates {
 
   private updateSelection(editor: Quill, range: Range): void {
     const cell = (editor.getModule('table') as Table).getTable(range)[2];
+    const formats = cell?.formats();
     this.inTable.set(Boolean(cell));
-    this.selectedTableBorder.set(cell?.formats()['tableBorder'] ?? '');
+    this.selectedTableBorder.set(formats?.['tableBorder'] ?? '');
+    this.selectedTableAlignment.set(formats?.['tableAlignment'] ?? 'left');
     this.imageSelected.set(range.length === 1 && editor.scroll.descendants(PaperReceiptImage, range.index, 1).length === 1);
     this.updateTypography(editor, range);
   }
@@ -528,6 +539,12 @@ export class Templates {
       modules: {
         toolbar,
         table: true,
+        keyboard: {
+          bindings: {
+            'table delete': false,
+            clearTableCell: {key: 'Delete', handler: (range: Range) => this.clearTableCell(range)},
+          },
+        },
         uploader: {
           mimetypes: paperReceiptImageTypes,
           handler: (range: Range, files: File[]) => void this.insertImages(range, files),
@@ -549,6 +566,19 @@ export class Templates {
     editor.root.setAttribute('aria-multiline', 'true');
     editor.root.setAttribute('aria-label', 'Текст шаблона');
     return editor;
+  }
+
+  private clearTableCell(range: Range): boolean {
+    const editor = this.editor;
+    if (!editor) return true;
+
+    const cell = (editor.getModule('table') as Table).getTable(range)[2];
+    if (!cell) return true;
+
+    const start = editor.getIndex(cell);
+    editor.deleteText(start, cell.length() - 1, Quill.sources.USER);
+    editor.setSelection(start, Quill.sources.SILENT);
+    return false;
   }
 
   private async insertImages(range: Range, files: File[]): Promise<void> {

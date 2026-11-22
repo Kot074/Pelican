@@ -94,13 +94,19 @@ Quill.register(new Parchment.ClassAttributor('tableBorder', 'ql-table-border', {
 
 export const paperReceiptTableDimensionLimit = 4096;
 
-class PaperReceiptCellDimension extends Parchment.Attributor {
+class PaperReceiptCellAttribute extends Parchment.Attributor {
+  override canAdd(node: HTMLElement, value: unknown): boolean {
+    return node.tagName === 'TD' && super.canAdd(node, value);
+  }
+}
+
+class PaperReceiptCellDimension extends PaperReceiptCellAttribute {
   constructor(name: string, attribute: string, private readonly property: 'width' | 'height') {
     super(name, attribute, {scope: Parchment.Scope.BLOCK});
   }
 
   override canAdd(node: HTMLElement, value: unknown): boolean {
-    return node.tagName === 'TD' && typeof value === 'string' && /^[1-9]\d{0,3}px$/.test(value)
+    return typeof value === 'string' && /^[1-9]\d{0,3}px$/.test(value)
       && Number(value.slice(0, -2)) <= paperReceiptTableDimensionLimit && super.canAdd(node, value);
   }
 
@@ -120,6 +126,17 @@ class PaperReceiptCellDimension extends Parchment.Attributor {
 const columnWidthAttribute = 'data-column-width';
 Quill.register(new PaperReceiptCellDimension('tableColumnWidth', columnWidthAttribute, 'width'));
 Quill.register(new PaperReceiptCellDimension('tableRowHeight', 'data-row-height', 'height'));
+
+export const paperReceiptTableAlignments = [
+  {value: 'left', label: 'По левому краю'},
+  {value: 'center', label: 'По центру'},
+  {value: 'right', label: 'По правому краю'},
+] as const;
+
+Quill.register(new PaperReceiptCellAttribute('tableAlignment', 'data-table-alignment', {
+  scope: Parchment.Scope.BLOCK,
+  whitelist: paperReceiptTableAlignments.map(alignment => alignment.value),
+}));
 
 class PaperReceiptTable extends TableContainer {
   override optimize(context: Record<string, unknown>): void {
@@ -154,7 +171,7 @@ Quill.register('formats/table-container', PaperReceiptTable, true);
 
 export const paperReceiptFormats = [
   'bold', 'italic', 'underline', 'font', 'size', 'color', 'list', 'align', 'link', 'table', 'tableBorder', 'image', 'paperField',
-  'table-container', 'tableColumnWidth', 'tableRowHeight',
+  'table-container', 'tableColumnWidth', 'tableRowHeight', 'tableAlignment',
 ];
 
 export const paperReceiptImageTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
@@ -168,9 +185,12 @@ export function isPaperReceiptImage(value: string): boolean {
 
 export function setPaperReceiptContents(editor: Quill, operations: Op[]): void {
   editor.setContents(operations.map(operation => {
-    if (!operation.attributes || !('header' in operation.attributes)) return operation;
-    const attributes = {...operation.attributes};
+    const source = operation.attributes;
+    if (!source || (!('header' in source) && !('table' in source))) return operation;
+
+    // Quill initially treats the first line as a paragraph. Create the cell before applying its attributes.
+    const {table, ...attributes} = source;
     delete attributes['header'];
-    return {...operation, attributes};
+    return {...operation, attributes: table === undefined ? attributes : {table, ...attributes}};
   }));
 }

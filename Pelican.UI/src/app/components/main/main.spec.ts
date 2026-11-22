@@ -287,7 +287,7 @@ describe('Administration navigation', () => {
       Array.from(menu.querySelectorAll('button')).find(button => button.textContent.trim() === label)!.click();
     open.click();
     http.expectOne({method: 'GET', url: templateUrl}).flush({operations: [
-      {insert: 'Первая'}, {insert: '\n', attributes: {table: 'row-1'}},
+      {insert: 'Первая'}, {insert: '\n', attributes: {table: 'row-1', align: 'right'}},
       {insert: 'Вторая'}, {insert: '\n', attributes: {table: 'row-1'}},
       {insert: 'Третья'}, {insert: '\n', attributes: {table: 'row-2'}},
       {insert: 'Четвёртая'}, {insert: '\n', attributes: {table: 'row-2'}},
@@ -299,6 +299,11 @@ describe('Administration navigation', () => {
     vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
     const cells = () => Array.from(editor.root.querySelectorAll('td'));
     const tableWidth = () => editor.root.querySelector('table')!.style.getPropertyValue('--receipt-table-width');
+    const tableAlignment = receipt.querySelector<HTMLSelectElement>('.templates__table-alignment select')!;
+    const chooseAlignment = (value: string) => {
+      tableAlignment.value = value;
+      tableAlignment.dispatchEvent(new Event('change'));
+    };
     const rightClickCell = (index: number) => {
       expect(cells()[index].dispatchEvent(new MouseEvent('contextmenu', {button: 2, bubbles: true, cancelable: true}))).toBe(false);
     };
@@ -318,6 +323,9 @@ describe('Administration navigation', () => {
     apply(180);
     expect(cells().map(cell => cell.style.width)).toEqual(['', '180px', '', '180px']);
     expect(tableWidth()).toBe('calc(181px + (100cqi - 1px) * 1 / 2)');
+    chooseAlignment('center');
+    expect(cells().every(cell => cell.dataset['tableAlignment'] === 'center')).toBe(true);
+    expect(cells()[0].classList.contains('ql-align-right')).toBe(true);
 
     editor.setSelection(0, Quill.sources.SILENT);
     harness.detectChanges();
@@ -335,6 +343,7 @@ describe('Administration navigation', () => {
     menuAction('Добавить столбец');
     expect(cells().map(cell => cell.style.height)).toEqual(['60px', '60px', '60px', '', '', '', '', '', '']);
     expect(cells().map(cell => cell.style.width)).toEqual(['', '', '180px', '', '', '180px', '', '', '180px']);
+    expect(cells().every(cell => cell.dataset['tableAlignment'] === 'center')).toBe(true);
 
     receipt.querySelector<HTMLButtonElement>('.templates__save')!.click();
     const save = http.expectOne({method: 'PUT', url: templateUrl});
@@ -346,6 +355,12 @@ describe('Administration navigation', () => {
     expect(cells()[2].style.width).toBe('180px');
     expect(cells()[2].style.height).toBe('60px');
     expect(tableWidth()).toBe('calc(181px + (100cqi - 1px) * 2 / 3)');
+    expect(cells().every(cell => cell.dataset['tableAlignment'] === 'center')).toBe(true);
+    rightClickCell(5);
+    menuAction('Выровнять таблицу по правому краю');
+    expect(cells().every(cell => cell.dataset['tableAlignment'] === 'right')).toBe(true);
+    harness.detectChanges();
+    expect(receipt.querySelector<HTMLSelectElement>('.templates__table-alignment select')!.value).toBe('right');
     rightClickCell(5);
     menuAction('Изменить ширину столбца');
     expect(size.valueAsNumber).toBe(180);
@@ -353,6 +368,37 @@ describe('Administration navigation', () => {
     expect(cells().every(cell => !cell.style.width)).toBe(true);
     expect(cells()[2].style.height).toBe('60px');
     expect(tableWidth()).toBe('');
+    const reopenedAlignment = receipt.querySelector<HTMLSelectElement>('.templates__table-alignment select')!;
+    reopenedAlignment.value = 'left';
+    reopenedAlignment.dispatchEvent(new Event('change'));
+    expect(cells().every(cell => !cell.hasAttribute('data-table-alignment'))).toBe(true);
+    expect(cells()[0].classList.contains('ql-align-right')).toBe(true);
+  });
+
+  it('clears a table cell with Delete at its end and keeps the table and cell formats', async () => {
+    const harness = await RouterTestingHarness.create('/templates');
+    const page = harness.routeNativeElement!.querySelector('.content')!;
+    const receipt = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-title"]')!;
+    receipt.showModal = vi.fn(() => { receipt.open = true; });
+    const http = TestBed.inject(HttpTestingController);
+    page.querySelector<HTMLButtonElement>('.page-actions__button')!.click();
+    const formatting = {table: 'row-1', tableAlignment: 'right', tableColumnWidth: '120px', tableRowHeight: '40px', align: 'center'};
+    http.expectOne({method: 'GET', url: templateUrl}).flush({operations: [
+      {insert: 'Содержимое', attributes: {bold: true}}, {insert: {paperField: 'title'}},
+      {insert: '\n', attributes: formatting},
+      {insert: 'Соседняя'}, {insert: '\n', attributes: {table: 'row-1', tableAlignment: 'right', tableRowHeight: '40px'}},
+      {insert: 'После таблицы\n'},
+    ]});
+    await harness.fixture.whenStable();
+    const editor = Quill.find(receipt.querySelector('.templates__editor')!) as Quill;
+    vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
+    editor.setSelection('Содержимое'.length + 1, Quill.sources.SILENT);
+    expect(editor.root.dispatchEvent(new KeyboardEvent('keydown', {key: 'Delete', bubbles: true, cancelable: true}))).toBe(false);
+    expect(Array.from(editor.root.querySelectorAll('td'), cell => cell.textContent)).toEqual(['', 'Соседняя']);
+    expect(editor.getContents().ops[0]).toEqual({insert: '\n', attributes: formatting});
+    expect(editor.root.querySelector('p')!.textContent).toBe('После таблицы');
+    editor.root.dispatchEvent(new KeyboardEvent('keydown', {key: 'Delete', bubbles: true, cancelable: true}));
+    expect(editor.root.querySelectorAll('td')).toHaveLength(2);
   });
 
   it('copies, cuts and pastes the selection through the editor context menu', async () => {

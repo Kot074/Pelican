@@ -77,6 +77,8 @@ public sealed class PaperReceiptTemplateTests
     [InlineData("""[{"insert":"\n","attributes":{"table":"row-1","tableColumnWidth":120}}]""")]
     [InlineData("""[{"insert":"\n","attributes":{"tableRowHeight":"50px"}}]""")]
     [InlineData("""[{"insert":"Текст","attributes":{"table":"row-1","tableColumnWidth":"120px"}}]""")]
+    [InlineData("""[{"insert":"\n","attributes":{"table":"row-1","tableAlignment":"justify"}}]""")]
+    [InlineData("""[{"insert":"\n","attributes":{"tableAlignment":"center"}}]""")]
     [InlineData("""[{"delete":1}]""")]
     [InlineData("""[{"insert":"Текст","attributes":true}]""")]
     public async Task SaveRejectsUnsupportedOperations(string json)
@@ -111,7 +113,7 @@ public sealed class PaperReceiptTemplateTests
         await database.SaveChangesAsync();
         var operations = JsonSerializer.Deserialize<JsonElement>($$$"""
             [ {"insert":{"paperField":"title"},"attributes":{"bold":true,"font":"times","size":"18pt","color":"#1234ab"}},
-              {"insert":"\n","attributes":{"table":"row-001","tableBorder":"transparent","tableColumnWidth":"180px","tableRowHeight":"60px"}},
+              {"insert":"\n","attributes":{"table":"row-001","tableBorder":"transparent","tableColumnWidth":"180px","tableRowHeight":"60px","tableAlignment":"center","align":"right"}},
               {"insert":{"paperField":"coauthors"}}, {"insert":{"paperField":"section"}},
               {"insert":{"paperField":"total"}}, {"insert":"\n","attributes":{"table":"row-001","tableBorder":"transparent","tableRowHeight":"60px"}},
               {"insert":{"paperField":"authorShort"}}, {"insert":"\n"},
@@ -128,7 +130,7 @@ public sealed class PaperReceiptTemplateTests
         Assert.Null(document.Fields);
         var expected = JsonSerializer.Deserialize<JsonElement>($$$"""
             [ {"insert":"Исследование <A>","attributes":{"bold":true,"font":"times","size":"18pt","color":"#1234ab"}},
-              {"insert":"\n","attributes":{"table":"row-001","tableBorder":"transparent","tableColumnWidth":"180px","tableRowHeight":"60px"}}, {"insert":"Иванова Анна"},
+              {"insert":"\n","attributes":{"table":"row-001","tableBorder":"transparent","tableColumnWidth":"180px","tableRowHeight":"60px","tableAlignment":"center","align":"right"}}, {"insert":"Иванова Анна"},
               {"insert":"51,00"}, {"insert":"\n","attributes":{"table":"row-001","tableBorder":"transparent","tableRowHeight":"60px"}},
               {"insert":"Иванов И.И."}, {"insert":"\n"},
               {"insert":{"image":"{{{Pixel}}}"},"attributes":{"width":"240","height":"90"}}, {"insert":"\n"} ]
@@ -151,6 +153,9 @@ public sealed class PaperReceiptTemplateTests
         Assert.Contains("border:0;", html);
         Assert.Contains("width:180px;height:60px;", html);
         Assert.Contains("width:auto", html);
+        Assert.Contains("cellpadding=\"0\" align=\"center\"", html);
+        Assert.Contains("margin-left:auto;margin-right:auto", html);
+        Assert.Contains("text-align:right", html);
         Assert.Contains("<strong>", html);
         Assert.Contains("&lt;A&gt;", html);
         Assert.Contains("font-size:18pt;color:#1234ab", html);

@@ -92,8 +92,14 @@ internal static class PaperReceiptEmail
             tableWidth = "auto";
             break;
         }
-        html.Append("<table cellspacing=\"0\" cellpadding=\"0\" style=\"border-collapse:collapse;width:")
-            .Append(tableWidth).Append("\"><tbody>");
+        var (alignment, margins) = Attribute(lines[0].Attributes, "tableAlignment") switch
+        {
+            "center" => (" align=\"center\"", ";float:none;margin-left:auto;margin-right:auto"),
+            "right" => (" align=\"right\"", ";float:none;margin-left:auto;margin-right:0"),
+            _ => ("", "")
+        };
+        html.Append("<table cellspacing=\"0\" cellpadding=\"0\"").Append(alignment)
+            .Append(" style=\"border-collapse:collapse;width:").Append(tableWidth).Append(margins).Append("\"><tbody>");
         string? row = null;
         foreach (var line in lines)
         {

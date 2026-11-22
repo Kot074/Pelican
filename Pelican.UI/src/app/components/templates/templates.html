@@ -77,15 +77,25 @@
         <select #tableAction class="templates__insert" aria-label="Изменить таблицу" [disabled]="!inTable()"
                 (change)="editTable(tableAction)">
           <option value="" disabled selected>Изменить таблицу</option>
-            @for (action of tableMenuActions; track action.value) {
-              <option [value]="action.value">{{ action.label }}</option>
-            }
+          @for (action of tableMenuActions; track action.value) {
+            <option [value]="action.value">{{ action.label }}</option>
+          }
         </select>
         <label class="templates__table-border">
           Границы таблицы
-          <select #tableBorder class="templates__insert" [disabled]="!inTable()" (change)="setTableBorder(tableBorder.value)">
+          <select #tableBorder class="templates__insert" [disabled]="!inTable()"
+                  (change)="setTableFormat('tableBorder', tableBorder.value)">
             @for (border of tableBorders; track border.value) {
               <option [value]="border.value" [selected]="selectedTableBorder() === border.value">{{ border.label }}</option>
+            }
+          </select>
+        </label>
+        <label class="templates__table-alignment">
+          Выравнивание таблицы
+          <select #tableAlignment class="templates__insert" [disabled]="!inTable()"
+                  (change)="setTableFormat('tableAlignment', tableAlignment.value)">
+            @for (alignment of tableAlignments; track alignment.value) {
+              <option [value]="alignment.value" [selected]="selectedTableAlignment() === alignment.value">{{ alignment.label }}</option>
             }
           </select>
         </label>
@@ -110,6 +120,13 @@
       <div class="templates__context-group" role="group" aria-label="Изменить таблицу">
         @for (action of tableMenuActions; track action.value) {
           <button type="button" (click)="editorMenu.hidePopover(); runTableAction(action.value, cellRange)">{{ action.label }}</button>
+        }
+      </div>
+      <div class="templates__context-group" role="group" aria-label="Выравнивание таблицы">
+        @for (alignment of tableAlignments; track alignment.value) {
+          <button type="button" (click)="editorMenu.hidePopover(); setTableFormat('tableAlignment', alignment.value, cellRange)">
+            Выровнять таблицу {{ alignment.label.toLowerCase() }}
+          </button>
         }
       </div>
     }

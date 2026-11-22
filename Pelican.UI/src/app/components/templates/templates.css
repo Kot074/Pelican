@@ -43,6 +43,7 @@ app-templates {
 .templates__format-actions.ql-toolbar.ql-snow { border: 0; padding: 0; }
 .templates__format-actions.ql-toolbar.ql-snow .ql-formats { margin: 0; }
 .templates__typography, .templates__dynamic-field, .templates__format-actions, .templates__table-border,
+.templates__table-alignment,
 .templates__insert-group {
   display: flex;
   flex-wrap: wrap;
@@ -56,7 +57,7 @@ app-templates {
   font-size: .9rem;
 }
 .templates__dynamic-field select { inline-size: 12rem; }
-.templates__table-border { font-size: .9rem; }
+.templates__table-border, .templates__table-alignment { font-size: .9rem; }
 .templates__color-picker { position: relative; }
 .templates__color-trigger {
   display: flex;

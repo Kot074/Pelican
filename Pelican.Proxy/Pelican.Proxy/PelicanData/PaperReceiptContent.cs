@@ -64,15 +64,20 @@ internal static class PaperReceiptContent
             && color[0] == '#' && uint.TryParse(color.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out _),
         "tableBorder" => property.Value.ValueKind == JsonValueKind.String
             && property.Value.GetString() is "dashed" or "dotted" or "transparent",
-        "tableColumnWidth" or "tableRowHeight" => insert.ValueKind == JsonValueKind.String
-            && insert.GetString() is { } text && text.Length > 0 && text.All(character => character == '\n')
-            && attributes.TryGetProperty("table", out var table) && table.ValueKind == JsonValueKind.String
+        "tableColumnWidth" or "tableRowHeight" => IsTableCell(insert, attributes)
             && TableDimension(property.Value) is not null,
+        "tableAlignment" => IsTableCell(insert, attributes) && property.Value.ValueKind == JsonValueKind.String
+            && property.Value.GetString() is "left" or "center" or "right",
         "table" or "list" or "link" or "align" or "alt" => property.Value.ValueKind == JsonValueKind.String,
         "width" or "height" => property.Value.ValueKind is JsonValueKind.Number or JsonValueKind.String,
         "header" => property.Value.ValueKind == JsonValueKind.Number,
         _ => false
     };
+
+    private static bool IsTableCell(JsonElement insert, JsonElement attributes) =>
+        insert.ValueKind == JsonValueKind.String && insert.GetString() is { Length: > 0 } text
+        && text.All(character => character == '\n')
+        && attributes.TryGetProperty("table", out var table) && table.ValueKind == JsonValueKind.String;
 
     private static bool IsSupportedEmbed(JsonElement insert)
     {

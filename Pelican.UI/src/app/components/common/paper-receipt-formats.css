@@ -12,6 +12,12 @@
   scrollbar-gutter: stable;
 }
 .templates__editor .ql-editor table, .paper-receipt__document .ql-editor table { width: var(--receipt-table-width, 100%); }
+.ql-editor table:has(> tbody > tr:first-child > td:first-child[data-table-alignment="center"]) {
+  margin-inline: auto;
+}
+.ql-editor table:has(> tbody > tr:first-child > td:first-child[data-table-alignment="right"]) {
+  margin-left: auto;
+}
 .templates__editor .ql-editor td, .paper-receipt__document .ql-editor td {
   width: var(--receipt-auto-column-width, auto);
   overflow-wrap: anywhere;
