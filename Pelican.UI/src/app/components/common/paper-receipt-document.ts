@@ -36,6 +36,33 @@ export class PaperField extends Embed {
 
 Quill.register(PaperField);
 
+export class PaperReceiptLineBreak extends Embed {
+  static override blotName = 'lineBreak';
+  static override tagName = 'span';
+  static override className = 'paper-receipt__line-break';
+
+  static override create(): HTMLElement {
+    const node = super.create() as HTMLElement;
+    node.appendChild(node.ownerDocument.createElement('br'));
+    return node;
+  }
+
+  static override value(): true {
+    return true;
+  }
+
+  override position(index: number): [Node, number] {
+    // The right guard keeps the caret on the new line even at the end of the cell.
+    return index === 0 ? [this.leftGuard, 0] : [this.rightGuard, this.rightGuard.length];
+  }
+
+  html(): string {
+    return `<span class="${PaperReceiptLineBreak.className}"><br></span>`;
+  }
+}
+
+Quill.register(PaperReceiptLineBreak);
+
 export class PaperReceiptPageBreak extends BlockEmbed {
   static override blotName = 'pageBreak';
   static override tagName = 'div';
@@ -263,6 +290,7 @@ Quill.register('formats/table-container', PaperReceiptTable, true);
 export const paperReceiptFormats = [
   'bold', 'italic', 'underline', 'font', 'size', 'color', 'list', 'align', 'link', 'table', 'tableBorder', 'image', 'paperField',
   'table-container', 'tableColumnWidth', 'tableRowHeight', 'tableAlignment', 'tableVerticalAlign', 'tableColSpan', 'tableRowSpan',
+  PaperReceiptLineBreak.blotName,
 ];
 
 export const paperReceiptDocumentFormats = [...paperReceiptFormats, PaperReceiptPageBreak.blotName];

@@ -677,6 +677,58 @@ describe('Administration navigation', () => {
     expect(panel.getAttribute('aria-label')).toBe('Действия с изображением');
   });
 
+  it('keeps Enter and Shift+Enter inside a merged cell and saves both line breaks', async () => {
+    const harness = await RouterTestingHarness.create('/templates');
+    const page = harness.routeNativeElement!.querySelector('.content')!;
+    const receipt = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-title"]')!;
+    receipt.showModal = vi.fn(() => { receipt.open = true; });
+    receipt.close = vi.fn(() => { receipt.open = false; });
+    const http = TestBed.inject(HttpTestingController);
+    const open = page.querySelector<HTMLButtonElement>('.page-actions__button')!;
+    const merged = {table: 'row-1', tableColSpan: '2', tableVerticalAlign: 'middle'};
+    open.click();
+    http.expectOne({method: 'GET', url: templateUrl}).flush({operations: [
+      {insert: 'АБВГ'}, {insert: '\n', attributes: merged},
+      {insert: '\n', attributes: {table: 'row-1'}},
+      {insert: 'После таблицы\n'},
+    ]});
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const editor = Quill.find(receipt.querySelector('.templates__editor')!) as Quill;
+    vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
+    const enter = (shiftKey = false) => editor.root.dispatchEvent(
+      new KeyboardEvent('keydown', {key: 'Enter', shiftKey, bubbles: true, cancelable: true}));
+
+    editor.setSelection(1, 2, Quill.sources.SILENT);
+    expect(enter()).toBe(false);
+    expect(editor.getSelection()).toEqual({index: 2, length: 0});
+    editor.setSelection(3, 0, Quill.sources.SILENT);
+    expect(enter(true)).toBe(false);
+    expect(editor.getSelection()).toEqual({index: 4, length: 0});
+    expect(editor.getLine(4)[0]?.domNode).toBe(editor.root.querySelector('td'));
+    expect(editor.root.querySelectorAll('td')).toHaveLength(2);
+    expect(editor.root.querySelectorAll('td .paper-receipt__line-break br')).toHaveLength(2);
+    expect(editor.root.querySelector('p')?.textContent).toBe('После таблицы');
+    expect(editor.getContents().ops).toEqual([
+      {insert: 'А'}, {insert: {lineBreak: true}}, {insert: 'Г'}, {insert: {lineBreak: true}},
+      {insert: '\n', attributes: merged}, {insert: '\n', attributes: {table: 'row-1'}},
+      {insert: 'После таблицы\n'},
+    ]);
+    const clipboard = editor.getModule('clipboard') as {convert(value: {html: string}): {ops: unknown[]}};
+    expect(clipboard.convert({html: editor.getSemanticHTML(0, 4)}).ops)
+      .toContainEqual({insert: {lineBreak: true}});
+
+    receipt.querySelector<HTMLButtonElement>('.templates__save')!.click();
+    const save = http.expectOne({method: 'PUT', url: templateUrl});
+    save.flush(null, {status: 204, statusText: 'No Content'});
+    await harness.fixture.whenStable();
+    open.click();
+    http.expectOne({method: 'GET', url: templateUrl}).flush(save.request.body);
+    await harness.fixture.whenStable();
+    expect(editor.root.querySelectorAll('td .paper-receipt__line-break br')).toHaveLength(2);
+    expect(editor.root.querySelector('td')?.colSpan).toBe(2);
+  });
+
   it('clears a table cell with Delete at its end and keeps the table and cell formats', async () => {
     const harness = await RouterTestingHarness.create('/templates');
     const page = harness.routeNativeElement!.querySelector('.content')!;

@@ -75,7 +75,9 @@ internal static class PaperReceiptEmail
             var insert = operation.GetProperty("insert");
             if (insert.ValueKind != JsonValueKind.String)
             {
-                if (insert.TryGetProperty("image", out var image) && PaperReceiptContent.IsSupportedOperation(operation))
+                if (PaperReceiptContent.IsLineBreak(insert))
+                    line.Append("<br>");
+                else if (insert.TryGetProperty("image", out var image) && PaperReceiptContent.IsSupportedOperation(operation))
                     line.Append(RenderImage(body, image.GetString()!, attributes));
                 else if (body is null && PaperReceiptContent.IsPageBreakOperation(operation))
                 {
@@ -217,8 +219,9 @@ internal static class PaperReceiptEmail
         }
         if (Attribute(line.Attributes, "align") is ("center" or "right" or "justify" or "left") and var align)
             html.Append("text-align:").Append(align).Append(';');
-        html.Append("\">").Append(line.Content.Length == 0 ? "<br>" : line.Content)
-            .Append("</").Append(tag).Append('>');
+        html.Append("\">").Append(line.Content);
+        if (line.Content.Length == 0 || line.Content.EndsWith("<br>", StringComparison.Ordinal)) html.Append("<br>");
+        html.Append("</").Append(tag).Append('>');
     }
 
     private static string RenderText(string text, JsonElement attributes)

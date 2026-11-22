@@ -85,6 +85,8 @@ public sealed class PaperReceiptTemplateTests
     [InlineData("""[{"insert":"\n","attributes":{"table":"row-1","tableRowSpan":"1000"}}]""")]
     [InlineData("""[{"insert":"\n","attributes":{"tableRowSpan":"2"}}]""")]
     [InlineData("""[{"insert":{"pageBreak":true}}]""")]
+    [InlineData("""[{"insert":{"lineBreak":false}}]""")]
+    [InlineData("""[{"insert":{"lineBreak":true,"extra":true}}]""")]
     [InlineData("""[{"delete":1}]""")]
     [InlineData("""[{"insert":"Текст","attributes":true}]""")]
     public async Task SaveRejectsUnsupportedOperations(string json)
@@ -95,6 +97,25 @@ public sealed class PaperReceiptTemplateTests
         var document = new PaperReceiptTemplateDocument(JsonSerializer.Deserialize<JsonElement>(json));
 
         Assert.IsType<BadRequestObjectResult>(await controller.Save(document, CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RendersLineBreaksInsideOneTableCell(bool document)
+    {
+        var operations = JsonSerializer.Deserialize<JsonElement>("""
+            [{"insert":"First"},{"insert":{"lineBreak":true}},{"insert":"Second"},{"insert":{"lineBreak":true}},
+             {"insert":"\n","attributes":{"table":"row-1"}},{"insert":"Neighbor"},
+             {"insert":"\n","attributes":{"table":"row-1"}}]
+            """);
+        Assert.All(operations.EnumerateArray(), operation => Assert.True(PaperReceiptContent.IsSupportedOperation(operation)));
+
+        var html = document ? PaperReceiptPdf.CreateHtml(operations) : Assert.IsType<TextPart>(PaperReceiptEmail.CreateBody(operations)).Text;
+        Assert.Contains(">First<br>Second<br><br></td>", html);
+        Assert.Contains(">Neighbor</td>", html);
+        Assert.Equal(2, html.Split("<td", StringSplitOptions.None).Length - 1);
+        Assert.Equal(1, html.Split("<tr", StringSplitOptions.None).Length - 1);
     }
 
     [Theory]

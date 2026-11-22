@@ -9,7 +9,7 @@ import {firstValueFrom} from 'rxjs';
 import {
   isPaperReceiptImage, PaperField, paperReceiptDefaultFontSize, paperReceiptFonts, paperReceiptFontSizes, paperReceiptDocumentFormats,
   PaperReceiptImage, paperReceiptImageLimit, paperReceiptImageTypes, paperReceiptSizeLimit, paperReceiptTableAlignments,
-  PaperReceiptPageBreak, paperReceiptTableBorders,
+  PaperReceiptLineBreak, PaperReceiptPageBreak, paperReceiptTableBorders,
   paperReceiptTableDimensionLimit, paperReceiptVerticalAlignments, setPaperReceiptContents,
   type PaperReceiptDocument, type PaperReceiptField,
 } from '../common/paper-receipt-document';
@@ -263,8 +263,14 @@ export class Templates {
     const range = editor?.getSelection(true);
     if (!editor || !range || this.busy() || !this.fields().some(item => item.key === field)) return;
 
+    editor.updateContents(new Delta().retain(range.index).delete(range.length)
+      .insert({paperField: field}, this.getInlineFormats(editor, range)), Quill.sources.USER);
+    editor.setSelection(range.index + 1, Quill.sources.SILENT);
+  }
+
+  private getInlineFormats(editor: Quill, range: Range) {
     const {bold, italic, underline, link, font, size, color} = editor.getFormat(range);
-    const attributes = {
+    return {
       bold: bold === true || undefined,
       italic: italic === true || undefined,
       underline: underline === true || undefined,
@@ -273,9 +279,6 @@ export class Templates {
       size: typeof size === 'string' ? size : undefined,
       color: typeof color === 'string' ? color : undefined,
     };
-    editor.updateContents(new Delta().retain(range.index).delete(range.length)
-      .insert({paperField: field}, attributes), Quill.sources.USER);
-    editor.setSelection(range.index + 1, Quill.sources.SILENT);
   }
 
   private insertTable(): void {
@@ -914,6 +917,10 @@ export class Templates {
         keyboard: {
           bindings: {
             'table delete': false,
+            'table enter': {
+              key: 'Enter', shiftKey: null, format: ['table'],
+              handler: (range: Range) => !this.insertCellLineBreak(editor, range),
+            },
             'table tab': {
               key: 'Tab', shiftKey: null, format: ['table'],
               handler: (range: Range, context: {event: KeyboardEvent}) =>
@@ -949,6 +956,12 @@ export class Templates {
       formats: paperReceiptDocumentFormats,
       placeholder: 'Введите текст шаблона',
     });
+    editor.root.addEventListener('beforeinput', event => {
+      if (!event.cancelable || event.isComposing || event.defaultPrevented
+        || (event.inputType !== 'insertParagraph' && event.inputType !== 'insertLineBreak')) return;
+      const range = editor.getSelection();
+      if (range && this.insertCellLineBreak(editor, range)) event.preventDefault();
+    });
     editor.root.addEventListener('keydown', event => this.cellSelectionKeydown(editor, event), {capture: true});
     editor.on('editor-change', (event, value, _previous, source) => {
       if (event === 'text-change') this.clearCellSelection();
@@ -978,9 +991,25 @@ export class Templates {
     return false;
   }
 
+  private insertCellLineBreak(editor: Quill, range: Range): boolean {
+    const [, , cell, offset] = (editor.getModule('table') as Table).getTable(range);
+    if (!cell || !this.ready() || this.busy()) return false;
+
+    const length = Math.min(range.length, cell.length() - 1 - offset);
+    const change = new Delta().retain(range.index).delete(length)
+      .insert({lineBreak: true}, this.getInlineFormats(editor, {index: range.index, length}));
+    editor.history.cutoff();
+    editor.updateContents(change, Quill.sources.USER);
+    editor.history.cutoff();
+    editor.setSelection(range.index + 1, Quill.sources.SILENT);
+    return true;
+  }
+
   private moveBetweenTableRows(editor: Quill, range: Range, offset: number, direction: number): boolean {
     const cell = (editor.getModule('table') as Table).getTable(range)[2];
     if (!cell) return true;
+    if (cell.descendants(PaperReceiptLineBreak).some(lineBreak =>
+      direction < 0 ? editor.getIndex(lineBreak) < range.index : editor.getIndex(lineBreak) >= range.index)) return true;
     const table = cell.table() as TableContainer;
     const rows: TableRow[] = table.rows();
     const column = cell.cellOffset();

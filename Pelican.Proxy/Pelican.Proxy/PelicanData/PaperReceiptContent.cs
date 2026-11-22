@@ -23,6 +23,10 @@ internal static class PaperReceiptContent
         insert.EnumerateObject().Count() == 1 && insert.TryGetProperty("pageBreak", out var pageBreak) &&
         pageBreak.ValueKind == JsonValueKind.True;
 
+    internal static bool IsLineBreak(JsonElement insert) =>
+        insert.ValueKind == JsonValueKind.Object && insert.EnumerateObject().Count() == 1 &&
+        insert.TryGetProperty("lineBreak", out var lineBreak) && lineBreak.ValueKind == JsonValueKind.True;
+
     internal static bool UsesField(JsonElement operations, string field) => operations.EnumerateArray()
         .Any(operation => GetField(operation.GetProperty("insert")) == field);
 
@@ -97,6 +101,7 @@ internal static class PaperReceiptContent
     private static bool IsSupportedEmbed(JsonElement insert)
     {
         if (insert.ValueKind != JsonValueKind.Object || insert.EnumerateObject().Count() != 1) return false;
+        if (IsLineBreak(insert)) return true;
         if (GetField(insert) is { } field) return PaperReceiptFields.Contains(field);
         return insert.TryGetProperty("image", out var image) && image.ValueKind == JsonValueKind.String
             && IsSupportedImage(image.GetString()!);
