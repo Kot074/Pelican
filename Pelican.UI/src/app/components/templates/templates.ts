@@ -1,5 +1,5 @@
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
-import {ChangeDetectorRef, Component, ElementRef, inject, signal, viewChild, ViewEncapsulation} from '@angular/core';
+import {ChangeDetectorRef, Component, computed, ElementRef, inject, signal, viewChild, ViewEncapsulation} from '@angular/core';
 import Quill, {Delta, type Op, type Range} from 'quill';
 import type {TableCell, TableContainer} from 'quill/formats/table.js';
 import type Clipboard from 'quill/modules/clipboard.js';
@@ -22,6 +22,7 @@ const tableActions = {
 interface ImageSize { width: number; height: number; }
 type TableDimension = 'tableColumnWidth' | 'tableRowHeight';
 type ClipboardAction = 'copy' | 'cut' | 'paste';
+type EditorDropdown = 'fields' | 'table';
 type TemplateTab = 'letter' | 'document';
 
 interface TemplateDraft {
@@ -54,7 +55,15 @@ export class Templates {
   protected readonly busy = signal(false);
   protected readonly ready = signal(false);
   protected readonly error = signal('');
-  protected readonly fields = signal<PaperReceiptField[]>([]);
+  private readonly fields = signal<PaperReceiptField[]>([]);
+  protected readonly activeDropdown = signal<EditorDropdown | null>(null);
+  protected readonly fieldQuery = signal('');
+  protected readonly hasFields = computed(() => this.fields().length > 0);
+  protected readonly filteredFields = computed(() => {
+    const query = this.fieldQuery().trim().toLowerCase().replaceAll('ё', 'е');
+    const fields = this.fields();
+    return query ? fields.filter(field => field.label.toLowerCase().replaceAll('ё', 'е').includes(query)) : fields;
+  });
   protected readonly inTable = signal(false);
   protected readonly editorMenuContext = signal<EditorMenuContext | null>(null);
   protected readonly tableSizing = signal<{dimension: TableDimension; range: Range} | null>(null);
@@ -173,6 +182,7 @@ export class Templates {
     this.selectedFontSize.set(paperReceiptDefaultFontSize);
     this.selectedColor.set('#000000');
     this.colorPaletteOpen.set(false);
+    this.activeDropdown.set(null);
     this.selectedTableBorder.set('');
     this.selectedTableAlignment.set('left');
   }
@@ -192,12 +202,36 @@ export class Templates {
     editor.setSelection(range.index + (offset ? 2 : 1), Quill.sources.SILENT);
   }
 
-  protected insertField(select: HTMLSelectElement): void {
-    const field = select.value;
-    select.value = '';
+  protected toggleDropdown(dropdown: EditorDropdown, search?: HTMLInputElement): void {
+    const next = this.activeDropdown() === dropdown ? null : dropdown;
+    this.activeDropdown.set(next);
+    if (next === 'fields' && search) {
+      this.fieldQuery.set('');
+      this.changeDetector.detectChanges();
+      search.focus();
+    }
+  }
+
+  protected dismissDropdown(event: MouseEvent): void {
+    if (this.activeDropdown() && event.target instanceof Element && !event.target.closest('.templates__dropdown')) {
+      this.activeDropdown.set(null);
+    }
+  }
+
+  protected closeDropdownOnEscape(event: Event, trigger: HTMLButtonElement, dropdown: EditorDropdown): void {
+    if (this.activeDropdown() !== dropdown) return;
+
+    event.preventDefault();
+    event.stopPropagation();
+    this.activeDropdown.set(null);
+    trigger.focus();
+  }
+
+  protected insertField(field: string): void {
+    this.activeDropdown.set(null);
     const editor = this.editor;
     const range = editor?.getSelection(true);
-    if (!editor || !range || !this.fields().some(item => item.key === field)) return;
+    if (!editor || !range || this.busy() || !this.fields().some(item => item.key === field)) return;
 
     const {bold, italic, underline, link, font, size, color} = editor.getFormat(range);
     const attributes = {
@@ -230,13 +264,8 @@ export class Templates {
     this.selectedTableAlignment.set('left');
   }
 
-  protected editTable(select: HTMLSelectElement): void {
-    const action = select.value;
-    select.value = '';
-    this.runTableAction(action);
-  }
-
   protected runTableAction(action: string, target?: Range): void {
+    this.activeDropdown.set(null);
     const editor = this.editor;
     const range = target ?? editor?.getSelection(true);
     if (!editor || !range || this.busy()) return;
@@ -327,6 +356,7 @@ export class Templates {
       || !editor.root.contains(event.target)) return;
 
     event.preventDefault();
+    this.activeDropdown.set(null);
     const selection = editor.getSelection() ?? editor.selection.savedRange;
     const hasPoint = event.button === 2 || event.clientX !== 0 || event.clientY !== 0;
     const [line] = editor.getLine(selection.index);
@@ -578,6 +608,7 @@ export class Templates {
     this.selectedTableBorder.set(formats?.['tableBorder'] ?? '');
     this.selectedTableAlignment.set(formats?.['tableAlignment'] ?? 'left');
     this.imageSelected.set(range.length === 1 && editor.scroll.descendants(PaperReceiptImage, range.index, 1).length === 1);
+    if (this.activeDropdown() === 'table' && (!cell || this.imageSelected())) this.activeDropdown.set(null);
     this.updateTypography(editor, range);
   }
 

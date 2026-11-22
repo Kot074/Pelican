@@ -5,7 +5,8 @@
 </div>
 
 <dialog #receiptDialog class="templates__dialog" aria-labelledby="receipt-title" [attr.aria-busy]="busy()"
-        (click)="dismissColorPalette($event, colorPicker)" (keydown.escape)="escapeColorPalette($event, colorPicker, colorTrigger)"
+        (click)="dismissColorPalette($event, colorPicker); dismissDropdown($event)"
+        (keydown.escape)="escapeColorPalette($event, colorPicker, colorTrigger)"
         (cancel)="busy() && $event.preventDefault()">
   <h2 id="receipt-title">Шаблоны уведомления о приеме доклада</h2>
   <div #receiptTabs class="templates__tabs" role="tablist" aria-label="Шаблоны уведомления"
@@ -79,30 +80,41 @@
       <button type="button" class="templates__insert" [disabled]="busy() || inTable()"
               (mousedown)="$event.preventDefault()" (click)="insertPageBreak()">Разрыв страницы</button>
     }
-    <label class="templates__dynamic-field">
-      Динамическое поле
-      <select #paperField class="templates__insert" [disabled]="busy() || !fields().length"
-              (change)="insertField(paperField)">
-        <option value="" hidden></option>
-        @for (field of fields(); track field.key) {
-          <option [value]="field.key">{{ field.label }}</option>
-        }
-      </select>
-    </label>
-  </div>
-  @if (ready() && (inTable() || imageSelected())) {
-    <fieldset class="templates__context-actions" [attr.aria-label]="imageSelected() ? 'Действия с изображением' : 'Действия с таблицей'"
-              [disabled]="busy()">
-      @if (imageSelected()) {
-        <button class="templates__insert" type="button" aria-haspopup="dialog"
-                (click)="openImageSize(imageSizeDialog, widthInput, heightInput)">Размер изображения</button>
-      } @else {
-        <select #tableAction class="templates__insert" aria-label="Изменить таблицу" (change)="editTable(tableAction)">
-          <option value="" disabled selected>Изменить таблицу</option>
-          @for (action of tableMenuActions; track action.value) {
-            <option [value]="action.value">{{ action.label }}</option>
+    <div class="templates__dropdown templates__dropdown--fields"
+         (keydown.escape)="closeDropdownOnEscape($event, fieldToggle, 'fields')">
+      <button #fieldToggle type="button" class="templates__dropdown-toggle" aria-controls="receipt-dynamic-fields"
+              [attr.aria-expanded]="activeDropdown() === 'fields'" [disabled]="busy() || !hasFields()"
+              (click)="toggleDropdown('fields', fieldSearch)">Динамическое поле</button>
+      <div id="receipt-dynamic-fields" class="templates__dropdown-panel" [hidden]="activeDropdown() !== 'fields'">
+        <input #fieldSearch class="templates__insert templates__field-search" type="search" aria-label="Поиск динамического поля"
+               placeholder="Найти поле" autocomplete="off" [value]="fieldQuery()" (input)="fieldQuery.set(fieldSearch.value)">
+        <div class="templates__dropdown-list">
+          @for (field of filteredFields(); track field.key) {
+            <button type="button" (click)="insertField(field.key)">{{ field.label }}</button>
+          } @empty {
+            <p class="templates__dropdown-empty" role="status">Поля не найдены</p>
           }
-        </select>
+        </div>
+      </div>
+    </div>
+  </div>
+  @if (ready()) {
+    @let showTableActions = inTable() && !imageSelected();
+    <fieldset class="templates__context-actions"
+              [attr.aria-label]="imageSelected() ? 'Действия с изображением' : 'Действия с таблицей'"
+              [attr.aria-hidden]="showTableActions || imageSelected() ? null : true" [disabled]="busy()">
+      <div class="templates__context-controls" [attr.inert]="showTableActions ? null : ''">
+        <div class="templates__dropdown templates__dropdown--table"
+             (keydown.escape)="closeDropdownOnEscape($event, tableToggle, 'table')">
+          <button #tableToggle class="templates__dropdown-toggle" type="button" aria-controls="receipt-table-actions"
+                  [attr.aria-expanded]="activeDropdown() === 'table'" (click)="toggleDropdown('table')">Изменить таблицу</button>
+          <div id="receipt-table-actions" class="templates__dropdown-panel templates__dropdown-list"
+               [hidden]="activeDropdown() !== 'table'">
+            @for (action of tableMenuActions; track action.value) {
+              <button type="button" (click)="runTableAction(action.value)">{{ action.label }}</button>
+            }
+          </div>
+        </div>
         <label class="templates__table-border">
           Границы ячейки
           <select #tableBorder class="templates__insert"
@@ -121,6 +133,10 @@
             }
           </select>
         </label>
+      </div>
+      @if (imageSelected()) {
+        <button class="templates__insert templates__context-image" type="button" aria-haspopup="dialog"
+                (click)="openImageSize(imageSizeDialog, widthInput, heightInput)">Размер изображения</button>
       }
     </fieldset>
   }
