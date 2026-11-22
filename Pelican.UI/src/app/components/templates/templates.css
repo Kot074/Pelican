@@ -76,6 +76,20 @@ app-templates {
 }
 .templates__format-actions.ql-toolbar.ql-snow { border: 0; padding: 0; }
 .templates__format-actions.ql-toolbar.ql-snow .ql-formats { margin: 0; }
+.templates__page-break-icon {
+  display: grid;
+  align-items: center;
+  inline-size: 13px;
+  block-size: 16px;
+  margin-inline: auto;
+  border: 1.5px solid currentColor;
+  border-radius: 2px;
+}
+.templates__page-break-icon::before {
+  content: '';
+  border-block-start: 1px dashed currentColor;
+}
+.templates__format-actions button[aria-keyshortcuts]:disabled { opacity: .55; }
 .templates__typography, .templates__format-actions, .templates__table-border,
 .templates__table-alignment, .templates__context-controls {
   display: flex;

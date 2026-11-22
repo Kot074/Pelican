@@ -197,7 +197,7 @@ describe('Administration navigation', () => {
     expect(editor.root.querySelector('strong')?.textContent).toBe('Доклад принят');
   });
 
-  it('keeps both template drafts and persists a removable page break at the caret', async () => {
+  it.each(['icon', 'Ctrl+Enter'])('inserts a removable page break via %s and preserves both drafts', async method => {
     const harness = await RouterTestingHarness.create('/templates');
     const host = harness.routeNativeElement!;
     const dialog = host.querySelector<HTMLDialogElement>('.templates__dialog')!;
@@ -211,15 +211,26 @@ describe('Administration navigation', () => {
 
     const editor = Quill.find(dialog.querySelector('.templates__editor')!) as Quill;
     const tabs = dialog.querySelectorAll<HTMLButtonElement>('[role="tab"]');
-    const pageBreak = () => Array.from(dialog.querySelectorAll('button'))
-      .find(button => button.textContent === 'Разрыв страницы');
-    expect(pageBreak()).toBeUndefined();
+    const pageBreak = () => dialog.querySelector<HTMLButtonElement>('button[aria-label="Разрыв страницы"]');
+    const pressShortcut = () => {
+      const event = new KeyboardEvent('keydown', {key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true});
+      editor.root.dispatchEvent(event);
+      return event;
+    };
+    expect(pageBreak()).toBeNull();
+    editor.setSelection(0, 0, Quill.sources.SILENT);
+    pressShortcut();
+    expect(editor.root.querySelector('.paper-receipt__page-break')).toBeNull();
     editor.insertText(0, 'Новое ', Quill.sources.USER);
     tabs[1].click();
     harness.detectChanges();
     editor.setText('ПерваяВторая');
     editor.setSelection('Первая'.length, 0, Quill.sources.SILENT);
-    pageBreak()!.click();
+    const button = pageBreak()!;
+    expect(button.getAttribute('aria-keyshortcuts')).toBe('Control+Enter');
+    expect(button.textContent.trim()).toBe('');
+    if (method === 'icon') button.click();
+    else expect(pressShortcut().defaultPrevented).toBe(true);
     const documentOperations = [{insert: 'Первая\n'}, {insert: {pageBreak: true}}, {insert: 'Вторая\n'}];
     expect(editor.getContents().ops).toEqual(documentOperations);
     expect(editor.getSelection()?.index).toBe('Первая\n'.length + 1);
@@ -227,7 +238,7 @@ describe('Administration navigation', () => {
     tabs[0].click();
     harness.detectChanges();
     expect(editor.getText()).toBe('Новое Письмо\n');
-    expect(pageBreak()).toBeUndefined();
+    expect(pageBreak()).toBeNull();
     tabs[1].click();
     harness.detectChanges();
     expect(editor.getContents().ops).toEqual(documentOperations);

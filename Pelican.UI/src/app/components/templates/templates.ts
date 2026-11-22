@@ -187,19 +187,22 @@ export class Templates {
     this.selectedTableAlignment.set('left');
   }
 
-  protected insertPageBreak(): void {
+  protected insertPageBreak(range?: Range): boolean {
     const editor = this.editor;
-    if (!editor || this.busy() || this.activeTab() !== 'document') return;
+    if (!editor || !this.ready() || this.busy() || this.activeTab() !== 'document') return false;
 
-    editor.focus({preventScroll: true});
-    const range = editor.getSelection();
-    if (!range || (editor.getModule('table') as Table).getTable(range)[0]) return;
+    if (!range) {
+      editor.focus({preventScroll: true});
+      range = editor.getSelection() ?? undefined;
+    }
+    if (!range || (editor.getModule('table') as Table).getTable(range)[0]) return false;
 
     const [, offset] = editor.getLine(range.index);
     editor.history.cutoff();
     editor.insertEmbed(range.index, PaperReceiptPageBreak.blotName, true, Quill.sources.USER);
     editor.history.cutoff();
     editor.setSelection(range.index + (offset ? 2 : 1), Quill.sources.SILENT);
+    return true;
   }
 
   protected toggleDropdown(dropdown: EditorDropdown, search?: HTMLInputElement): void {
@@ -665,6 +668,7 @@ export class Templates {
           bindings: {
             'table delete': false,
             clearTableCell: {key: 'Delete', handler: (range: Range) => this.clearTableCell(range)},
+            pageBreak: {key: 'Enter', ctrlKey: true, handler: (range: Range) => !this.insertPageBreak(range)},
           },
         },
         uploader: {

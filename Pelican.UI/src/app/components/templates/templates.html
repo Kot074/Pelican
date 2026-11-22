@@ -74,12 +74,15 @@
                 [disabled]="busy() || inTable()"></button>
         <button type="button" class="ql-image" title="Добавить изображение" aria-label="Добавить изображение"
                 [disabled]="busy()"></button>
+        @if (activeTab() === 'document') {
+          <button type="button" title="Разрыв страницы (Ctrl+Enter)" aria-label="Разрыв страницы"
+                  aria-keyshortcuts="Control+Enter" [disabled]="busy() || inTable()"
+                  (mousedown)="$event.preventDefault()" (click)="insertPageBreak()">
+            <span class="templates__page-break-icon" aria-hidden="true"></span>
+          </button>
+        }
       </span>
     </div>
-    @if (activeTab() === 'document') {
-      <button type="button" class="templates__insert" [disabled]="busy() || inTable()"
-              (mousedown)="$event.preventDefault()" (click)="insertPageBreak()">Разрыв страницы</button>
-    }
     <div class="templates__dropdown templates__dropdown--fields"
          (keydown.escape)="closeDropdownOnEscape($event, fieldToggle, 'fields')">
       <button #fieldToggle type="button" class="templates__dropdown-toggle" aria-controls="receipt-dynamic-fields"
