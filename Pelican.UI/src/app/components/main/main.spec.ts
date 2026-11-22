@@ -422,7 +422,7 @@ describe('Administration navigation', () => {
     expect(cells()[0].classList.contains('ql-align-right')).toBe(true);
   });
 
-  it('shows only the actions for the selected image or table cell', async () => {
+  it('keeps the context panel mounted and shows only actions for the current selection', async () => {
     const harness = await RouterTestingHarness.create('/templates');
     const page = harness.routeNativeElement!.querySelector('.content')!;
     const receipt = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-title"]')!;
@@ -436,28 +436,37 @@ describe('Administration navigation', () => {
     await harness.fixture.whenStable();
     harness.detectChanges();
     const editor = Quill.find(receipt.querySelector('.templates__editor')!) as Quill;
-    const panel = () => receipt.querySelector('.templates__context-actions');
-    expect(panel()).toBeNull();
+    const panel = receipt.querySelector('.templates__context-actions')!;
+    const tableControls = panel.querySelector('.templates__context-controls')!;
+    const imageControl = () => panel.querySelector('.templates__context-image');
+    expect(panel.getAttribute('aria-hidden')).toBe('true');
+    expect(tableControls.hasAttribute('inert')).toBe(true);
+    expect(imageControl()).toBeNull();
 
     editor.setSelection(0, Quill.sources.SILENT);
     harness.detectChanges();
-    expect(panel()?.getAttribute('aria-label')).toBe('Действия с таблицей');
-    expect(panel()?.querySelector('button[aria-controls="receipt-table-actions"]')).toBeTruthy();
-    expect(panel()?.textContent).not.toContain('Размер изображения');
+    expect(panel.getAttribute('aria-label')).toBe('Действия с таблицей');
+    expect(panel.hasAttribute('aria-hidden')).toBe(false);
+    expect(tableControls.hasAttribute('inert')).toBe(false);
+    expect(tableControls.querySelector('button[aria-controls="receipt-table-actions"]')).toBeTruthy();
+    expect(imageControl()).toBeNull();
 
     editor.root.querySelector('td img')!.dispatchEvent(new MouseEvent('click', {bubbles: true}));
     harness.detectChanges();
-    expect(panel()?.getAttribute('aria-label')).toBe('Действия с изображением');
-    expect(panel()?.textContent).toContain('Размер изображения');
-    expect(panel()?.querySelector('select')).toBeNull();
+    expect(panel.getAttribute('aria-label')).toBe('Действия с изображением');
+    expect(tableControls.hasAttribute('inert')).toBe(true);
+    expect(imageControl()?.textContent).toBe('Размер изображения');
 
     editor.setSelection(editor.getText().indexOf('Обычный') + 1, Quill.sources.SILENT);
     harness.detectChanges();
-    expect(panel()).toBeNull();
+    expect(receipt.querySelector('.templates__context-actions')).toBe(panel);
+    expect(panel.getAttribute('aria-hidden')).toBe('true');
+    expect(tableControls.hasAttribute('inert')).toBe(true);
+    expect(imageControl()).toBeNull();
 
     editor.root.querySelector('p img')!.dispatchEvent(new MouseEvent('click', {bubbles: true}));
     harness.detectChanges();
-    expect(panel()?.getAttribute('aria-label')).toBe('Действия с изображением');
+    expect(panel.getAttribute('aria-label')).toBe('Действия с изображением');
   });
 
   it('clears a table cell with Delete at its end and keeps the table and cell formats', async () => {

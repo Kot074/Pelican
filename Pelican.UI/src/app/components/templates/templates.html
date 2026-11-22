@@ -84,13 +84,12 @@
       </div>
     </div>
   </div>
-  @if (ready() && (inTable() || imageSelected())) {
-    <fieldset class="templates__context-actions" [attr.aria-label]="imageSelected() ? 'Действия с изображением' : 'Действия с таблицей'"
-              [disabled]="busy()">
-      @if (imageSelected()) {
-        <button class="templates__insert" type="button" aria-haspopup="dialog"
-                (click)="openImageSize(imageSizeDialog, widthInput, heightInput)">Размер изображения</button>
-      } @else {
+  @if (ready()) {
+    @let showTableActions = inTable() && !imageSelected();
+    <fieldset class="templates__context-actions"
+              [attr.aria-label]="imageSelected() ? 'Действия с изображением' : 'Действия с таблицей'"
+              [attr.aria-hidden]="showTableActions || imageSelected() ? null : true" [disabled]="busy()">
+      <div class="templates__context-controls" [attr.inert]="showTableActions ? null : ''">
         <div class="templates__dropdown templates__dropdown--table"
              (keydown.escape)="closeDropdownOnEscape($event, tableToggle, 'table')">
           <button #tableToggle class="templates__dropdown-toggle" type="button" aria-controls="receipt-table-actions"
@@ -120,6 +119,10 @@
             }
           </select>
         </label>
+      </div>
+      @if (imageSelected()) {
+        <button class="templates__insert templates__context-image" type="button" aria-haspopup="dialog"
+                (click)="openImageSize(imageSizeDialog, widthInput, heightInput)">Размер изображения</button>
       }
     </fieldset>
   }
