@@ -611,6 +611,15 @@ describe('Administration navigation', () => {
 
     pointer(cells[1], 'pointerdown');
     pointer(cells[4], 'pointermove');
+    pointer(cells[4], 'pointerup');
+    expect(selected()).toEqual(['Верхняя', 'Нижняя']);
+    expect(editor.root.dispatchEvent(new KeyboardEvent('keydown', {key: 'Delete', bubbles: true, cancelable: true}))).toBe(false);
+    expect(cells.map(cell => cell.textContent)).toEqual(['Слева сверху', '', 'Справа сверху', 'Слева снизу', '', 'Справа снизу']);
+    editor.history.undo();
+    expect(cells.map(cell => cell.textContent)).toEqual(['Слева сверху', 'Верхняя', 'Справа сверху', 'Слева снизу', 'Нижняя', 'Справа снизу']);
+
+    pointer(cells[1], 'pointerdown');
+    pointer(cells[4], 'pointermove');
     select(cells[1], cells[4]);
     pointer(cells[4], 'pointerup');
     const menu = receipt.querySelector<HTMLElement>('.templates__context-menu')!;
@@ -729,7 +738,7 @@ describe('Administration navigation', () => {
     expect(editor.root.querySelector('td')?.colSpan).toBe(2);
   });
 
-  it('clears a table cell with Delete at its end and keeps the table and cell formats', async () => {
+  it('deletes only the next character or selected text and keeps the cell boundary and formats', async () => {
     const harness = await RouterTestingHarness.create('/templates');
     const page = harness.routeNativeElement!.querySelector('.content')!;
     const receipt = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-title"]')!;
@@ -746,12 +755,26 @@ describe('Administration navigation', () => {
     await harness.fixture.whenStable();
     const editor = Quill.find(receipt.querySelector('.templates__editor')!) as Quill;
     vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
-    editor.setSelection('Содержимое'.length + 1, Quill.sources.SILENT);
-    expect(editor.root.dispatchEvent(new KeyboardEvent('keydown', {key: 'Delete', bubbles: true, cancelable: true}))).toBe(false);
+    const del = () => editor.root.dispatchEvent(new KeyboardEvent('keydown', {key: 'Delete', bubbles: true, cancelable: true}));
+    const cell = editor.root.querySelector('td')!;
+    editor.setSelection('Содержимое'.length + 1, 0, Quill.sources.SILENT);
+    expect(del()).toBe(false);
+    expect(cell.querySelector('strong')?.textContent).toBe('Содержимое');
+    expect(cell.querySelector('[data-paper-field="title"]')).toBeTruthy();
+
+    editor.setSelection('Содержимое'.length - 1, 0, Quill.sources.SILENT);
+    expect(del()).toBe(false);
+    expect(cell.querySelector('strong')?.textContent).toBe('Содержимо');
+    editor.setSelection(1, 2, Quill.sources.SILENT);
+    expect(del()).toBe(false);
+    expect(cell.querySelector('strong')?.textContent).toBe('Сержимо');
+
+    editor.setSelection(0, 'Сержимо'.length + 1, Quill.sources.SILENT);
+    expect(del()).toBe(false);
     expect(Array.from(editor.root.querySelectorAll('td'), cell => cell.textContent)).toEqual(['', 'Соседняя']);
     expect(editor.getContents().ops[0]).toEqual({insert: '\n', attributes: formatting});
     expect(editor.root.querySelector('p')!.textContent).toBe('После таблицы');
-    editor.root.dispatchEvent(new KeyboardEvent('keydown', {key: 'Delete', bubbles: true, cancelable: true}));
+    expect(del()).toBe(false);
     expect(editor.root.querySelectorAll('td')).toHaveLength(2);
   });
 

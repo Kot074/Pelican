@@ -479,7 +479,11 @@ export class Templates {
   }
 
   private cellSelectionKeydown(editor: Quill, event: KeyboardEvent): void {
-    if (event.key === 'Escape' && this.cellSelection) {
+    if (event.key === 'Delete' && this.cellSelection && editor.isEnabled() && !event.isComposing
+      && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey) {
+      event.preventDefault();
+      this.clearSelectedCells(editor, this.cellSelection.cells);
+    } else if (event.key === 'Escape' && this.cellSelection) {
       event.preventDefault();
       this.collapseCellSelection(editor);
       this.clearCellSelection();
@@ -916,7 +920,9 @@ export class Templates {
         table: true,
         keyboard: {
           bindings: {
-            'table delete': false,
+            'table delete': {
+              key: 'Delete', handler: (range: Range) => this.deleteInTable(editor, range),
+            },
             'table enter': {
               key: 'Enter', shiftKey: null, format: ['table'],
               handler: (range: Range) => !this.insertCellLineBreak(editor, range),
@@ -936,7 +942,6 @@ export class Templates {
               handler: (range: Range, context: {offset: number}) =>
                 this.moveBetweenTableRows(editor, range, context.offset, 1),
             },
-            clearTableCell: {key: 'Delete', handler: (range: Range) => this.clearTableCell(range)},
             pageBreak: {key: 'Enter', ctrlKey: true, handler: (range: Range) => !this.insertPageBreak(range)},
           },
         },
@@ -1026,17 +1031,35 @@ export class Templates {
     return false;
   }
 
-  private clearTableCell(range: Range): boolean {
-    const editor = this.editor;
-    if (!editor) return true;
-
-    const cell = (editor.getModule('table') as Table).getTable(range)[2];
+  private deleteInTable(editor: Quill, range: Range): boolean {
+    const [, , cell, offset] = (editor.getModule('table') as Table).getTable(range);
     if (!cell) return true;
 
-    const start = editor.getIndex(cell);
-    editor.deleteText(start, cell.length() - 1, Quill.sources.USER);
-    editor.setSelection(start, Quill.sources.SILENT);
+    const remaining = cell.length() - 1 - offset;
+    // At the end of the cell, keep Quill from deleting its structural newline.
+    if (!range.length) return remaining > 0;
+    if (range.length > remaining + 1) return true;
+
+    editor.deleteText(range.index, Math.min(range.length, remaining), Quill.sources.USER);
+    editor.setSelection(range.index, 0, Quill.sources.SILENT);
     return false;
+  }
+
+  private clearSelectedCells(editor: Quill, cells: TableCell[]): void {
+    const change = new Delta();
+    let offset = 0;
+    for (const cell of cells) {
+      const length = cell.length() - 1;
+      if (cell.domNode.hidden || length === 0) continue;
+      const start = editor.getIndex(cell);
+      change.retain(start - offset).delete(length);
+      offset = start + length;
+    }
+    this.clearCellSelection();
+    if (!change.ops.length) return;
+    editor.history.cutoff();
+    editor.updateContents(change, Quill.sources.USER);
+    editor.history.cutoff();
   }
 
   private async insertImages(range: Range, files: File[]): Promise<void> {
