@@ -82,7 +82,9 @@ export class PaperReceiptPreview {
   }
 
   private createViewer(host: HTMLElement, formats: string[]): Quill {
-    return new Quill(host, {theme: 'snow', formats, modules: {toolbar: false, table: true}, readOnly: true});
+    const viewer = new Quill(host, {theme: 'snow', formats, modules: {toolbar: false, table: true}, readOnly: true});
+    viewer.root.lang = 'ru';
+    return viewer;
   }
 
   private hasContent(operations: Op[]): boolean {

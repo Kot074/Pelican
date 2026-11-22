@@ -121,6 +121,31 @@ public sealed class PaperReceiptTemplateTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
+    public void RendersParagraphAlignmentAndListsInOneCell(bool document)
+    {
+        var operations = JsonSerializer.Deserialize<JsonElement>("""
+            [{"insert":"Justified"},{"insert":{"lineBreak":true},"attributes":{"paragraphAlign":"justify"}},
+             {"insert":"First"},{"insert":{"lineBreak":true},"attributes":{"paragraphList":"ordered"}},
+             {"insert":"Second"},{"insert":{"lineBreak":true},"attributes":{"paragraphList":"ordered"}},
+             {"insert":"Bullet"},{"insert":{"lineBreak":true},"attributes":{"paragraphList":"bullet"}},
+             {"insert":"Last"},{"insert":"\n","attributes":{"table":"row-1","align":"right","cellAlign":"left"}},
+             {"insert":"Neighbor"},{"insert":"\n","attributes":{"table":"row-1","cellList":"bullet"}}]
+            """);
+        Assert.All(operations.EnumerateArray(), operation => Assert.True(PaperReceiptContent.IsSupportedOperation(operation)));
+
+        var html = document ? PaperReceiptPdf.CreateHtml(operations) : Assert.IsType<TextPart>(PaperReceiptEmail.CreateBody(operations)).Text;
+        Assert.Contains("text-align:justify;text-align-last:start;hyphens:auto;overflow-wrap:anywhere;\">Justified</p>", html);
+        Assert.Contains("<ol><li style=\"white-space:pre-wrap;text-align:right;\">First</li>" +
+            "<li style=\"white-space:pre-wrap;text-align:right;\">Second</li></ol>", html);
+        Assert.Contains("<ul><li style=\"white-space:pre-wrap;text-align:right;\">Bullet</li></ul>", html);
+        Assert.Contains("text-align:left;\">Last</p></td>", html);
+        Assert.Contains("<ul><li style=\"white-space:pre-wrap;\">Neighbor</li></ul></td>", html);
+        Assert.Equal(2, html.Split("<td", StringSplitOptions.None).Length - 1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
     public void RendersMergedCellsAndVerticalAlignment(bool document)
     {
         var operations = JsonSerializer.Deserialize<JsonElement>("""

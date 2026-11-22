@@ -738,6 +738,62 @@ describe('Administration navigation', () => {
     expect(editor.root.querySelector('td')?.colSpan).toBe(2);
   });
 
+  it('keeps paragraph alignment and consecutive list items inside the same table cell', async () => {
+    const harness = await RouterTestingHarness.create('/templates');
+    const page = harness.routeNativeElement!;
+    const receipt = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-title"]')!;
+    receipt.showModal = vi.fn(() => { receipt.open = true; });
+    receipt.close = vi.fn(() => { receipt.open = false; });
+    const http = TestBed.inject(HttpTestingController);
+    const open = page.querySelector<HTMLButtonElement>('.page-actions__button')!;
+    open.click();
+    http.expectOne({method: 'GET', url: templateUrl}).flush({operations: [
+      {insert: 'Первый'}, {insert: {lineBreak: true}}, {insert: 'Второй'},
+      {insert: '\n', attributes: {table: 'row-1', align: 'right'}},
+      {insert: 'Соседняя'}, {insert: '\n', attributes: {table: 'row-1'}},
+      {insert: 'После таблицы\n'},
+    ]});
+    await harness.fixture.whenStable();
+    const editor = Quill.find(receipt.querySelector('.templates__editor')!) as Quill;
+    vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
+    const click = (selector: string) => receipt.querySelector<HTMLButtonElement>(selector)!.click();
+    const paragraphs = () => [...editor.root.querySelectorAll<HTMLElement>('td .paper-receipt__paragraph')];
+    const select = (index: number) => editor.setSelection(index, 0, Quill.sources.SILENT);
+
+    select(1);
+    click('.ql-align[value="justify"]');
+    expect(paragraphs().map(paragraph => paragraph.dataset['align'])).toEqual(['justify', 'right']);
+    select(7);
+    click('.ql-list[value="ordered"]');
+    select(13);
+    editor.root.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+    expect(editor.getSelection()).toEqual({index: 14, length: 0});
+    editor.insertText(14, 'Третий', Quill.sources.USER);
+    expect(paragraphs().map(paragraph => paragraph.dataset['marker'])).toEqual(['', '1.', '2.']);
+    select(1);
+    click('.ql-list[value="bullet"]');
+    expect(paragraphs().map(paragraph => paragraph.dataset['marker'])).toEqual(['•', '1.', '2.']);
+    expect(editor.root.querySelectorAll('td')).toHaveLength(2);
+    expect(editor.root.querySelector('td + td')?.textContent).toBe('Соседняя');
+    expect(editor.root.querySelector('p')?.textContent).toBe('После таблицы');
+
+    click('.templates__save');
+    const save = http.expectOne({method: 'PUT', url: templateUrl});
+    expect(save.request.body.operations).toContainEqual({
+      insert: {lineBreak: true}, attributes: {paragraphAlign: 'justify', paragraphList: 'bullet'},
+    });
+    expect(save.request.body.operations).toContainEqual({
+      insert: '\n', attributes: {table: 'row-1', align: 'right', cellList: 'ordered'},
+    });
+    save.flush(null, {status: 204, statusText: 'No Content'});
+    await harness.fixture.whenStable();
+    open.click();
+    http.expectOne({method: 'GET', url: templateUrl}).flush(save.request.body);
+    await harness.fixture.whenStable();
+    expect(paragraphs().map(paragraph => [paragraph.dataset['align'], paragraph.dataset['marker']]))
+      .toEqual([['justify', '•'], ['right', '1.'], ['right', '2.']]);
+  });
+
   it('deletes only the next character or selected text and keeps the cell boundary and formats', async () => {
     const harness = await RouterTestingHarness.create('/templates');
     const page = harness.routeNativeElement!.querySelector('.content')!;

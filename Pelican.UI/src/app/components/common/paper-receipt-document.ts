@@ -1,9 +1,10 @@
-import Quill, {Parchment, type Op} from 'quill';
-import {BlockEmbed} from 'quill/blots/block.js';
+import Quill, {Delta, Parchment, type Op, type Range} from 'quill';
+import Block, {BlockEmbed} from 'quill/blots/block.js';
+import Break from 'quill/blots/break.js';
 import Embed from 'quill/blots/embed.js';
 import {ColorAttributor} from 'quill/formats/color.js';
 import Image from 'quill/formats/image.js';
-import {TableContainer} from 'quill/formats/table.js';
+import {TableCell, TableContainer} from 'quill/formats/table.js';
 
 export interface PaperReceiptField {
   key: string;
@@ -36,10 +37,22 @@ export class PaperField extends Embed {
 
 Quill.register(PaperField);
 
+const paragraphAlignments = ['left', 'center', 'right', 'justify'];
+const paragraphLists = ['ordered', 'bullet'];
+const paragraphAttributes = [
+  new Parchment.Attributor('paragraphAlign', 'data-paragraph-align', {
+    scope: Parchment.Scope.INLINE, whitelist: paragraphAlignments,
+  }),
+  new Parchment.Attributor('paragraphList', 'data-paragraph-list', {
+    scope: Parchment.Scope.INLINE, whitelist: paragraphLists,
+  }),
+];
+
 export class PaperReceiptLineBreak extends Embed {
   static override blotName = 'lineBreak';
   static override tagName = 'span';
   static override className = 'paper-receipt__line-break';
+  declare domNode: HTMLElement;
 
   static override create(): HTMLElement {
     const node = super.create() as HTMLElement;
@@ -51,17 +64,41 @@ export class PaperReceiptLineBreak extends Embed {
     return true;
   }
 
+  static override formats(node: HTMLElement): Record<string, string> {
+    return Object.fromEntries(paragraphAttributes.flatMap(attribute => {
+      const value = attribute.value(node);
+      return value ? [[attribute.attrName, value]] : [];
+    }));
+  }
+
+  override formatAt(index: number, length: number, name: string, value: unknown): void {
+    const attribute = paragraphAttributes.find(candidate => candidate.attrName === name);
+    if (!attribute) {
+      super.formatAt(index, length, name, value);
+    } else if (value) {
+      attribute.add(this.domNode, value);
+    } else {
+      attribute.remove(this.domNode);
+    }
+  }
+
   override position(index: number): [Node, number] {
+    const next = this.domNode.closest('.paper-receipt__paragraph')?.nextElementSibling;
+    if (index > 0 && next) return [next, 0];
+
     // The right guard keeps the caret on the new line even at the end of the cell.
     return index === 0 ? [this.leftGuard, 0] : [this.rightGuard, this.rightGuard.length];
   }
 
   html(): string {
-    return `<span class="${PaperReceiptLineBreak.className}"><br></span>`;
+    const node = this.domNode.cloneNode(false) as HTMLElement;
+    node.appendChild(node.ownerDocument.createElement('br'));
+    return node.outerHTML;
   }
 }
 
 Quill.register(PaperReceiptLineBreak);
+paragraphAttributes.forEach(attribute => Quill.register(attribute));
 
 export class PaperReceiptPageBreak extends BlockEmbed {
   static override blotName = 'pageBreak';
@@ -149,6 +186,154 @@ export const paperReceiptTableDimensionLimit = 4096;
 class PaperReceiptCellAttribute extends Parchment.Attributor {
   override canAdd(node: HTMLElement, value: unknown): boolean {
     return node.tagName === 'TD' && super.canAdd(node, value);
+  }
+}
+
+Quill.register(new PaperReceiptCellAttribute('cellAlign', 'data-cell-align', {
+  scope: Parchment.Scope.BLOCK, whitelist: paragraphAlignments,
+}));
+Quill.register(new PaperReceiptCellAttribute('cellList', 'data-cell-list', {
+  scope: Parchment.Scope.BLOCK, whitelist: paragraphLists,
+}));
+
+// These wrappers render paragraphs without adding Quill line endings to the table cell.
+class PaperReceiptParagraph extends Parchment.ParentBlot {
+  static override blotName = 'receipt-paragraph';
+  static override tagName = 'SPAN';
+  static override className = 'paper-receipt__paragraph';
+  static override scope = Parchment.Scope.INLINE_BLOT;
+  static override allowedChildren = Block.allowedChildren;
+  static override defaultChild = Break;
+}
+
+Quill.register(PaperReceiptParagraph);
+
+export function paperReceiptCellParagraphs(cell: TableCell) {
+  const legacyAlign = cell.formats()['align'] as string | undefined;
+  const end = cell.length() - 1;
+  const paragraphs = cell.descendants(PaperReceiptLineBreak).map(marker => {
+    const {paragraphAlign, paragraphList} = marker.formats();
+    return {end: marker.offset(cell), align: paragraphAlign || legacyAlign || 'left', list: paragraphList || false};
+  });
+  paragraphs.push({
+    end,
+    align: cell.domNode.getAttribute('data-cell-align') || legacyAlign || 'left',
+    list: cell.domNode.getAttribute('data-cell-list') || false,
+  });
+  return paragraphs;
+}
+
+class PaperReceiptCell extends TableCell {
+  static override allowedChildren = [...Block.allowedChildren, PaperReceiptParagraph];
+
+  override optimize(context: Record<string, unknown> | MutationRecord[], options?: Record<string, unknown>): void {
+    super.optimize(Array.isArray(context) ? options ?? {} : context);
+    if (!this.parent) return;
+
+    const paragraphs = paperReceiptCellParagraphs(this);
+    const children = this.children.map(child => child);
+    const legacyAlign = this.formats()['align'] || 'left';
+    const useWrappers = paragraphs.some(paragraph => paragraph.list || paragraph.align !== legacyAlign);
+    if (!useWrappers) {
+      children.forEach(child => {
+        if (child instanceof PaperReceiptParagraph) child.unwrap();
+      });
+      return;
+    }
+
+    let wrappers: PaperReceiptParagraph[];
+    if (children.length === paragraphs.length && children.every((child, index) =>
+      child instanceof PaperReceiptParagraph && child.offset(this) === (paragraphs[index - 1]?.end ?? -1) + 1)) {
+      wrappers = children as PaperReceiptParagraph[];
+    } else {
+      children.forEach(child => {
+        if (child instanceof PaperReceiptParagraph) child.unwrap();
+      });
+      let wrapper = this.scroll.create(PaperReceiptParagraph.blotName) as PaperReceiptParagraph;
+      this.moveChildren(wrapper);
+      this.appendChild(wrapper);
+      wrappers = [wrapper];
+      let start = 0;
+      for (const {end} of paragraphs.slice(0, -1)) {
+        wrapper = wrapper.split(end + 1 - start, true) as PaperReceiptParagraph;
+        wrappers.push(wrapper);
+        start = end + 1;
+      }
+    }
+    let number = 0;
+    wrappers.forEach(({domNode}, index) => {
+      const {align, list} = paragraphs[index];
+      number = list === 'ordered' ? number + 1 : 0;
+      const marker = number ? `${number}.` : list === 'bullet' ? '•' : '';
+      if (domNode.dataset['align'] !== align) domNode.dataset['align'] = align;
+      if (domNode.dataset['marker'] !== marker) domNode.dataset['marker'] = marker;
+    });
+  }
+}
+
+Quill.register(PaperReceiptCell, true);
+
+export class PaperReceiptEditor extends Quill {
+  override getFormat(indexOrRange?: number | Range, length = 0): Record<string, unknown> {
+    const range = typeof indexOrRange === 'number' ? {index: indexOrRange, length}
+      : indexOrRange ?? this.getSelection();
+    if (!range) return {};
+
+    const formats = super.getFormat(range);
+    const paragraphs = this.selectedParagraphs(range);
+    if (paragraphs.some(paragraph => paragraph.cell)) {
+      const first = paragraphs[0];
+      for (const name of ['align', 'list'] as const) {
+        if (first[name] && first[name] !== 'left' && paragraphs.every(paragraph => paragraph[name] === first[name])) {
+          formats[name] = first[name];
+        } else {
+          delete formats[name];
+        }
+      }
+    }
+    return formats;
+  }
+
+  override format(name: string, value: unknown, source?: Parameters<Quill['format']>[2]): Delta {
+    if (name !== 'align' && name !== 'list') return super.format(name, value, source);
+    const range = this.getSelection(true);
+    const paragraphs = this.selectedParagraphs(range);
+    if (!paragraphs.some(paragraph => paragraph.cell)) return super.format(name, value, source);
+
+    const change = new Delta();
+    let offset = 0;
+    for (const {index, cell, last} of paragraphs) {
+      const suffix = name === 'align' ? 'Align' : 'List';
+      const attribute = cell ? `${last ? 'cell' : 'paragraph'}${suffix}` : name;
+      const setting = value || (cell && name === 'align' ? 'left' : null);
+      change.retain(index - offset).retain(1, {[attribute]: setting});
+      offset = index + 1;
+    }
+    const applied = this.updateContents(change, source);
+    this.setSelection(range, Quill.sources.SILENT);
+    return applied;
+  }
+
+  private selectedParagraphs(range: Range) {
+    const end = range.index + Math.max(range.length, 1);
+    return this.getLines(range.index, end - range.index).flatMap(line => {
+      if (!(line instanceof Block)) return [];
+      const index = this.getIndex(line);
+      if (!(line instanceof TableCell)) {
+        const {align, list} = line.formats();
+        return [{index: index + line.length() - 1, cell: false, last: true, align, list}];
+      }
+
+      let start = index;
+      return paperReceiptCellParagraphs(line).flatMap(paragraph => {
+        const paragraphEnd = index + paragraph.end;
+        const selected = paragraphEnd >= range.index && start < end;
+        start = paragraphEnd + 1;
+        return selected ? [{
+          ...paragraph, index: paragraphEnd, cell: true, last: paragraph.end === line.length() - 1,
+        }] : [];
+      });
+    });
   }
 }
 
@@ -291,6 +476,7 @@ export const paperReceiptFormats = [
   'bold', 'italic', 'underline', 'font', 'size', 'color', 'list', 'align', 'link', 'table', 'tableBorder', 'image', 'paperField',
   'table-container', 'tableColumnWidth', 'tableRowHeight', 'tableAlignment', 'tableVerticalAlign', 'tableColSpan', 'tableRowSpan',
   PaperReceiptLineBreak.blotName,
+  PaperReceiptParagraph.blotName, 'paragraphAlign', 'paragraphList', 'cellAlign', 'cellList',
 ];
 
 export const paperReceiptDocumentFormats = [...paperReceiptFormats, PaperReceiptPageBreak.blotName];

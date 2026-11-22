@@ -31,7 +31,7 @@ internal static class PaperReceiptEmail
     private static string RenderHtml(JsonElement operations, BodyBuilder? body)
     {
         var lines = ReadLines(operations, body).ToArray();
-        var html = new StringBuilder("<div style=\"font-family:Arial,sans-serif;font-size:12pt\">");
+        var html = new StringBuilder("<div lang=\"ru\" style=\"font-family:Arial,sans-serif;font-size:12pt\">");
         for (var index = 0; index < lines.Length;)
         {
             var line = lines[index];
@@ -47,15 +47,9 @@ internal static class PaperReceiptEmail
                 AppendTable(html, lines.AsSpan(index, end - index));
                 index = end;
             }
-            else if (line.ListTag is { } tag)
+            else if (line.ListTag is not null)
             {
-                html.Append('<').Append(tag).Append('>');
-                do
-                {
-                    AppendLine(html, "li", lines[index++]);
-                }
-                while (index < lines.Length && lines[index].Row is null && lines[index].ListTag == tag);
-                html.Append("</").Append(tag).Append('>');
+                index += AppendList(html, lines.AsSpan(index));
             }
             else
             {
@@ -69,6 +63,7 @@ internal static class PaperReceiptEmail
     private static IEnumerable<ReceiptLine> ReadLines(JsonElement operations, BodyBuilder? body)
     {
         var line = new StringBuilder();
+        var paragraphs = new List<ReceiptLine>();
         foreach (var operation in operations.EnumerateArray())
         {
             operation.TryGetProperty("attributes", out var attributes);
@@ -76,16 +71,16 @@ internal static class PaperReceiptEmail
             if (insert.ValueKind != JsonValueKind.String)
             {
                 if (PaperReceiptContent.IsLineBreak(insert))
-                    line.Append("<br>");
+                {
+                    paragraphs.Add(new ReceiptLine(line.ToString(), attributes,
+                        Alignment: Attribute(attributes, "paragraphAlign"), List: Attribute(attributes, "paragraphList")));
+                    line.Clear();
+                }
                 else if (insert.TryGetProperty("image", out var image) && PaperReceiptContent.IsSupportedOperation(operation))
                     line.Append(RenderImage(body, image.GetString()!, attributes));
                 else if (body is null && PaperReceiptContent.IsPageBreakOperation(operation))
                 {
-                    if (line.Length > 0)
-                    {
-                        yield return new ReceiptLine(line.ToString(), default);
-                        line.Clear();
-                    }
+                    if (line.Length > 0 || paragraphs.Count > 0) yield return FinishLine(default);
                     yield return new ReceiptLine("", default, PageBreak: true);
                 }
                 continue;
@@ -96,15 +91,55 @@ internal static class PaperReceiptEmail
             {
                 if (index > 0)
                 {
-                    yield return new ReceiptLine(line.ToString(), attributes);
-                    line.Clear();
+                    yield return FinishLine(attributes);
                 }
                 if (parts[index].Length > 0)
                     line.Append(RenderText(parts[index], attributes));
             }
         }
-        if (line.Length > 0)
-            yield return new ReceiptLine(line.ToString(), default);
+        if (line.Length > 0 || paragraphs.Count > 0) yield return FinishLine(default);
+
+        ReceiptLine FinishLine(JsonElement attributes)
+        {
+            var content = line.ToString();
+            line.Clear();
+            var cellAlign = Attribute(attributes, "cellAlign");
+            var cellList = Attribute(attributes, "cellList");
+            ReceiptLine[]? cellParagraphs = null;
+            if (Attribute(attributes, "table") is not null && (cellAlign is not null || cellList is not null ||
+                paragraphs.Any(paragraph => paragraph.Alignment is not null || paragraph.List is not null)))
+            {
+                cellParagraphs =
+                [
+                    .. paragraphs,
+                    new ReceiptLine(content, default, Alignment: cellAlign, List: cellList)
+                ];
+                var legacyAlign = Attribute(attributes, "align");
+                for (var index = 0; index < cellParagraphs.Length; index++)
+                    cellParagraphs[index] = cellParagraphs[index] with
+                    {
+                        Alignment = cellParagraphs[index].Alignment ?? legacyAlign
+                    };
+            }
+            if (paragraphs.Count > 0)
+                content = string.Join("<br>", paragraphs.Select(paragraph => paragraph.Content)) + "<br>" + content;
+            paragraphs.Clear();
+            return new ReceiptLine(content, attributes, Paragraphs: cellParagraphs);
+        }
+    }
+
+    private static int AppendList(StringBuilder html, ReadOnlySpan<ReceiptLine> lines)
+    {
+        var tag = lines[0].ListTag!;
+        html.Append('<').Append(tag).Append('>');
+        var count = 0;
+        do
+        {
+            AppendLine(html, "li", lines[count++]);
+        }
+        while (count < lines.Length && lines[count].Row is null && lines[count].ListTag == tag);
+        html.Append("</").Append(tag).Append('>');
+        return count;
     }
 
     private static void AppendTable(StringBuilder html, ReadOnlySpan<ReceiptLine> lines)
@@ -217,10 +252,26 @@ internal static class PaperReceiptEmail
             if (line.RowHeight is { } height)
                 html.Append("height:").Append(height).Append("px;");
         }
-        if (Attribute(line.Attributes, "align") is ("center" or "right" or "justify" or "left") and var align)
+        var alignment = line.Alignment ?? Attribute(line.Attributes, "align");
+        if (line.Paragraphs is null && alignment is ("center" or "right" or "justify" or "left") and var align)
+        {
             html.Append("text-align:").Append(align).Append(';');
-        html.Append("\">").Append(line.Content);
-        if (line.Content.Length == 0 || line.Content.EndsWith("<br>", StringComparison.Ordinal)) html.Append("<br>");
+            if (align == "justify") html.Append("text-align-last:start;hyphens:auto;overflow-wrap:anywhere;");
+        }
+        html.Append("\">");
+        if (line.Paragraphs is { } paragraphs)
+        {
+            for (var index = 0; index < paragraphs.Length;)
+            {
+                if (paragraphs[index].ListTag is null) AppendLine(html, "p", paragraphs[index++], "margin:0;");
+                else index += AppendList(html, paragraphs.AsSpan(index));
+            }
+        }
+        else
+        {
+            html.Append(line.Content);
+            if (line.Content.Length == 0 || line.Content.EndsWith("<br>", StringComparison.Ordinal)) html.Append("<br>");
+        }
         html.Append("</").Append(tag).Append('>');
     }
 
@@ -288,7 +339,8 @@ internal static class PaperReceiptEmail
         attributes.ValueKind == JsonValueKind.Object && attributes.TryGetProperty(name, out var value) &&
         value.ValueKind == JsonValueKind.True;
 
-    private sealed record ReceiptLine(string Content, JsonElement Attributes, bool PageBreak = false)
+    private sealed record ReceiptLine(string Content, JsonElement Attributes, bool PageBreak = false,
+        string? Alignment = null, string? List = null, ReceiptLine[]? Paragraphs = null)
     {
         internal string? Row => Attribute(Attributes, "table");
         internal int? ColumnWidth => CellDimension("tableColumnWidth");
@@ -306,7 +358,7 @@ internal static class PaperReceiptEmail
             Attributes.ValueKind == JsonValueKind.Object && Attributes.TryGetProperty(name, out var value)
                 ? PaperReceiptContent.TableDimension(value) : null;
 
-        internal string? ListTag => Attribute(Attributes, "list") switch
+        internal string? ListTag => (List ?? Attribute(Attributes, "list")) switch
         {
             "ordered" => "ol",
             "bullet" => "ul",

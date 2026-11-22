@@ -9,7 +9,7 @@ import {firstValueFrom} from 'rxjs';
 import {
   isPaperReceiptImage, PaperField, paperReceiptDefaultFontSize, paperReceiptFonts, paperReceiptFontSizes, paperReceiptDocumentFormats,
   PaperReceiptImage, paperReceiptImageLimit, paperReceiptImageTypes, paperReceiptSizeLimit, paperReceiptTableAlignments,
-  PaperReceiptLineBreak, PaperReceiptPageBreak, paperReceiptTableBorders,
+  PaperReceiptEditor, PaperReceiptLineBreak, PaperReceiptPageBreak, paperReceiptCellParagraphs, paperReceiptTableBorders,
   paperReceiptTableDimensionLimit, paperReceiptVerticalAlignments, setPaperReceiptContents,
   type PaperReceiptDocument, type PaperReceiptField,
 } from '../common/paper-receipt-document';
@@ -411,24 +411,48 @@ export class Templates {
     const index = editor.getIndex(anchor);
     const content = new Delta();
     let hasContent = anchor.length() > 1;
+    let lastFormats = anchor.formats();
+    const hasParagraphFormats = [anchor, ...rest].some(cell =>
+      cell.formats()['cellAlign'] || cell.formats()['cellList'] ||
+      cell.descendants(PaperReceiptLineBreak).some(marker => Object.keys(marker.formats()).length > 0));
     for (const cell of rest) {
       if (cell.length() === 1) continue;
-      if (hasContent) content.insert(' ');
+      if (hasContent) {
+        if (hasParagraphFormats) {
+          content.insert({lineBreak: true}, {
+            paragraphAlign: lastFormats['cellAlign'] || lastFormats['align'] || 'left',
+            ...(lastFormats['cellList'] && {paragraphList: lastFormats['cellList']}),
+          });
+        } else {
+          content.insert(' ');
+        }
+      }
       const start = editor.getIndex(cell);
-      for (const op of editor.getContents(start, cell.length() - 1).ops) content.push(op);
+      for (const op of editor.getContents(start, cell.length() - 1).ops) {
+        if (hasParagraphFormats && typeof op.insert === 'object' && 'lineBreak' in op.insert) {
+          content.insert(op.insert, {paragraphAlign: cell.formats()['align'] || 'left', ...op.attributes});
+        } else {
+          content.push(op);
+        }
+      }
       hasContent = true;
+      lastFormats = cell.formats();
     }
 
     const newline = index + anchor.length() - 1;
     const change = new Delta().retain(newline).concat(content).retain(1, {
       tableColSpan: columns > 1 ? String(columns) : null,
       tableRowSpan: rows > 1 ? String(rows) : null,
+      ...(hasParagraphFormats && {
+        cellAlign: lastFormats['cellAlign'] || lastFormats['align'] || 'left',
+        cellList: lastFormats['cellList'] || null,
+      }),
     });
     let offset = newline + 1;
     for (const cell of rest) {
       const start = editor.getIndex(cell);
       change.retain(start - offset).delete(cell.length() - 1).retain(1, {
-        tableColSpan: null, tableRowSpan: null,
+        tableColSpan: null, tableRowSpan: null, cellAlign: null, cellList: null,
       });
       offset = start + cell.length();
     }
@@ -909,7 +933,7 @@ export class Templates {
   }
 
   private createEditor(dialog: HTMLDialogElement, toolbar: HTMLElement, host: HTMLElement): Quill {
-    const editor = new Quill(host, {
+    const editor = new PaperReceiptEditor(host, {
       theme: 'snow',
       bounds: dialog,
       modules: {
@@ -978,6 +1002,7 @@ export class Templates {
       if (range) this.updateSelection(editor, range);
     });
     editor.root.setAttribute('role', 'textbox');
+    editor.root.lang = 'ru';
     editor.root.setAttribute('aria-multiline', 'true');
     editor.root.setAttribute('aria-label', 'Текст шаблона');
     return editor;
@@ -1001,8 +1026,30 @@ export class Templates {
     if (!cell || !this.ready() || this.busy()) return false;
 
     const length = Math.min(range.length, cell.length() - 1 - offset);
+    const paragraphs = paperReceiptCellParagraphs(cell);
+    const paragraph = paragraphs.find(item => item.end >= offset)!;
+    const start = (paragraphs[paragraphs.indexOf(paragraph) - 1]?.end ?? -1) + 1;
+    if (paragraph.list && !length && start === paragraph.end) {
+      editor.format('list', false, Quill.sources.USER);
+      return true;
+    }
+
+    const following = paragraphs.find(item => item.end >= offset + length)!;
+    const attributes = {
+      ...this.getInlineFormats(editor, {index: range.index, length}),
+      paragraphAlign: paragraph.align !== (cell.formats()['align'] || 'left') ? paragraph.align : undefined,
+      paragraphList: paragraph.list || undefined,
+    };
+
+    const last = following.end === cell.length() - 1;
+    const suffix = last ? 'cell' : 'paragraph';
     const change = new Delta().retain(range.index).delete(length)
-      .insert({lineBreak: true}, this.getInlineFormats(editor, {index: range.index, length}));
+      .insert({lineBreak: true}, attributes);
+    if (following !== paragraph) {
+      change.retain(following.end - offset - length).retain(1, {
+        [`${suffix}Align`]: paragraph.align, [`${suffix}List`]: paragraph.list || null,
+      });
+    }
     editor.history.cutoff();
     editor.updateContents(change, Quill.sources.USER);
     editor.history.cutoff();

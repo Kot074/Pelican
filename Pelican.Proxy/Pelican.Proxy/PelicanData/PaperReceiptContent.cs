@@ -87,11 +87,21 @@ internal static class PaperReceiptContent
             && property.Value.GetString() is "top" or "middle" or "bottom",
         "tableColSpan" or "tableRowSpan" => IsTableCell(insert, attributes) && property.Value.ValueKind == JsonValueKind.String
             && CellSpan(property.Value.GetString()) > 1,
+        "cellAlign" => IsTableCell(insert, attributes) && IsParagraphAlignment(property.Value),
+        "cellList" => IsTableCell(insert, attributes) && IsParagraphList(property.Value),
+        "paragraphAlign" => IsLineBreak(insert) && IsParagraphAlignment(property.Value),
+        "paragraphList" => IsLineBreak(insert) && IsParagraphList(property.Value),
         "table" or "list" or "link" or "align" or "alt" => property.Value.ValueKind == JsonValueKind.String,
         "width" or "height" => property.Value.ValueKind is JsonValueKind.Number or JsonValueKind.String,
         "header" => property.Value.ValueKind == JsonValueKind.Number,
         _ => false
     };
+
+    private static bool IsParagraphAlignment(JsonElement value) =>
+        value.ValueKind == JsonValueKind.String && value.GetString() is "left" or "center" or "right" or "justify";
+
+    private static bool IsParagraphList(JsonElement value) =>
+        value.ValueKind == JsonValueKind.String && value.GetString() is "ordered" or "bullet";
 
     private static bool IsTableCell(JsonElement insert, JsonElement attributes) =>
         insert.ValueKind == JsonValueKind.String && insert.GetString() is { Length: > 0 } text

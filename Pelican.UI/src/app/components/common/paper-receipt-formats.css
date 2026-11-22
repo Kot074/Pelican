@@ -39,3 +39,23 @@
 .ql-editor td[colspan] { width: var(--receipt-merged-width, auto) !important; }
 .ql-editor td[data-table-vertical-align="middle"] { vertical-align: middle; }
 .ql-editor td[data-table-vertical-align="bottom"] { vertical-align: bottom; }
+
+.ql-editor .paper-receipt__paragraph { display: block; }
+.ql-editor .paper-receipt__paragraph .paper-receipt__line-break br { display: none; }
+.ql-editor .paper-receipt__paragraph[data-align="left"] { text-align: left; }
+.ql-editor .paper-receipt__paragraph[data-align="center"] { text-align: center; }
+.ql-editor .paper-receipt__paragraph[data-align="right"] { text-align: right; }
+.ql-editor .paper-receipt__paragraph[data-align="justify"], .ql-editor .ql-align-justify {
+  text-align: justify;
+  text-align-last: start;
+  hyphens: auto;
+}
+.ql-editor .paper-receipt__paragraph[data-marker]:not([data-marker=""]) {
+  position: relative;
+  padding-inline-start: 2em;
+}
+.ql-editor .paper-receipt__paragraph[data-marker]:not([data-marker=""])::before {
+  position: absolute;
+  inset-inline-start: 0;
+  content: attr(data-marker);
+}
