@@ -80,6 +80,10 @@ public sealed class PaperReceiptTemplateTests
     [InlineData("""[{"insert":"Текст","attributes":{"table":"row-1","tableColumnWidth":"120px"}}]""")]
     [InlineData("""[{"insert":"\n","attributes":{"table":"row-1","tableAlignment":"justify"}}]""")]
     [InlineData("""[{"insert":"\n","attributes":{"tableAlignment":"center"}}]""")]
+    [InlineData("""[{"insert":"\n","attributes":{"table":"row-1","tableVerticalAlign":"center"}}]""")]
+    [InlineData("""[{"insert":"\n","attributes":{"table":"row-1","tableColSpan":2}}]""")]
+    [InlineData("""[{"insert":"\n","attributes":{"table":"row-1","tableRowSpan":"1000"}}]""")]
+    [InlineData("""[{"insert":"\n","attributes":{"tableRowSpan":"2"}}]""")]
     [InlineData("""[{"insert":{"pageBreak":true}}]""")]
     [InlineData("""[{"delete":1}]""")]
     [InlineData("""[{"insert":"Текст","attributes":true}]""")]
@@ -91,6 +95,28 @@ public sealed class PaperReceiptTemplateTests
         var document = new PaperReceiptTemplateDocument(JsonSerializer.Deserialize<JsonElement>(json));
 
         Assert.IsType<BadRequestObjectResult>(await controller.Save(document, CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RendersMergedCellsAndVerticalAlignment(bool document)
+    {
+        var operations = JsonSerializer.Deserialize<JsonElement>("""
+            [{"insert":"Merged"},{"insert":"\n","attributes":{"table":"row-1","tableColSpan":"2","tableRowSpan":"2","tableVerticalAlign":"bottom","tableColumnWidth":"80px"}},
+             {"insert":"\n","attributes":{"table":"row-1","tableColumnWidth":"100px"}},
+             {"insert":"Middle"},{"insert":"\n","attributes":{"table":"row-1","tableVerticalAlign":"middle"}},
+             {"insert":"\n\n","attributes":{"table":"row-2"}},
+             {"insert":"Neighbor"},{"insert":"\n","attributes":{"table":"row-2"}}]
+            """);
+        Assert.All(operations.EnumerateArray(), operation => Assert.True(PaperReceiptContent.IsSupportedOperation(operation)));
+
+        var html = document ? PaperReceiptPdf.CreateHtml(operations) : Assert.IsType<TextPart>(PaperReceiptEmail.CreateBody(operations)).Text;
+        Assert.Contains("<td colspan=\"2\" rowspan=\"2\"", html);
+        Assert.Contains("vertical-align:bottom;border:1px solid #000;width:180px;\">Merged</td>", html);
+        Assert.Contains("vertical-align:middle;border:1px solid #000;\">Middle</td>", html);
+        Assert.Contains("vertical-align:top;border:1px solid #000;\">Neighbor</td>", html);
+        Assert.Equal(3, html.Split("<td", StringSplitOptions.None).Length - 1);
     }
 
     [Fact]

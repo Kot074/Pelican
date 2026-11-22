@@ -58,6 +58,11 @@ internal static class PaperReceiptContent
             out var size) && size is >= 1 and <= 4096 ? size : null;
     }
 
+    internal static int CellSpan(string? value) =>
+        value is { Length: >= 1 and <= 3 } && value[0] != '0' &&
+        int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var span) &&
+        span is >= 2 and <= 999 ? span : 1;
+
     private static bool IsSupportedAttribute(JsonProperty property, JsonElement insert, JsonElement attributes) => property.Name switch
     {
         "bold" or "italic" or "underline" => property.Value.ValueKind == JsonValueKind.True,
@@ -74,6 +79,10 @@ internal static class PaperReceiptContent
             && TableDimension(property.Value) is not null,
         "tableAlignment" => IsTableCell(insert, attributes) && property.Value.ValueKind == JsonValueKind.String
             && property.Value.GetString() is "left" or "center" or "right",
+        "tableVerticalAlign" => IsTableCell(insert, attributes) && property.Value.ValueKind == JsonValueKind.String
+            && property.Value.GetString() is "top" or "middle" or "bottom",
+        "tableColSpan" or "tableRowSpan" => IsTableCell(insert, attributes) && property.Value.ValueKind == JsonValueKind.String
+            && CellSpan(property.Value.GetString()) > 1,
         "table" or "list" or "link" or "align" or "alt" => property.Value.ValueKind == JsonValueKind.String,
         "width" or "height" => property.Value.ValueKind is JsonValueKind.Number or JsonValueKind.String,
         "header" => property.Value.ValueKind == JsonValueKind.Number,

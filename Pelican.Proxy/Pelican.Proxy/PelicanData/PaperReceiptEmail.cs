@@ -122,26 +122,95 @@ internal static class PaperReceiptEmail
         };
         html.Append("<table cellspacing=\"0\" cellpadding=\"0\"").Append(alignment)
             .Append(" style=\"border-collapse:separate;border-spacing:0;width:").Append(tableWidth).Append(margins).Append("\"><tbody>");
-        string? row = null;
-        foreach (var line in lines)
+        var rowStarts = new List<int> { 0 };
+        for (var index = 1; index < lines.Length; index++)
         {
-            if (line.Row != row)
-            {
-                if (row is not null) html.Append("</tr>");
-                html.Append("<tr>");
-                row = line.Row;
-            }
-            AppendLine(html, "td", line, $"padding:2px 5px;vertical-align:top;border:{line.Border};");
+            if (lines[index].Row != lines[index - 1].Row) rowStarts.Add(index);
         }
-        html.Append("</tr></tbody></table>");
+        rowStarts.Add(lines.Length);
+
+        var covered = new HashSet<int>();
+        for (var row = 0; row < rowStarts.Count - 1; row++)
+        {
+            var height = 0;
+            var hasMergedCells = false;
+            for (var index = rowStarts[row]; index < rowStarts[row + 1]; index++)
+            {
+                height = Math.Max(height, lines[index].RowHeight ?? 0);
+                hasMergedCells |= covered.Contains(index) || lines[index].RowSpan > 1;
+            }
+            if (hasMergedCells && height > 0) html.Append("<tr style=\"height:").Append(height).Append("px;\">");
+            else html.Append("<tr>");
+            for (var index = rowStarts[row]; index < rowStarts[row + 1]; index++)
+            {
+                if (covered.Contains(index)) continue;
+                var line = lines[index];
+                var column = index - rowStarts[row];
+                var columns = line.ColumnSpan;
+                var rows = line.RowSpan;
+                if ((columns > 1 || rows > 1) &&
+                    !TryCoverCells(lines, rowStarts, covered, row, column, rows, columns))
+                    columns = rows = 1;
+
+                var style = $"padding:2px 5px;vertical-align:{line.VerticalAlignment};border:{line.Border};";
+                if (columns > 1)
+                {
+                    var width = SumColumnWidths(lines.Slice(index, columns));
+                    if (width > 0) style += $"width:{width}px;";
+                }
+                AppendLine(html, "td", line, style, columns, rows);
+            }
+            html.Append("</tr>");
+        }
+        html.Append("</tbody></table>");
     }
 
-    private static void AppendLine(StringBuilder html, string tag, ReceiptLine line, string style = "")
+    private static bool TryCoverCells(ReadOnlySpan<ReceiptLine> lines, List<int> rowStarts, HashSet<int> covered,
+        int row, int column, int rows, int columns)
     {
-        html.Append('<').Append(tag).Append(" style=\"white-space:pre-wrap;").Append(style);
+        if (row + rows >= rowStarts.Count) return false;
+        var anchor = rowStarts[row] + column;
+        for (var y = row; y < row + rows; y++)
+        {
+            var first = rowStarts[y] + column;
+            if (first + columns > rowStarts[y + 1]) return false;
+            for (var index = first; index < first + columns; index++)
+            {
+                if (index != anchor && (covered.Contains(index) || lines[index].Content.Length != 0)) return false;
+            }
+        }
+        for (var y = row; y < row + rows; y++)
+        {
+            var first = rowStarts[y] + column;
+            for (var index = first; index < first + columns; index++)
+            {
+                if (index != anchor) covered.Add(index);
+            }
+        }
+        return true;
+    }
+
+    private static int SumColumnWidths(ReadOnlySpan<ReceiptLine> cells)
+    {
+        var total = 0;
+        foreach (var cell in cells)
+        {
+            if (cell.ColumnWidth is not { } width) return 0;
+            total += width;
+        }
+        return total;
+    }
+
+    private static void AppendLine(StringBuilder html, string tag, ReceiptLine line, string style = "",
+        int columns = 1, int rows = 1)
+    {
+        html.Append('<').Append(tag);
+        if (columns > 1) html.Append(" colspan=\"").Append(columns).Append('"');
+        if (rows > 1) html.Append(" rowspan=\"").Append(rows).Append('"');
+        html.Append(" style=\"white-space:pre-wrap;").Append(style);
         if (tag == "td")
         {
-            if (line.ColumnWidth is { } width)
+            if (columns == 1 && line.ColumnWidth is { } width)
                 html.Append("width:").Append(width).Append("px;");
             if (line.RowHeight is { } height)
                 html.Append("height:").Append(height).Append("px;");
@@ -221,6 +290,14 @@ internal static class PaperReceiptEmail
         internal string? Row => Attribute(Attributes, "table");
         internal int? ColumnWidth => CellDimension("tableColumnWidth");
         internal int? RowHeight => CellDimension("tableRowHeight");
+        internal int ColumnSpan => PaperReceiptContent.CellSpan(Attribute(Attributes, "tableColSpan"));
+        internal int RowSpan => PaperReceiptContent.CellSpan(Attribute(Attributes, "tableRowSpan"));
+        internal string VerticalAlignment => Attribute(Attributes, "tableVerticalAlign") switch
+        {
+            "middle" => "middle",
+            "bottom" => "bottom",
+            _ => "top"
+        };
 
         private int? CellDimension(string name) =>
             Attributes.ValueKind == JsonValueKind.Object && Attributes.TryGetProperty(name, out var value)

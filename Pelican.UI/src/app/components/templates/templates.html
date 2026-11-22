@@ -114,7 +114,8 @@
           <div id="receipt-table-actions" class="templates__dropdown-panel templates__dropdown-list"
                [hidden]="activeDropdown() !== 'table'">
             @for (action of tableMenuActions; track action.value) {
-              <button type="button" (click)="runTableAction(action.value)">{{ action.label }}</button>
+              <button type="button" [disabled]="action.value === 'mergeCells' && !canMergeCells()"
+                      (click)="runTableAction(action.value)">{{ action.label }}</button>
             }
           </div>
         </div>
@@ -133,6 +134,15 @@
                   (change)="setTableFormat('tableAlignment', tableAlignment.value)">
             @for (alignment of tableAlignments; track alignment.value) {
               <option [value]="alignment.value" [selected]="selectedTableAlignment() === alignment.value">{{ alignment.label }}</option>
+            }
+          </select>
+        </label>
+        <label class="templates__cell-alignment">
+          Вертикальное выравнивание
+          <select #verticalAlignment class="templates__insert"
+                  (change)="setTableFormat('tableVerticalAlign', verticalAlignment.value)">
+            @for (alignment of verticalAlignments; track alignment.value) {
+              <option [value]="alignment.value" [selected]="selectedVerticalAlignment() === alignment.value">{{ alignment.label }}</option>
             }
           </select>
         </label>
@@ -155,7 +165,17 @@
     @if (context?.cellRange; as cellRange) {
       <div class="templates__context-group" role="group" aria-label="Изменить таблицу">
         @for (action of tableMenuActions; track action.value) {
-          <button type="button" (click)="editorMenu.hidePopover(); runTableAction(action.value, cellRange)">{{ action.label }}</button>
+          <button type="button" [disabled]="action.value === 'mergeCells' && !context?.mergeRange"
+                  (click)="editorMenu.hidePopover(); runTableAction(action.value, action.value === 'mergeCells' ? context?.mergeRange : cellRange)">
+            {{ action.label }}
+          </button>
+        }
+      </div>
+      <div class="templates__context-group" role="group" aria-label="Вертикальное выравнивание ячейки">
+        @for (alignment of verticalAlignments; track alignment.value) {
+          <button type="button" (click)="editorMenu.hidePopover(); setTableFormat('tableVerticalAlign', alignment.value, cellRange)">
+            Выровнять содержимое {{ alignment.label.toLowerCase() }}
+          </button>
         }
       </div>
       <div class="templates__context-group" role="group" aria-label="Выравнивание таблицы">

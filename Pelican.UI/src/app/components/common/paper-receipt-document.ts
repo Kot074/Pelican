@@ -163,12 +163,72 @@ Quill.register(new PaperReceiptCellAttribute('tableAlignment', 'data-table-align
   whitelist: paperReceiptTableAlignments.map(alignment => alignment.value),
 }));
 
+export const paperReceiptVerticalAlignments = [
+  {value: 'top', label: 'По верхнему краю'},
+  {value: 'middle', label: 'По центру'},
+  {value: 'bottom', label: 'По нижнему краю'},
+] as const;
+
+Quill.register(new PaperReceiptCellAttribute('tableVerticalAlign', 'data-table-vertical-align', {
+  scope: Parchment.Scope.BLOCK,
+  whitelist: paperReceiptVerticalAlignments.map(alignment => alignment.value),
+}));
+
+class PaperReceiptCellSpan extends PaperReceiptCellAttribute {
+  override canAdd(node: HTMLElement, value: unknown): boolean {
+    return typeof value === 'string' && /^[1-9]\d{0,2}$/.test(value) && Number(value) > 1
+      && super.canAdd(node, value);
+  }
+}
+
+Quill.register(new PaperReceiptCellSpan('tableColSpan', 'data-table-col-span', {scope: Parchment.Scope.BLOCK}));
+Quill.register(new PaperReceiptCellSpan('tableRowSpan', 'data-table-row-span', {scope: Parchment.Scope.BLOCK}));
+
+function displayTableSpans(rows: HTMLTableCellElement[][], automaticWidth: string): void {
+  const covered = new Set<HTMLTableCellElement>();
+  rows.forEach((row, rowIndex) => row.forEach((cell, columnIndex) => {
+    let columns = Number(cell.dataset['tableColSpan']) || 1;
+    let height = Number(cell.dataset['tableRowSpan']) || 1;
+    if (!covered.has(cell) && (columns > 1 || height > 1)) {
+      const rectangle = rows.slice(rowIndex, rowIndex + height)
+        .map(other => other.slice(columnIndex, columnIndex + columns));
+      const rest = rectangle.flat().slice(1);
+      if (rectangle.length === height && rectangle.every(cells => cells.length === columns)
+        && rest.every(other => !covered.has(other) && !other.textContent && !other.querySelector(':not(br)'))) {
+        rest.forEach(other => covered.add(other));
+      } else {
+        columns = height = 1;
+      }
+    }
+    const hidden = covered.has(cell);
+    for (const [attribute, value] of [
+      ['colspan', !hidden && columns > 1 ? String(columns) : null],
+      ['rowspan', !hidden && height > 1 ? String(height) : null],
+      ['hidden', hidden ? '' : null],
+    ] as const) {
+      if (value === null) {
+        if (cell.hasAttribute(attribute)) cell.removeAttribute(attribute);
+      } else if (cell.getAttribute(attribute) !== value) {
+        cell.setAttribute(attribute, value);
+      }
+    }
+    const widths = columns > 1 && !hidden
+      ? rows[0].slice(columnIndex, columnIndex + columns).map(other => other.getAttribute(columnWidthAttribute) || automaticWidth)
+      : [];
+    const width = widths.length && widths.every(Boolean) ? `calc(${widths.join(' + ')})` : '';
+    if (cell.style.getPropertyValue('--receipt-merged-width') !== width) {
+      cell.style.setProperty('--receipt-merged-width', width);
+    }
+  }));
+}
+
 class PaperReceiptTable extends TableContainer {
   override optimize(context: Record<string, unknown>): void {
     super.optimize(context);
 
     const table = this.domNode as HTMLTableElement;
-    const columns = Array.from(table.rows[0]?.cells ?? []);
+    const rows = Array.from(table.rows, row => Array.from(row.cells));
+    const columns = rows[0] ?? [];
     let automaticColumns = 0;
     let explicitWidth = 0;
     for (const cell of columns) {
@@ -179,6 +239,13 @@ class PaperReceiptTable extends TableContainer {
 
     // Fixed table layout keeps automatic columns at their original share of the editor.
     const automaticWidth = explicitWidth ? `calc(100cqi / ${columns.length})` : '';
+    displayTableSpans(rows, automaticWidth);
+    for (const [index, row] of Array.from(table.rows).entries()) {
+      const cells = rows[index];
+      const height = cells.some(cell => cell.hidden || cell.rowSpan > 1)
+        ? cells.find(cell => cell.dataset['rowHeight'])?.dataset['rowHeight'] ?? '' : '';
+      if (row.style.height !== height) row.style.height = height;
+    }
     const tableWidth = explicitWidth
       ? `calc(${explicitWidth}px + 100cqi * ${automaticColumns} / ${columns.length})` : '';
     for (const [property, value] of [
@@ -195,7 +262,7 @@ Quill.register('formats/table-container', PaperReceiptTable, true);
 
 export const paperReceiptFormats = [
   'bold', 'italic', 'underline', 'font', 'size', 'color', 'list', 'align', 'link', 'table', 'tableBorder', 'image', 'paperField',
-  'table-container', 'tableColumnWidth', 'tableRowHeight', 'tableAlignment',
+  'table-container', 'tableColumnWidth', 'tableRowHeight', 'tableAlignment', 'tableVerticalAlign', 'tableColSpan', 'tableRowSpan',
 ];
 
 export const paperReceiptDocumentFormats = [...paperReceiptFormats, PaperReceiptPageBreak.blotName];

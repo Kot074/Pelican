@@ -1,7 +1,7 @@
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {ChangeDetectorRef, Component, computed, ElementRef, inject, signal, viewChild, ViewEncapsulation} from '@angular/core';
 import Quill, {Delta, type Op, type Range} from 'quill';
-import type {TableCell, TableContainer} from 'quill/formats/table.js';
+import type {TableCell, TableContainer, TableRow} from 'quill/formats/table.js';
 import type Clipboard from 'quill/modules/clipboard.js';
 import {deleteRange} from 'quill/modules/keyboard.js';
 import type Table from 'quill/modules/table.js';
@@ -10,7 +10,8 @@ import {
   isPaperReceiptImage, PaperField, paperReceiptDefaultFontSize, paperReceiptFonts, paperReceiptFontSizes, paperReceiptDocumentFormats,
   PaperReceiptImage, paperReceiptImageLimit, paperReceiptImageTypes, paperReceiptSizeLimit, paperReceiptTableAlignments,
   PaperReceiptPageBreak, paperReceiptTableBorders,
-  paperReceiptTableDimensionLimit, setPaperReceiptContents, type PaperReceiptDocument, type PaperReceiptField,
+  paperReceiptTableDimensionLimit, paperReceiptVerticalAlignments, setPaperReceiptContents,
+  type PaperReceiptDocument, type PaperReceiptField,
 } from '../common/paper-receipt-document';
 import {readTemplateClipboard, writeTemplateClipboard, type TemplateClipboard} from './templates-clipboard';
 
@@ -21,6 +22,7 @@ const tableActions = {
 
 interface ImageSize { width: number; height: number; }
 type TableDimension = 'tableColumnWidth' | 'tableRowHeight';
+type TableSpan = 'tableColSpan' | 'tableRowSpan';
 type ClipboardAction = 'copy' | 'cut' | 'paste';
 type EditorDropdown = 'fields' | 'table';
 type TemplateTab = 'letter' | 'document';
@@ -35,6 +37,7 @@ interface EditorMenuContext {
   range: Range;
   cellRange?: Range;
   imageRange?: Range;
+  mergeRange?: Range;
 }
 
 @Component({
@@ -69,6 +72,7 @@ export class Templates {
   protected readonly tableSizing = signal<{dimension: TableDimension; range: Range} | null>(null);
   protected readonly maxTableDimension = paperReceiptTableDimensionLimit;
   protected readonly tableMenuActions = [
+    {value: 'mergeCells', label: 'Объединить ячейки'},
     {value: 'addRow', label: 'Добавить строку'},
     {value: 'addColumn', label: 'Добавить столбец'},
     {value: 'deleteRow', label: 'Удалить строку'},
@@ -98,6 +102,9 @@ export class Templates {
   protected readonly selectedTableBorder = signal('');
   protected readonly tableAlignments = paperReceiptTableAlignments;
   protected readonly selectedTableAlignment = signal('left');
+  protected readonly verticalAlignments = paperReceiptVerticalAlignments;
+  protected readonly selectedVerticalAlignment = signal('top');
+  protected readonly canMergeCells = signal(false);
   protected readonly preserveImageRatio = signal(true);
   protected readonly maxImageSide = 8192;
   private imageRange?: Range;
@@ -272,6 +279,10 @@ export class Templates {
     const editor = this.editor;
     const range = target ?? editor?.getSelection(true);
     if (!editor || !range || this.busy()) return;
+    if (action === 'mergeCells') {
+      this.mergeCells(editor, range);
+      return;
+    }
 
     const table = editor.getModule('table') as Table;
     const [, row, cell] = table.getTable(range);
@@ -287,6 +298,11 @@ export class Templates {
     const {tableAlignment} = cell.formats();
     const removeLast = (action === 'deleteRow' && row.parent.children.length === 1)
       || (action === 'deleteColumn' && row.children.length === 1);
+    const removing = action === 'deleteRow' || action === 'deleteColumn';
+    const rowAction = action === 'addRow' || action === 'deleteRow';
+    const adjustSpans = !removeLast && action !== 'deleteTable';
+    editor.history.cutoff();
+    if (removing && adjustSpans) this.resizeTableSpans(editor, cell, rowAction, true);
     editor.setSelection(range, Quill.sources.SILENT);
     table[removeLast ? 'deleteTable' : tableActions[action as keyof typeof tableActions]]();
     if (action === 'addRow' && row.next) {
@@ -301,8 +317,96 @@ export class Templates {
         tableRowHeight: newCell.row().children.at(column)?.formats()['tableRowHeight'],
       }));
     }
+    if (!removing && adjustSpans) this.resizeTableSpans(editor, cell, rowAction, false);
+    editor.history.cutoff();
     const selection = editor.getSelection();
     if (selection) this.updateSelection(editor, selection);
+  }
+
+  private resizeTableSpans(editor: Quill, cell: TableCell, rowAction: boolean, removing: boolean): void {
+    const offset = rowAction ? (other: TableCell) => other.rowOffset() : (other: TableCell) => other.cellOffset();
+    const position = offset(cell) + (removing ? 0 : 1);
+    const format: TableSpan = rowAction ? 'tableRowSpan' : 'tableColSpan';
+    const rows: TableRow[] = (cell.table() as TableContainer).rows();
+    const cells = rows.flatMap(row => row.children.map(other => other));
+    this.formatCells(editor, cells, other => {
+      const start = offset(other);
+      const span = Number(other.formats()[format]) || 1;
+      if (span <= 1 || position <= start || position >= start + span) return {};
+      const size = span + (removing ? -1 : 1);
+      return {[format]: size > 1 && size <= 999 ? String(size) : null};
+    });
+  }
+
+  private mergeSelection(editor: Quill, range: Range) {
+    if (!range.length) return;
+    const table = editor.getModule('table') as Table;
+    const [firstTable, , first] = table.getTable(range);
+    const [lastTable, , last] = table.getTable({index: range.index + range.length, length: 0});
+    if (!first || !last || firstTable !== lastTable || first === last) return;
+
+    const firstNode = first.domNode as HTMLTableCellElement;
+    const lastNode = last.domNode as HTMLTableCellElement;
+    const left = Math.min(first.cellOffset(), last.cellOffset());
+    const right = Math.max(first.cellOffset() + firstNode.colSpan, last.cellOffset() + lastNode.colSpan);
+    const top = first.rowOffset();
+    const bottom = Math.max(top + firstNode.rowSpan, last.rowOffset() + lastNode.rowSpan);
+    const rows = bottom - top;
+    const columns = right - left;
+    if (rows > 999 || columns > 999) return;
+
+    const tableRows: TableRow[] = (first.table() as TableContainer).rows();
+    const rectangle = tableRows.slice(top, bottom)
+      .map(row => row.children.map(cell => cell).slice(left, right));
+    if (rectangle.length !== rows || rectangle.some(cells => cells.length !== columns)) return;
+    const cells = rectangle.flat();
+    const selectedCells = new Set(cells);
+    // An existing merged cell may be included only as a whole.
+    for (const row of tableRows) {
+      for (const cell of row.children.map(other => other)) {
+        const node = cell.domNode as HTMLTableCellElement;
+        if (node.hidden || (node.colSpan === 1 && node.rowSpan === 1)) continue;
+        const x = cell.cellOffset();
+        const y = cell.rowOffset();
+        const intersects = x < right && x + node.colSpan > left && y < bottom && y + node.rowSpan > top;
+        if (intersects && (!selectedCells.has(cell) || x + node.colSpan > right || y + node.rowSpan > bottom)) return;
+      }
+    }
+    return {cells, rows, columns};
+  }
+
+  private mergeCells(editor: Quill, range: Range): void {
+    const selection = this.mergeSelection(editor, range);
+    if (!selection) return;
+    const {cells: [anchor, ...rest], rows, columns} = selection;
+    const index = editor.getIndex(anchor);
+    const content = new Delta();
+    let hasContent = anchor.length() > 1;
+    for (const cell of rest) {
+      if (cell.length() === 1) continue;
+      if (hasContent) content.insert(' ');
+      const start = editor.getIndex(cell);
+      for (const op of editor.getContents(start, cell.length() - 1).ops) content.push(op);
+      hasContent = true;
+    }
+
+    const newline = index + anchor.length() - 1;
+    const change = new Delta().retain(newline).concat(content).retain(1, {
+      tableColSpan: columns > 1 ? String(columns) : null,
+      tableRowSpan: rows > 1 ? String(rows) : null,
+    });
+    let offset = newline + 1;
+    for (const cell of rest) {
+      const start = editor.getIndex(cell);
+      change.retain(start - offset).delete(cell.length() - 1).retain(1, {
+        tableColSpan: null, tableRowSpan: null,
+      });
+      offset = start + cell.length();
+    }
+    editor.history.cutoff();
+    editor.updateContents(change, Quill.sources.USER);
+    editor.history.cutoff();
+    editor.setSelection(index, 0, Quill.sources.USER);
   }
 
   private openTableSize(dimension: TableDimension, range: Range, cell: TableCell): void {
@@ -373,10 +477,12 @@ export class Templates {
     const imageRange = imageBlot instanceof PaperReceiptImage
       ? {index: editor.getIndex(imageBlot), length: 1} : undefined;
     const hit = hasPoint ? imageRange ?? this.rangeAtPoint(editor, event) ?? cellRange : undefined;
+    const mergeRange = cellRange && this.mergeSelection(editor, selection)?.cells.some(other => other === cellBlot)
+      ? selection : undefined;
     const range = hit && (!selection.length || hit.index < selection.index || hit.index >= selection.index + selection.length)
       ? hit : selection;
 
-    this.editorMenuContext.set({range, cellRange, imageRange});
+    this.editorMenuContext.set({range, cellRange, imageRange, mergeRange});
     this.changeDetector.detectChanges();
     menu.showPopover();
     const bounds = hasPoint ? null : editor.getBounds(range.index, range.length);
@@ -467,7 +573,7 @@ export class Templates {
     }
   }
 
-  protected setTableFormat(format: 'tableBorder' | 'tableAlignment', value: string, target?: Range): void {
+  protected setTableFormat(format: 'tableBorder' | 'tableAlignment' | 'tableVerticalAlign', value: string, target?: Range): void {
     const editor = this.editor;
     const range = target ?? editor?.getSelection(true);
     if (!editor || !range || this.busy()) return;
@@ -476,8 +582,9 @@ export class Templates {
     if (!cell) return;
 
     if (target) editor.setSelection(range, Quill.sources.SILENT);
-    const targetBlot = format === 'tableBorder' ? cell : cell.table();
-    const setting = format === 'tableAlignment' && value === 'left' ? false : value || false;
+    const targetBlot = format === 'tableAlignment' ? cell.table() : cell;
+    const setting = (format === 'tableAlignment' && value === 'left')
+      || (format === 'tableVerticalAlign' && value === 'top') ? false : value || false;
     editor.formatLine(editor.getIndex(targetBlot), targetBlot.length(), format, setting, Quill.sources.USER);
     this.updateSelection(editor, range);
   }
@@ -610,6 +717,8 @@ export class Templates {
     this.inTable.set(Boolean(cell));
     this.selectedTableBorder.set(formats?.['tableBorder'] ?? '');
     this.selectedTableAlignment.set(formats?.['tableAlignment'] ?? 'left');
+    this.selectedVerticalAlignment.set(formats?.['tableVerticalAlign'] ?? 'top');
+    this.canMergeCells.set(Boolean(this.mergeSelection(editor, range)));
     this.imageSelected.set(range.length === 1 && editor.scroll.descendants(PaperReceiptImage, range.index, 1).length === 1);
     if (this.activeDropdown() === 'table' && (!cell || this.imageSelected())) this.activeDropdown.set(null);
     this.updateTypography(editor, range);
@@ -667,6 +776,21 @@ export class Templates {
         keyboard: {
           bindings: {
             'table delete': false,
+            'table tab': {
+              key: 'Tab', shiftKey: null, format: ['table'],
+              handler: (range: Range, context: {event: KeyboardEvent}) =>
+                this.tabBetweenCells(editor, range, context.event.shiftKey),
+            },
+            'table up': {
+              key: 'ArrowUp', collapsed: true, format: ['table'],
+              handler: (range: Range, context: {offset: number}) =>
+                this.moveBetweenTableRows(editor, range, context.offset, -1),
+            },
+            'table down': {
+              key: 'ArrowDown', collapsed: true, format: ['table'],
+              handler: (range: Range, context: {offset: number}) =>
+                this.moveBetweenTableRows(editor, range, context.offset, 1),
+            },
             clearTableCell: {key: 'Delete', handler: (range: Range) => this.clearTableCell(range)},
             pageBreak: {key: 'Enter', ctrlKey: true, handler: (range: Range) => !this.insertPageBreak(range)},
           },
@@ -696,6 +820,38 @@ export class Templates {
     editor.root.setAttribute('aria-multiline', 'true');
     editor.root.setAttribute('aria-label', 'Текст шаблона');
     return editor;
+  }
+
+  private tabBetweenCells(editor: Quill, range: Range, backwards: boolean): boolean {
+    const table = editor.getModule('table') as Table;
+    let cell = table.getTable(range)[2];
+    if (!cell) return true;
+    let index: number;
+    do {
+      index = editor.getIndex(cell) + (backwards ? -1 : cell.length());
+      cell = index >= 0 && index < editor.getLength() ? table.getTable({index, length: 0})[2] : null;
+    } while (cell?.domNode.hidden);
+    if (index >= 0 && index < editor.getLength()) editor.setSelection(index, 0, Quill.sources.USER);
+    return false;
+  }
+
+  private moveBetweenTableRows(editor: Quill, range: Range, offset: number, direction: number): boolean {
+    const cell = (editor.getModule('table') as Table).getTable(range)[2];
+    if (!cell) return true;
+    const table = cell.table() as TableContainer;
+    const rows: TableRow[] = table.rows();
+    const column = cell.cellOffset();
+    for (let y = cell.rowOffset() + direction; y >= 0 && y < rows.length; y += direction) {
+      const candidate = rows[y].children.at(column);
+      const target = candidate && !candidate.domNode.hidden ? candidate
+        : rows[y].children.map(other => other).find(other => !other.domNode.hidden);
+      if (!target) continue;
+      editor.setSelection(editor.getIndex(target) + Math.min(offset, target.length() - 1), 0, Quill.sources.USER);
+      return false;
+    }
+    const next = direction > 0 ? table.next : table.prev;
+    if (next) editor.setSelection(editor.getIndex(next) + (direction > 0 ? 0 : next.length() - 1), 0, Quill.sources.USER);
+    return false;
   }
 
   private clearTableCell(range: Range): boolean {

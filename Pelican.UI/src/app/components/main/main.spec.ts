@@ -488,6 +488,82 @@ describe('Administration navigation', () => {
     expect(cells()[0].classList.contains('ql-align-right')).toBe(true);
   });
 
+  it('merges a rectangle without dropping content and reloads its vertical alignment', async () => {
+    const harness = await RouterTestingHarness.create('/templates');
+    const page = harness.routeNativeElement!.querySelector('.content')!;
+    const receipt = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-title"]')!;
+    receipt.showModal = vi.fn(() => { receipt.open = true; });
+    receipt.close = vi.fn(() => { receipt.open = false; });
+    const open = page.querySelector<HTMLButtonElement>('.page-actions__button')!;
+    const http = TestBed.inject(HttpTestingController);
+    open.click();
+    http.expectOne({method: 'GET', url: templateUrl}).flush({operations: [
+      {insert: 'Вне'}, {insert: '\n', attributes: {table: 'row-1'}},
+      {insert: 'А'}, {insert: '\n', attributes: {table: 'row-1'}},
+      {insert: 'Б', attributes: {bold: true}}, {insert: '\n', attributes: {table: 'row-1'}},
+      {insert: 'Соседняя'}, {insert: '\n', attributes: {table: 'row-2'}},
+      {insert: {paperField: 'title'}}, {insert: '\n', attributes: {table: 'row-2'}},
+      {insert: '\n', attributes: {table: 'row-2'}},
+      {insert: 'После таблицы\n'},
+    ]});
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const editor = Quill.find(receipt.querySelector('.templates__editor')!) as Quill;
+    vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
+    const before = editor.getContents();
+    const cells = () => Array.from(editor.root.querySelectorAll('td'));
+    const indexOf = (cell: HTMLTableCellElement) => editor.getIndex(Quill.find(cell) as Parameters<typeof editor.getIndex>[0]);
+    const visible = () => cells().filter(cell => !cell.hidden);
+    const merge = () => {
+      const start = indexOf(cells()[1]);
+      const end = indexOf(cells()[5]);
+      editor.setSelection(start, end - start, Quill.sources.SILENT);
+      harness.detectChanges();
+      receipt.querySelector<HTMLButtonElement>('button[aria-controls="receipt-table-actions"]')!.click();
+      harness.detectChanges();
+      const action = Array.from(receipt.querySelectorAll<HTMLButtonElement>('#receipt-table-actions button'))
+        .find(button => button.textContent.trim() === 'Объединить ячейки')!;
+      expect(action.disabled).toBe(false);
+      action.click();
+    };
+    const expectMerged = () => {
+      const anchor = cells()[1];
+      expect(visible().map(cell => cell.textContent.replaceAll('\uFEFF', ''))).toEqual(['Вне', 'А Б {{title}}', 'Соседняя']);
+      expect(anchor.colSpan).toBe(2);
+      expect(anchor.rowSpan).toBe(2);
+      expect(anchor.querySelector('strong')?.textContent).toBe('Б');
+      expect(anchor.querySelector('[data-paper-field="title"]')).toBeTruthy();
+    };
+
+    merge();
+    expectMerged();
+    editor.root.dispatchEvent(new KeyboardEvent('keydown', {key: 'Tab', bubbles: true, cancelable: true}));
+    expect(editor.getSelection()!.index).toBe(indexOf(cells()[3]));
+    editor.history.undo();
+    expect(editor.getContents().ops).toEqual(before.ops);
+    expect(visible()).toHaveLength(6);
+    editor.history.redo();
+    expectMerged();
+
+    const menu = receipt.querySelector<HTMLElement>('.templates__context-menu')!;
+    menu.showPopover = vi.fn();
+    menu.hidePopover = vi.fn();
+    cells()[1].dispatchEvent(new MouseEvent('contextmenu', {button: 2, bubbles: true, cancelable: true}));
+    Array.from(menu.querySelectorAll('button')).find(button =>
+      button.textContent.trim() === 'Выровнять содержимое по нижнему краю')!.click();
+    expect(cells()[1].dataset['tableVerticalAlign']).toBe('bottom');
+    expect(cells()[0].dataset['tableVerticalAlign']).toBeUndefined();
+    receipt.querySelector<HTMLButtonElement>('.templates__save')!.click();
+    const save = http.expectOne({method: 'PUT', url: templateUrl});
+    save.flush(null, {status: 204, statusText: 'No Content'});
+    await harness.fixture.whenStable();
+    open.click();
+    http.expectOne({method: 'GET', url: templateUrl}).flush(save.request.body);
+    await harness.fixture.whenStable();
+    expectMerged();
+    expect(cells()[1].dataset['tableVerticalAlign']).toBe('bottom');
+  });
+
   it('keeps the context panel mounted and shows only actions for the current selection', async () => {
     const harness = await RouterTestingHarness.create('/templates');
     const page = harness.routeNativeElement!.querySelector('.content')!;

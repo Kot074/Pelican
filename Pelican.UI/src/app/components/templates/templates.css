@@ -85,7 +85,7 @@ app-templates {
 }
 .templates__format-actions button[aria-keyshortcuts]:disabled { opacity: .55; }
 .templates__typography, .templates__format-actions, .templates__table-border,
-.templates__table-alignment, .templates__context-controls {
+.templates__table-alignment, .templates__cell-alignment, .templates__context-controls {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -149,7 +149,7 @@ app-templates {
 }
 .templates__dropdown-list button:is(:hover, :focus-visible) { background: #eaf2fb; }
 .templates__dropdown-empty { padding: .45rem .35rem; font-size: .9rem; }
-.templates__table-border, .templates__table-alignment { font-size: .9rem; }
+.templates__table-border, .templates__table-alignment, .templates__cell-alignment { font-size: .9rem; }
 .templates__color-picker { position: relative; }
 .templates__color-trigger {
   display: flex;
