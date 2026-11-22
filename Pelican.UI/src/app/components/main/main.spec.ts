@@ -834,6 +834,46 @@ describe('Administration navigation', () => {
     expect(editor.root.querySelector('p')?.className).toBe('');
   });
 
+  it('formats the live selection in a new cell before a toolbar press can restore a stale caret', async () => {
+    const harness = await RouterTestingHarness.create('/templates');
+    const page = harness.routeNativeElement!;
+    const receipt = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-title"]')!;
+    receipt.showModal = vi.fn(() => { receipt.open = true; });
+    page.querySelector<HTMLButtonElement>('.page-actions__button')!.click();
+    TestBed.inject(HttpTestingController).expectOne({method: 'GET', url: templateUrl}).flush({
+      operations: [{insert: 'После таблицы\n'}],
+    });
+    await harness.fixture.whenStable();
+    const editor = Quill.find(receipt.querySelector('.templates__editor')!) as Quill;
+    vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
+    editor.setSelection(0, 0, Quill.sources.SILENT);
+    receipt.querySelector<HTMLButtonElement>('.ql-table')!.click();
+    editor.insertText(0, 'Текст ячейки', Quill.sources.USER);
+    const cell = editor.root.querySelector('td')!;
+
+    const pressFormat = (selector: string) => {
+      editor.setSelection(editor.getLength() - 1, 0, Quill.sources.SILENT);
+      const text = (cell.querySelector('.paper-receipt__paragraph') ?? cell).firstChild!;
+      document.getSelection()!.collapse(text, 1);
+      const button = receipt.querySelector<HTMLButtonElement>(selector)!;
+      const canMoveFocus = button.dispatchEvent(new PointerEvent('pointerdown', {
+        bubbles: true, cancelable: true, isPrimary: true, button: 0,
+      }));
+      if (canMoveFocus) button.focus();
+      button.click();
+      expect(canMoveFocus).toBe(false);
+    };
+
+    pressFormat('.ql-align[value="center"]');
+    expect(cell.dataset['cellAlign']).toBe('center');
+    pressFormat('.ql-list[value="ordered"]');
+    expect(cell.querySelector('.paper-receipt__paragraph')?.getAttribute('data-marker')).toBe('1.');
+    pressFormat('.ql-list[value="bullet"]');
+    expect(cell.querySelector('.paper-receipt__paragraph')?.getAttribute('data-marker')).toBe('•');
+    expect(editor.root.querySelector('p')?.outerHTML).toBe('<p>После таблицы</p>');
+    expect(editor.root.querySelector('ol')).toBeNull();
+  });
+
   it('deletes only the next character or selected text and keeps the cell boundary and formats', async () => {
     const harness = await RouterTestingHarness.create('/templates');
     const page = harness.routeNativeElement!.querySelector('.content')!;

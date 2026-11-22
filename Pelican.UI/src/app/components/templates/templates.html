@@ -58,11 +58,11 @@
         <button type="button" class="ql-italic" title="Курсив" aria-label="Курсив"></button>
         <button type="button" class="ql-underline" title="Подчёркнутый" aria-label="Подчёркнутый"></button>
       </span>
-      <span class="ql-formats">
+      <span class="ql-formats" (pointerdown)="keepParagraphSelection($event)">
         <button type="button" class="ql-list" value="ordered" title="Нумерованный список" aria-label="Нумерованный список"></button>
         <button type="button" class="ql-list" value="bullet" title="Маркированный список" aria-label="Маркированный список"></button>
       </span>
-      <span class="ql-formats">
+      <span class="ql-formats" (pointerdown)="keepParagraphSelection($event)">
         <button type="button" class="ql-align" value="" title="По левому краю" aria-label="По левому краю"></button>
         <button type="button" class="ql-align" value="center" title="По центру" aria-label="По центру"></button>
         <button type="button" class="ql-align" value="right" title="По правому краю" aria-label="По правому краю"></button>
