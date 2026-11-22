@@ -115,7 +115,7 @@ public sealed class PaperReceiptTemplateTests
             [ {"insert":{"paperField":"title"},"attributes":{"bold":true,"font":"times","size":"18pt","color":"#1234ab"}},
               {"insert":"\n","attributes":{"table":"row-001","tableBorder":"transparent","tableColumnWidth":"180px","tableRowHeight":"60px","tableAlignment":"center","align":"right"}},
               {"insert":{"paperField":"coauthors"}}, {"insert":{"paperField":"section"}},
-              {"insert":{"paperField":"total"}}, {"insert":"\n","attributes":{"table":"row-001","tableBorder":"transparent","tableRowHeight":"60px"}},
+              {"insert":{"paperField":"total"}}, {"insert":"\n","attributes":{"table":"row-001","tableBorder":"dashed","tableRowHeight":"60px"}},
               {"insert":{"paperField":"authorShort"}}, {"insert":"\n"},
               {"insert":{"image":"{{{Pixel}}}"},"attributes":{"width":"240","height":"90"}}, {"insert":"\n","attributes":{"header":2}} ]
             """);
@@ -131,7 +131,7 @@ public sealed class PaperReceiptTemplateTests
         var expected = JsonSerializer.Deserialize<JsonElement>($$$"""
             [ {"insert":"Исследование <A>","attributes":{"bold":true,"font":"times","size":"18pt","color":"#1234ab"}},
               {"insert":"\n","attributes":{"table":"row-001","tableBorder":"transparent","tableColumnWidth":"180px","tableRowHeight":"60px","tableAlignment":"center","align":"right"}}, {"insert":"Иванова Анна"},
-              {"insert":"51,00"}, {"insert":"\n","attributes":{"table":"row-001","tableBorder":"transparent","tableRowHeight":"60px"}},
+              {"insert":"51,00"}, {"insert":"\n","attributes":{"table":"row-001","tableBorder":"dashed","tableRowHeight":"60px"}},
               {"insert":"Иванов И.И."}, {"insert":"\n"},
               {"insert":{"image":"{{{Pixel}}}"},"attributes":{"width":"240","height":"90"}}, {"insert":"\n"} ]
             """);
@@ -150,7 +150,9 @@ public sealed class PaperReceiptTemplateTests
         var related = Assert.IsType<MultipartRelated>(smtp.Body);
         var html = Assert.IsType<TextPart>(related.Root).Text;
         Assert.Contains("<table ", html);
-        Assert.Contains("border:0;", html);
+        Assert.Contains("border-collapse:separate;border-spacing:0", html);
+        Assert.Contains("border:1px solid transparent;width:180px;", html);
+        Assert.Contains("border:1px dashed #000;height:60px;", html);
         Assert.Contains("width:180px;height:60px;", html);
         Assert.Contains("width:auto", html);
         Assert.Contains("cellpadding=\"0\" align=\"center\"", html);

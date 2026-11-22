@@ -153,10 +153,9 @@ class PaperReceiptTable extends TableContainer {
     }
 
     // Fixed table layout keeps automatic columns at their original share of the editor.
-    // The collapsed outer borders take one pixel of the table's width.
-    const automaticWidth = explicitWidth ? `calc((100cqi - 1px) / ${columns.length})` : '';
+    const automaticWidth = explicitWidth ? `calc(100cqi / ${columns.length})` : '';
     const tableWidth = explicitWidth
-      ? `calc(${explicitWidth + 1}px + (100cqi - 1px) * ${automaticColumns} / ${columns.length})` : '';
+      ? `calc(${explicitWidth}px + 100cqi * ${automaticColumns} / ${columns.length})` : '';
     for (const [property, value] of [
       ['--receipt-auto-column-width', automaticWidth],
       ['--receipt-table-width', tableWidth],

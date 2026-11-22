@@ -228,14 +228,25 @@ describe('Administration navigation', () => {
     expect(editor.root.querySelectorAll('td')).toHaveLength(4);
     expect(tableButton.disabled).toBe(true);
     const border = dialog.querySelector<HTMLSelectElement>('.templates__table-border select')!;
+    const cellBorders = () => Array.from(editor.root.querySelectorAll('td'), cell =>
+      cell.classList.contains('ql-table-border-transparent') ? 'transparent'
+        : cell.classList.contains('ql-table-border-dashed') ? 'dashed' : '');
+    editor.setSelection(0, Quill.sources.SILENT);
+    border.value = 'dashed';
+    border.dispatchEvent(new Event('change'));
+    harness.detectChanges();
+    expect(cellBorders()).toEqual(['dashed', '', '', '']);
+    editor.setSelection(1, Quill.sources.SILENT);
+    harness.detectChanges();
+    expect(border.value).toBe('');
     border.value = 'transparent';
     border.dispatchEvent(new Event('change'));
-    expect(editor.root.querySelectorAll('td.ql-table-border-transparent')).toHaveLength(4);
+    expect(cellBorders()).toEqual(['dashed', 'transparent', '', '']);
     const selectTable = dialog.querySelector<HTMLSelectElement>('select[aria-label="Изменить таблицу"]')!;
     selectTable.value = 'addColumn';
     selectTable.dispatchEvent(new Event('change'));
     expect(editor.root.querySelectorAll('td')).toHaveLength(6);
-    expect(editor.root.querySelectorAll('td.ql-table-border-transparent')).toHaveLength(6);
+    expect(cellBorders()).toEqual(['dashed', 'transparent', '', '', '', '']);
     const selectField = dialog.querySelector<HTMLSelectElement>('.templates__toolbar .templates__dynamic-field select')!;
     expect(selectField.labels?.[0].textContent).toContain('Динамическое поле');
     expect(Array.from(selectField.options).filter(option => !option.hidden).map(option => option.text))
@@ -270,7 +281,7 @@ describe('Administration navigation', () => {
     http.expectOne({method: 'GET', url: templateUrl}).flush({operations: save.request.body.operations});
     await harness.fixture.whenStable();
     expect(editor.root.querySelectorAll('td')).toHaveLength(6);
-    expect(editor.root.querySelectorAll('td.ql-table-border-transparent')).toHaveLength(6);
+    expect(cellBorders()).toEqual(['dashed', 'transparent', '', '', '', '']);
     expect(editor.root.querySelector('td .paper-receipt__field')?.textContent).toContain('{{title}}');
     expect(editor.root.querySelector('img')?.getAttribute('src')).toBe(`data:image/png;base64,${encoded}`);
   });
@@ -329,7 +340,7 @@ describe('Administration navigation', () => {
     expect(sizing.querySelector('h2')?.textContent).toBe('Ширина столбца');
     apply(180);
     expect(cells().map(cell => cell.style.width)).toEqual(['', '180px', '', '180px']);
-    expect(tableWidth()).toBe('calc(181px + (100cqi - 1px) * 1 / 2)');
+    expect(tableWidth()).toBe('calc(180px + 100cqi * 1 / 2)');
     chooseAlignment('center');
     expect(cells().every(cell => cell.dataset['tableAlignment'] === 'center')).toBe(true);
     expect(cells()[0].classList.contains('ql-align-right')).toBe(true);
@@ -361,7 +372,7 @@ describe('Administration navigation', () => {
     await harness.fixture.whenStable();
     expect(cells()[2].style.width).toBe('180px');
     expect(cells()[2].style.height).toBe('60px');
-    expect(tableWidth()).toBe('calc(181px + (100cqi - 1px) * 2 / 3)');
+    expect(tableWidth()).toBe('calc(180px + 100cqi * 2 / 3)');
     expect(cells().every(cell => cell.dataset['tableAlignment'] === 'center')).toBe(true);
     rightClickCell(5);
     menuAction('Выровнять таблицу по правому краю');

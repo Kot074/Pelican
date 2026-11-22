@@ -11,7 +11,11 @@
   container-type: inline-size;
   scrollbar-gutter: stable;
 }
-.templates__editor .ql-editor table, .paper-receipt__document .ql-editor table { width: var(--receipt-table-width, 100%); }
+.templates__editor .ql-editor table, .paper-receipt__document .ql-editor table {
+  width: var(--receipt-table-width, 100%);
+  border-collapse: separate;
+  border-spacing: 0;
+}
 .ql-editor table:has(> tbody > tr:first-child > td:first-child[data-table-alignment="center"]) {
   margin-inline: auto;
 }

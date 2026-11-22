@@ -174,21 +174,19 @@ export class Templates {
     if (!Object.hasOwn(tableActions, action)) return;
 
     const column = cell.cellOffset();
-    const {tableBorder, tableAlignment} = cell.formats();
+    const {tableAlignment} = cell.formats();
     const removeLast = (action === 'deleteRow' && row.parent.children.length === 1)
       || (action === 'deleteColumn' && row.children.length === 1);
     editor.setSelection(range, Quill.sources.SILENT);
     table[removeLast ? 'deleteTable' : tableActions[action as keyof typeof tableActions]]();
     if (action === 'addRow' && row.next) {
       this.formatCells(editor, row.next.children.map(newCell => newCell), (newCell) => ({
-        tableBorder,
         tableAlignment,
         tableColumnWidth: row.children.at(newCell.cellOffset())?.formats()['tableColumnWidth'],
       }));
     } else if (action === 'addColumn') {
       const added = (cell.table() as TableContainer).cells(column + 1) as TableCell[];
       this.formatCells(editor, added, newCell => ({
-        tableBorder,
         tableAlignment,
         tableRowHeight: newCell.row().children.at(column)?.formats()['tableRowHeight'],
       }));
@@ -367,9 +365,9 @@ export class Templates {
     if (!cell) return;
 
     if (target) editor.setSelection(range, Quill.sources.SILENT);
-    const container = cell.table();
+    const targetBlot = format === 'tableBorder' ? cell : cell.table();
     const setting = format === 'tableAlignment' && value === 'left' ? false : value || false;
-    editor.formatLine(editor.getIndex(container), container.length(), format, setting, Quill.sources.USER);
+    editor.formatLine(editor.getIndex(targetBlot), targetBlot.length(), format, setting, Quill.sources.USER);
     this.updateSelection(editor, range);
   }
 

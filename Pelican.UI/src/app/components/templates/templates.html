@@ -90,7 +90,7 @@
           }
         </select>
         <label class="templates__table-border">
-          Границы таблицы
+          Границы ячейки
           <select #tableBorder class="templates__insert"
                   (change)="setTableFormat('tableBorder', tableBorder.value)">
             @for (border of tableBorders; track border.value) {

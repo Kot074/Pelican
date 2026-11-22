@@ -84,7 +84,6 @@ internal static class PaperReceiptEmail
 
     private static void AppendTable(StringBuilder html, ReadOnlySpan<ReceiptLine> lines)
     {
-        var border = lines[0].Border;
         var tableWidth = "100%";
         foreach (var line in lines)
         {
@@ -99,7 +98,7 @@ internal static class PaperReceiptEmail
             _ => ("", "")
         };
         html.Append("<table cellspacing=\"0\" cellpadding=\"0\"").Append(alignment)
-            .Append(" style=\"border-collapse:collapse;width:").Append(tableWidth).Append(margins).Append("\"><tbody>");
+            .Append(" style=\"border-collapse:separate;border-spacing:0;width:").Append(tableWidth).Append(margins).Append("\"><tbody>");
         string? row = null;
         foreach (var line in lines)
         {
@@ -109,7 +108,7 @@ internal static class PaperReceiptEmail
                 html.Append("<tr>");
                 row = line.Row;
             }
-            AppendLine(html, "td", line, $"padding:2px 5px;vertical-align:top;border:{border};");
+            AppendLine(html, "td", line, $"padding:2px 5px;vertical-align:top;border:{line.Border};");
         }
         html.Append("</tr></tbody></table>");
     }
@@ -207,7 +206,7 @@ internal static class PaperReceiptEmail
         };
         internal string Border => Attribute(Attributes, "tableBorder") switch
         {
-            "transparent" => "0",
+            "transparent" => "1px solid transparent",
             "dotted" => "1px dotted #000",
             "dashed" => "1px dashed #000",
             _ => "1px solid #000"
