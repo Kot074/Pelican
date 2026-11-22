@@ -1,6 +1,6 @@
 .paper-receipt__dialog {
   width: min(67.6rem, calc(100% - 2rem));
-  max-height: calc(100dvh - 2rem);
+  height: min(42rem, calc(100dvh - 2rem));
   margin: auto;
   padding: 1.25rem;
   border: 0;
@@ -8,9 +8,12 @@
   color: #263746;
 }
 
+.paper-receipt__dialog[open] { display: flex; flex-direction: column; }
 .paper-receipt__dialog::backdrop { background: rgb(18 28 38 / 58%); }
+h2, .paper-receipt__tabs, form { flex: none; }
 h2 { margin-bottom: 1rem; font-size: 1.25rem; }
-.paper-receipt__document { max-height: 65dvh; overflow: auto; font-size: 12pt; }
+.paper-receipt__panel { flex: 1; min-height: 0; }
+.paper-receipt__document { height: 100%; font-size: 12pt; }
 .paper-receipt__tabs:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
@@ -32,7 +35,7 @@ h2 { margin-bottom: 1rem; font-size: 1.25rem; }
   color: #2365a6;
   font-weight: 600;
 }
-form { display: flex; flex-wrap: wrap; justify-content: end; gap: .5rem; margin-top: 1rem; }
+form { display: flex; flex-wrap: wrap; justify-content: end; gap: .5rem; margin-top: auto; padding-top: 1rem; }
 
 .paper-receipt__close, .paper-receipt__send {
   padding: .5rem .75rem;
@@ -44,7 +47,8 @@ form { display: flex; flex-wrap: wrap; justify-content: end; gap: .5rem; margin-
   cursor: pointer;
 }
 
-.paper-receipt__send { border-color: #2365a6; background: #2365a6; color: #fff; }
+.paper-receipt__send { position: relative; border-color: #2365a6; background: #2365a6; color: #fff; }
+.paper-receipt__send[aria-busy='true'] .paper-receipt__send-label { visibility: hidden; }
 .paper-receipt__send:hover:enabled { background: #194e85; }
 .paper-receipt__close:disabled, .paper-receipt__send:disabled { opacity: .55; cursor: default; }
 
@@ -56,6 +60,13 @@ form { display: flex; flex-wrap: wrap; justify-content: end; gap: .5rem; margin-
   border-top-color: #2365a6;
   border-radius: 50%;
   animation: paper-receipt-spin .8s linear infinite;
+}
+.paper-receipt__spinner--send {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  border-color: rgb(255 255 255 / 35%);
+  border-top-color: #fff;
 }
 
 @keyframes paper-receipt-spin { to { transform: rotate(360deg); } }

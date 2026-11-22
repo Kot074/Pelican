@@ -14,7 +14,7 @@ public interface IEmailSender
     Task SendAsync(string recipient, string subject, MimeEntity body, CancellationToken cancellationToken);
 }
 
-public sealed class EmailSender(PelicanDataDbContext database, EmailPasswordProtector protector) : IEmailSender
+public sealed class EmailSender(PelicanDataDbContext database, EmailPasswordProtector protector, ILogger<EmailSender> logger) : IEmailSender
 {
     public async Task SendAsync(string recipient, string subject, MimeEntity body, CancellationToken cancellationToken)
     {
@@ -58,9 +58,10 @@ public sealed class EmailSender(PelicanDataDbContext database, EmailPasswordProt
         {
             throw new EmailDeliveryException("Не удалось установить защищённое SMTP-соединение.");
         }
-        catch (SmtpCommandException)
+        catch (SmtpCommandException error)
         {
-            throw new EmailDeliveryException("SMTP-сервер отклонил команду или письмо. Проверьте настройки и адрес получателя.");
+            logger.LogWarning("SMTP rejected delivery at {Stage} with status {StatusCode}.", error.ErrorCode, (int)error.StatusCode);
+            throw new EmailDeliveryException(DescribeRejection(error.ErrorCode, error.StatusCode));
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -70,6 +71,20 @@ public sealed class EmailSender(PelicanDataDbContext database, EmailPasswordProt
         {
             throw new EmailDeliveryException("Не удалось связаться с SMTP-сервером по STARTTLS на порту 587.");
         }
+    }
+
+    internal static string DescribeRejection(SmtpErrorCode stage, SmtpStatusCode status)
+    {
+        var code = (int)status;
+        return stage switch
+        {
+            SmtpErrorCode.SenderNotAccepted => $"SMTP-сервер отклонил адрес отправителя (код {code}). Проверьте настройки отправителя.",
+            SmtpErrorCode.RecipientNotAccepted => $"SMTP-сервер отклонил адрес получателя (код {code}). Проверьте адрес в карточке автора.",
+            SmtpErrorCode.MessageNotAccepted when status is SmtpStatusCode.ExceededStorageAllocation =>
+                $"SMTP-сервер отклонил письмо из-за ограничения размера или хранилища (код {code}).",
+            SmtpErrorCode.MessageNotAccepted => $"SMTP-сервер отклонил содержимое письма (код {code}).",
+            _ => $"SMTP-сервер отклонил команду отправки (код {code})."
+        };
     }
 }
 

@@ -1,4 +1,5 @@
 using System.Security.Cryptography;
+using MailKit.Net.Smtp;
 using Microsoft.Extensions.Configuration;
 using Pelican.Proxy.Email;
 using Xunit;
@@ -7,6 +8,16 @@ namespace Pelican.Proxy.Tests;
 
 public sealed class EmailSettingsTests
 {
+    [Theory]
+    [InlineData(SmtpErrorCode.SenderNotAccepted, SmtpStatusCode.MailboxUnavailable, "адрес отправителя (код 550)")]
+    [InlineData(SmtpErrorCode.RecipientNotAccepted, SmtpStatusCode.MailboxUnavailable, "адрес получателя (код 550)")]
+    [InlineData(SmtpErrorCode.MessageNotAccepted, SmtpStatusCode.ExceededStorageAllocation, "ограничения размера или хранилища (код 552)")]
+    [InlineData(SmtpErrorCode.MessageNotAccepted, SmtpStatusCode.TransactionFailed, "содержимое письма (код 554)")]
+    public void DescribesSmtpRejectionByStageAndStatus(SmtpErrorCode stage, SmtpStatusCode status, string text)
+    {
+        Assert.Contains(text, EmailSender.DescribeRejection(stage, status), StringComparison.Ordinal);
+    }
+
     [Fact]
     public void EncryptsWithRandomNonceAndRejectsAChangedKeyOrPayload()
     {

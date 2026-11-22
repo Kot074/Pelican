@@ -313,6 +313,8 @@ describe('Conferences', () => {
     send.click();
     fixture.detectChanges();
     expect(send.disabled).toBe(true);
+    expect(send.getAttribute('aria-busy')).toBe('true');
+    expect(send.querySelector('.paper-receipt__spinner--send')).not.toBeNull();
     const failedSend = http.expectOne({method: 'POST', url: url + '/send'});
     expect(failedSend.request.body).toEqual({revision});
     failedSend.flush({message: 'В карточке автора нет корректного e-mail.'}, {status: 422, statusText: 'Unprocessable Entity'});
@@ -321,6 +323,7 @@ describe('Conferences', () => {
     expect(receipt.open).toBe(true);
     expect(receipt.querySelector('app-toast-container .toast-error')?.textContent).toContain('В карточке автора нет корректного e-mail.');
     expect(send.disabled).toBe(false);
+    expect(send.querySelector('.paper-receipt__spinner--send')).toBeNull();
 
     send.click();
     http.expectOne({method: 'POST', url: url + '/send'}).flush(null, {status: 204, statusText: 'No Content'});

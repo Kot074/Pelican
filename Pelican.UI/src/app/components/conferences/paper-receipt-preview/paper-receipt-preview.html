@@ -12,11 +12,11 @@
             [attr.aria-selected]="activeTab() === 'document'" [attr.tabindex]="activeTab() === 'document' ? 0 : -1"
             (click)="activeTab.set('document')">Документ</button>
   </div>
-  <div id="paper-receipt-panel-letter" role="tabpanel" aria-labelledby="paper-receipt-tab-letter"
+  <div id="paper-receipt-panel-letter" class="paper-receipt__panel" role="tabpanel" aria-labelledby="paper-receipt-tab-letter"
        tabindex="0" [hidden]="!ready() || activeTab() !== 'letter'">
     <div #letter class="paper-receipt__document"></div>
   </div>
-  <div id="paper-receipt-panel-document" role="tabpanel" aria-labelledby="paper-receipt-tab-document"
+  <div id="paper-receipt-panel-document" class="paper-receipt__panel" role="tabpanel" aria-labelledby="paper-receipt-tab-document"
        tabindex="0" [hidden]="!ready() || activeTab() !== 'document'">
     <div #document class="paper-receipt__document"></div>
   </div>
@@ -24,8 +24,12 @@
     <button class="paper-receipt__close" type="submit" [disabled]="busy() || sending()">Закрыть</button>
     @if (canSend()) {
       <button class="paper-receipt__send" type="button" [disabled]="!pendingReceipt() || sending() || sent()"
-              (click)="send()">Отправить</button>
-      @if (sending()) { <span class="paper-receipt__spinner" role="status" aria-label="Отправка письма"></span> }
+              aria-label="Отправить" [attr.aria-busy]="sending()" (click)="send()">
+        <span class="paper-receipt__send-label">Отправить</span>
+        @if (sending()) {
+          <span class="paper-receipt__spinner paper-receipt__spinner--send" aria-hidden="true"></span>
+        }
+      </button>
     }
   </form>
   <app-toast-container></app-toast-container>
