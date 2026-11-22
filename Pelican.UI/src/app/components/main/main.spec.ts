@@ -207,7 +207,7 @@ describe('Administration navigation', () => {
     page.querySelector<HTMLButtonElement>('.page-actions__button')!.click();
     http.expectOne({method: 'GET', url: templateUrl}).flush({
       operations: [{insert: 'Текст'}, {insert: '\n', attributes: {header: 1}}],
-      fields: [{key: 'title', label: 'Название доклада'}],
+      fields: [{key: 'title', label: 'Название доклада'}, {key: 'author', label: 'Автор доклада'}],
     });
     await harness.fixture.whenStable();
     harness.detectChanges();
@@ -242,17 +242,45 @@ describe('Administration navigation', () => {
     border.value = 'transparent';
     border.dispatchEvent(new Event('change'));
     expect(cellBorders()).toEqual(['dashed', 'transparent', '', '']);
-    const selectTable = dialog.querySelector<HTMLSelectElement>('select[aria-label="Изменить таблицу"]')!;
-    selectTable.value = 'addColumn';
-    selectTable.dispatchEvent(new Event('change'));
+    const tableToggle = dialog.querySelector<HTMLButtonElement>('button[aria-controls="receipt-table-actions"]')!;
+    const tableMenu = dialog.querySelector<HTMLElement>('#receipt-table-actions')!;
+    expect(tableMenu.hidden).toBe(true);
+    tableToggle.click();
+    harness.detectChanges();
+    expect(tableMenu.hidden).toBe(false);
+    expect(tableMenu.textContent).not.toContain('Изменить таблицу');
+    Array.from(tableMenu.querySelectorAll('button')).find(button => button.textContent.trim() === 'Добавить столбец')!.click();
+    harness.detectChanges();
+    expect(tableMenu.hidden).toBe(true);
     expect(editor.root.querySelectorAll('td')).toHaveLength(6);
     expect(cellBorders()).toEqual(['dashed', 'transparent', '', '', '', '']);
-    const selectField = dialog.querySelector<HTMLSelectElement>('.templates__toolbar .templates__dynamic-field select')!;
-    expect(selectField.labels?.[0].textContent).toContain('Динамическое поле');
-    expect(Array.from(selectField.options).filter(option => !option.hidden).map(option => option.text))
-      .toEqual(['Название доклада']);
-    selectField.value = 'title';
-    selectField.dispatchEvent(new Event('change'));
+    const fieldToggle = toolbar.querySelector<HTMLButtonElement>('button[aria-controls="receipt-dynamic-fields"]')!;
+    const fieldMenu = toolbar.querySelector<HTMLElement>('#receipt-dynamic-fields')!;
+    const search = fieldMenu.querySelector<HTMLInputElement>('input[type="search"]')!;
+    const options = () => Array.from(fieldMenu.querySelectorAll('button'), button => button.textContent.trim());
+    const filter = (query: string) => {
+      search.value = query;
+      search.dispatchEvent(new Event('input'));
+      harness.detectChanges();
+    };
+    expect(fieldToggle.textContent.trim()).toBe('Динамическое поле');
+    fieldToggle.click();
+    expect(document.activeElement).toBe(search);
+    expect(options()).toEqual(['Название доклада', 'Автор доклада']);
+    filter('несуществующее');
+    expect(options()).toEqual([]);
+    expect(fieldMenu.querySelector('[role="status"]')?.textContent).toBe('Поля не найдены');
+    search.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true, cancelable: true}));
+    harness.detectChanges();
+    expect(fieldMenu.hidden).toBe(true);
+    expect(document.activeElement).toBe(fieldToggle);
+    fieldToggle.click();
+    expect(search.value).toBe('');
+    filter('  НАЗВ  ');
+    expect(options()).toEqual(['Название доклада']);
+    fieldMenu.querySelector('button')!.click();
+    harness.detectChanges();
+    expect(fieldMenu.hidden).toBe(true);
     expect(editor.root.querySelector('td .paper-receipt__field')?.textContent).toContain('{{title}}');
 
     editor.setSelection(editor.getLength() - 1, Quill.sources.SILENT);
@@ -347,9 +375,10 @@ describe('Administration navigation', () => {
 
     editor.setSelection(0, Quill.sources.SILENT);
     harness.detectChanges();
-    const tableActions = receipt.querySelector<HTMLSelectElement>('select[aria-label="Изменить таблицу"]')!;
-    tableActions.value = 'tableRowHeight';
-    tableActions.dispatchEvent(new Event('change'));
+    receipt.querySelector<HTMLButtonElement>('button[aria-controls="receipt-table-actions"]')!.click();
+    harness.detectChanges();
+    const tableActions = receipt.querySelector<HTMLElement>('#receipt-table-actions')!;
+    Array.from(tableActions.querySelectorAll('button')).find(button => button.textContent.trim() === 'Изменить высоту строки')!.click();
     expect(sizing.querySelector('h2')?.textContent).toBe('Высота строки');
     apply(60);
     expect(cells().map(cell => cell.style.height)).toEqual(['60px', '60px', '', '']);
@@ -413,7 +442,7 @@ describe('Administration navigation', () => {
     editor.setSelection(0, Quill.sources.SILENT);
     harness.detectChanges();
     expect(panel()?.getAttribute('aria-label')).toBe('Действия с таблицей');
-    expect(panel()?.querySelector('select[aria-label="Изменить таблицу"]')).toBeTruthy();
+    expect(panel()?.querySelector('button[aria-controls="receipt-table-actions"]')).toBeTruthy();
     expect(panel()?.textContent).not.toContain('Размер изображения');
 
     editor.root.querySelector('td img')!.dispatchEvent(new MouseEvent('click', {bubbles: true}));

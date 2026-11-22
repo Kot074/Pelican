@@ -42,7 +42,7 @@ app-templates {
 }
 .templates__format-actions.ql-toolbar.ql-snow { border: 0; padding: 0; }
 .templates__format-actions.ql-toolbar.ql-snow .ql-formats { margin: 0; }
-.templates__typography, .templates__dynamic-field, .templates__format-actions, .templates__table-border,
+.templates__typography, .templates__format-actions, .templates__table-border,
 .templates__table-alignment, .templates__context-actions {
   display: flex;
   flex-wrap: wrap;
@@ -50,12 +50,61 @@ app-templates {
   gap: .4rem;
   min-inline-size: 0;
 }
-.templates__dynamic-field {
+.templates__dropdown { position: relative; }
+.templates__dropdown--fields {
   margin-inline-start: auto;
-  justify-content: flex-end;
-  font-size: .9rem;
 }
-.templates__dynamic-field select { inline-size: 12rem; }
+.templates__dropdown-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: .5rem;
+  padding: .3rem 0;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: royalblue;
+  font: inherit;
+  font-size: .9rem;
+  cursor: pointer;
+}
+.templates__dropdown-toggle::after {
+  inline-size: .35em;
+  block-size: .35em;
+  border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-15%) rotate(45deg);
+  content: '';
+}
+.templates__dropdown-toggle[aria-expanded="true"]::after { transform: translateY(15%) rotate(225deg); }
+.templates__dropdown-toggle:enabled:is(:hover, :focus-visible) { border-bottom-color: royalblue; }
+.templates__dropdown-panel {
+  position: absolute;
+  z-index: 3;
+  inset-block-start: 100%;
+  inset-inline-start: 0;
+  inline-size: min(19rem, calc(100vw - 4.5rem));
+  padding: .375rem .5rem;
+  border-radius: 0 0 8px 8px;
+  background: #fff;
+  box-shadow: 0 6px 16px rgb(18 28 38 / 18%);
+}
+.templates__dropdown--fields .templates__dropdown-panel { inset-inline: auto 0; }
+.templates__field-search { inline-size: 100%; margin-block-end: .25rem; }
+.templates__dropdown-list { max-block-size: min(17rem, 40dvh); overflow-y: auto; }
+.templates__dropdown-list button {
+  display: block;
+  inline-size: 100%;
+  padding: .45rem .35rem;
+  border: 0;
+  background: transparent;
+  color: royalblue;
+  font: inherit;
+  font-size: .9rem;
+  text-align: start;
+  cursor: pointer;
+}
+.templates__dropdown-list button:is(:hover, :focus-visible) { background: #eaf2fb; }
+.templates__dropdown-empty { padding: .45rem .35rem; font-size: .9rem; }
 .templates__table-border, .templates__table-alignment { font-size: .9rem; }
 .templates__color-picker { position: relative; }
 .templates__color-trigger {
