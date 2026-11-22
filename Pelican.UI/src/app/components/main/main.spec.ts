@@ -794,6 +794,46 @@ describe('Administration navigation', () => {
       .toEqual([['justify', '•'], ['right', '1.'], ['right', '2.']]);
   });
 
+  it('aligns every paragraph in the selected cells after the pointer selection collapses', async () => {
+    const harness = await RouterTestingHarness.create('/templates');
+    const page = harness.routeNativeElement!;
+    const receipt = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-title"]')!;
+    receipt.showModal = vi.fn(() => { receipt.open = true; });
+    page.querySelector<HTMLButtonElement>('.page-actions__button')!.click();
+    TestBed.inject(HttpTestingController).expectOne({method: 'GET', url: templateUrl}).flush({operations: [
+      {insert: 'Первый'}, {insert: {lineBreak: true}, attributes: {paragraphAlign: 'right'}}, {insert: 'Второй'},
+      {insert: '\n', attributes: {table: 'row-1'}},
+      {insert: 'Третий'}, {insert: '\n', attributes: {table: 'row-1'}},
+      {insert: 'Соседний'}, {insert: '\n', attributes: {table: 'row-1', align: 'center'}},
+      {insert: 'После таблицы\n'},
+    ]});
+    await harness.fixture.whenStable();
+    const editor = Quill.find(receipt.querySelector('.templates__editor')!) as Quill;
+    vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
+    const cells = Array.from(editor.root.querySelectorAll('td'));
+    const pointer = (cell: HTMLTableCellElement, type: string) =>
+      cell.dispatchEvent(new PointerEvent(type, {bubbles: true, pointerId: 1, button: 0}));
+    const align = (value: string) => receipt.querySelector<HTMLButtonElement>(`.ql-align[value="${value}"]`)!;
+    const alignments = (cell: HTMLTableCellElement) =>
+      Array.from(cell.querySelectorAll('.paper-receipt__paragraph'), paragraph => paragraph.getAttribute('data-align'));
+
+    editor.setSelection(1, 0, Quill.sources.SILENT);
+    pointer(cells[0], 'pointerdown');
+    pointer(cells[1], 'pointermove');
+    pointer(cells[1], 'pointerup');
+    expect(editor.getSelection()).toEqual({index: 0, length: 0});
+    expect(align('right').getAttribute('aria-pressed')).toBe('false');
+
+    align('right').click();
+    expect(cells.map(alignments)).toEqual([['right', 'right'], ['right'], []]);
+    expect(cells[2].classList.contains('ql-align-center')).toBe(true);
+    expect(editor.root.querySelectorAll('.templates__cell--selected')).toHaveLength(2);
+
+    align('justify').click();
+    expect(cells.map(alignments)).toEqual([['justify', 'justify'], ['justify'], []]);
+    expect(editor.root.querySelector('p')?.className).toBe('');
+  });
+
   it('deletes only the next character or selected text and keeps the cell boundary and formats', async () => {
     const harness = await RouterTestingHarness.create('/templates');
     const page = harness.routeNativeElement!.querySelector('.content')!;

@@ -5,6 +5,7 @@ import {TableCell, type TableContainer, type TableRow} from 'quill/formats/table
 import type Clipboard from 'quill/modules/clipboard.js';
 import {deleteRange} from 'quill/modules/keyboard.js';
 import type Table from 'quill/modules/table.js';
+import type Toolbar from 'quill/modules/toolbar.js';
 import {firstValueFrom} from 'rxjs';
 import {
   isPaperReceiptImage, PaperField, paperReceiptDefaultFontSize, paperReceiptFonts, paperReceiptFontSizes, paperReceiptDocumentFormats,
@@ -69,6 +70,7 @@ export class Templates {
   private readonly tableSizeInput = viewChild.required<ElementRef<HTMLInputElement>>('tableSizeInput');
   private readonly endpoint = '/conferencesApi/conferences/templates/paper-receipt';
   private editor?: Quill;
+  private formattingCellSelection = false;
   private cellSelection?: CellSelection;
   private selectionPointer?: CellSelectionPointer;
   private extendingSelectionWithShift = false;
@@ -559,6 +561,10 @@ export class Templates {
     }
     this.editor?.root.classList.toggle('templates__surface--cells-selected', Boolean(selection));
     this.cellSelection = selection;
+    if (this.editor && (previous.size !== next.size || [...previous].some(cell => !next.has(cell)))) {
+      const toolbar = this.editor.getModule('toolbar') as Toolbar;
+      toolbar.update(this.editor.selection.lastRange);
+    }
     this.canMergeCells.set(Boolean(selection && selection.rows <= 999 && selection.columns <= 999
       && selection.cells.length === selection.rows * selection.columns
       && selection.cells.filter(cell => !cell.domNode.hidden).length > 1));
@@ -939,7 +945,12 @@ export class Templates {
       modules: {
         toolbar: {
           container: toolbar,
-          handlers: {table: () => this.insertTable(), image: () => this.chooseImage()},
+          handlers: {
+            table: () => this.insertTable(),
+            image: () => this.chooseImage(),
+            align: (value: unknown) => this.formatParagraphs(editor, 'align', value),
+            list: (value: unknown) => this.formatParagraphs(editor, 'list', value),
+          },
         },
         table: true,
         keyboard: {
@@ -985,6 +996,7 @@ export class Templates {
       formats: paperReceiptDocumentFormats,
       placeholder: 'Введите текст шаблона',
     });
+    editor.selectedTableCells = () => this.cellSelection?.cells;
     editor.root.addEventListener('beforeinput', event => {
       if (!event.cancelable || event.isComposing || event.defaultPrevented
         || (event.inputType !== 'insertParagraph' && event.inputType !== 'insertLineBreak')) return;
@@ -993,7 +1005,7 @@ export class Templates {
     });
     editor.root.addEventListener('keydown', event => this.cellSelectionKeydown(editor, event), {capture: true});
     editor.on('editor-change', (event, value, _previous, source) => {
-      if (event === 'text-change') this.clearCellSelection();
+      if (event === 'text-change' && !this.formattingCellSelection) this.clearCellSelection();
       if (event === 'selection-change' && value && 'index' in value && !this.updatePointerCells()) {
         this.updateCellSelection(editor, value);
       }
@@ -1006,6 +1018,15 @@ export class Templates {
     editor.root.setAttribute('aria-multiline', 'true');
     editor.root.setAttribute('aria-label', 'Текст шаблона');
     return editor;
+  }
+
+  private formatParagraphs(editor: Quill, format: 'align' | 'list', value: unknown): void {
+    this.formattingCellSelection = Boolean(this.cellSelection);
+    try {
+      editor.format(format, value, Quill.sources.USER);
+    } finally {
+      this.formattingCellSelection = false;
+    }
   }
 
   private tabBetweenCells(editor: Quill, range: Range, backwards: boolean): boolean {
@@ -1024,6 +1045,7 @@ export class Templates {
   private insertCellLineBreak(editor: Quill, range: Range): boolean {
     const [, , cell, offset] = (editor.getModule('table') as Table).getTable(range);
     if (!cell || !this.ready() || this.busy()) return false;
+    this.clearCellSelection();
 
     const length = Math.min(range.length, cell.length() - 1 - offset);
     const paragraphs = paperReceiptCellParagraphs(cell);

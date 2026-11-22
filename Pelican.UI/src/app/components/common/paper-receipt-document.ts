@@ -274,6 +274,8 @@ class PaperReceiptCell extends TableCell {
 Quill.register(PaperReceiptCell, true);
 
 export class PaperReceiptEditor extends Quill {
+  selectedTableCells?: () => readonly TableCell[] | undefined;
+
   override getFormat(indexOrRange?: number | Range, length = 0): Record<string, unknown> {
     const range = typeof indexOrRange === 'number' ? {index: indexOrRange, length}
       : indexOrRange ?? this.getSelection();
@@ -315,8 +317,10 @@ export class PaperReceiptEditor extends Quill {
   }
 
   private selectedParagraphs(range: Range) {
+    const cells = this.selectedTableCells?.()?.filter(cell => !cell.domNode.hidden);
+    const lines = cells?.length ? cells : this.getLines(range.index, Math.max(range.length, 1));
     const end = range.index + Math.max(range.length, 1);
-    return this.getLines(range.index, end - range.index).flatMap(line => {
+    return lines.flatMap(line => {
       if (!(line instanceof Block)) return [];
       const index = this.getIndex(line);
       if (!(line instanceof TableCell)) {
@@ -327,7 +331,7 @@ export class PaperReceiptEditor extends Quill {
       let start = index;
       return paperReceiptCellParagraphs(line).flatMap(paragraph => {
         const paragraphEnd = index + paragraph.end;
-        const selected = paragraphEnd >= range.index && start < end;
+        const selected = Boolean(cells?.length) || (paragraphEnd >= range.index && start < end);
         start = paragraphEnd + 1;
         return selected ? [{
           ...paragraph, index: paragraphEnd, cell: true, last: paragraph.end === line.length() - 1,
