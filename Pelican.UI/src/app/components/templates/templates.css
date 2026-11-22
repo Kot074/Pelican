@@ -43,8 +43,7 @@ app-templates {
 .templates__format-actions.ql-toolbar.ql-snow { border: 0; padding: 0; }
 .templates__format-actions.ql-toolbar.ql-snow .ql-formats { margin: 0; }
 .templates__typography, .templates__dynamic-field, .templates__format-actions, .templates__table-border,
-.templates__table-alignment,
-.templates__insert-group {
+.templates__table-alignment, .templates__context-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -113,18 +112,10 @@ app-templates {
   white-space: nowrap;
   cursor: pointer;
 }
-.templates__inserts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: .4rem;
-  min-inline-size: 0;
+.templates__context-actions {
   padding: .4rem .5rem;
   border: 1px solid #ccc;
   border-top: 0;
-}
-.templates__insert-group--images {
-  border-inline-start: 1px solid #c9d1d9;
-  padding-inline-start: .65rem;
 }
 .templates__insert {
   max-inline-size: 100%;
@@ -137,7 +128,7 @@ app-templates {
   font-size: .9rem;
 }
 .templates__insert:disabled { opacity: .55; }
-.templates__inserts + .templates__editor.ql-container { border-top: 0; }
+.templates__editor.ql-container { border-top: 0; }
 .templates__context-menu {
   position: fixed;
   inset: auto;

@@ -305,8 +305,9 @@ describe('Administration navigation', () => {
     vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
     const cells = () => Array.from(editor.root.querySelectorAll('td'));
     const tableWidth = () => editor.root.querySelector('table')!.style.getPropertyValue('--receipt-table-width');
-    const tableAlignment = receipt.querySelector<HTMLSelectElement>('.templates__table-alignment select')!;
     const chooseAlignment = (value: string) => {
+      harness.detectChanges();
+      const tableAlignment = receipt.querySelector<HTMLSelectElement>('.templates__table-alignment select')!;
       tableAlignment.value = value;
       tableAlignment.dispatchEvent(new Event('change'));
     };
@@ -379,6 +380,44 @@ describe('Administration navigation', () => {
     reopenedAlignment.dispatchEvent(new Event('change'));
     expect(cells().every(cell => !cell.hasAttribute('data-table-alignment'))).toBe(true);
     expect(cells()[0].classList.contains('ql-align-right')).toBe(true);
+  });
+
+  it('shows only the actions for the selected image or table cell', async () => {
+    const harness = await RouterTestingHarness.create('/templates');
+    const page = harness.routeNativeElement!.querySelector('.content')!;
+    const receipt = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-title"]')!;
+    receipt.showModal = vi.fn(() => { receipt.open = true; });
+    const image = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR5sAAAAASUVORK5CYII=';
+    page.querySelector<HTMLButtonElement>('.page-actions__button')!.click();
+    TestBed.inject(HttpTestingController).expectOne({method: 'GET', url: templateUrl}).flush({operations: [
+      {insert: 'Ячейка'}, {insert: {image}}, {insert: '\n', attributes: {table: 'row-1'}},
+      {insert: 'Обычный текст\n'}, {insert: {image}}, {insert: '\n'},
+    ]});
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const editor = Quill.find(receipt.querySelector('.templates__editor')!) as Quill;
+    const panel = () => receipt.querySelector('.templates__context-actions');
+    expect(panel()).toBeNull();
+
+    editor.setSelection(0, Quill.sources.SILENT);
+    harness.detectChanges();
+    expect(panel()?.getAttribute('aria-label')).toBe('Действия с таблицей');
+    expect(panel()?.querySelector('select[aria-label="Изменить таблицу"]')).toBeTruthy();
+    expect(panel()?.textContent).not.toContain('Размер изображения');
+
+    editor.root.querySelector('td img')!.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+    harness.detectChanges();
+    expect(panel()?.getAttribute('aria-label')).toBe('Действия с изображением');
+    expect(panel()?.textContent).toContain('Размер изображения');
+    expect(panel()?.querySelector('select')).toBeNull();
+
+    editor.setSelection(editor.getText().indexOf('Обычный') + 1, Quill.sources.SILENT);
+    harness.detectChanges();
+    expect(panel()).toBeNull();
+
+    editor.root.querySelector('p img')!.dispatchEvent(new MouseEvent('click', {bubbles: true}));
+    harness.detectChanges();
+    expect(panel()?.getAttribute('aria-label')).toBe('Действия с изображением');
   });
 
   it('clears a table cell with Delete at its end and keeps the table and cell formats', async () => {

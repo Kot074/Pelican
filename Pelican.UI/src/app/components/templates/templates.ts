@@ -104,6 +104,7 @@ export class Templates {
       const {operations, fields} = await firstValueFrom(this.http.get<PaperReceiptDocument>(this.endpoint));
       this.fields.set(fields ?? []);
       setPaperReceiptContents(editor, operations);
+      editor.setSelection(null, Quill.sources.SILENT);
       editor.history.clear();
       this.ready.set(true);
     } catch {

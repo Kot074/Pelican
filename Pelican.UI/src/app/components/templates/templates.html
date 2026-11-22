@@ -76,11 +76,14 @@
       </select>
     </label>
   </div>
-  @if (ready()) {
-    <fieldset class="templates__inserts" aria-label="Таблицы и изображения" [disabled]="busy()">
-      <div class="templates__insert-group" role="group" aria-label="Таблицы">
-        <select #tableAction class="templates__insert" aria-label="Изменить таблицу" [disabled]="!inTable()"
-                (change)="editTable(tableAction)">
+  @if (ready() && (inTable() || imageSelected())) {
+    <fieldset class="templates__context-actions" [attr.aria-label]="imageSelected() ? 'Действия с изображением' : 'Действия с таблицей'"
+              [disabled]="busy()">
+      @if (imageSelected()) {
+        <button class="templates__insert" type="button" aria-haspopup="dialog"
+                (click)="openImageSize(imageSizeDialog, widthInput, heightInput)">Размер изображения</button>
+      } @else {
+        <select #tableAction class="templates__insert" aria-label="Изменить таблицу" (change)="editTable(tableAction)">
           <option value="" disabled selected>Изменить таблицу</option>
           @for (action of tableMenuActions; track action.value) {
             <option [value]="action.value">{{ action.label }}</option>
@@ -88,7 +91,7 @@
         </select>
         <label class="templates__table-border">
           Границы таблицы
-          <select #tableBorder class="templates__insert" [disabled]="!inTable()"
+          <select #tableBorder class="templates__insert"
                   (change)="setTableFormat('tableBorder', tableBorder.value)">
             @for (border of tableBorders; track border.value) {
               <option [value]="border.value" [selected]="selectedTableBorder() === border.value">{{ border.label }}</option>
@@ -97,18 +100,14 @@
         </label>
         <label class="templates__table-alignment">
           Выравнивание таблицы
-          <select #tableAlignment class="templates__insert" [disabled]="!inTable()"
+          <select #tableAlignment class="templates__insert"
                   (change)="setTableFormat('tableAlignment', tableAlignment.value)">
             @for (alignment of tableAlignments; track alignment.value) {
               <option [value]="alignment.value" [selected]="selectedTableAlignment() === alignment.value">{{ alignment.label }}</option>
             }
           </select>
         </label>
-      </div>
-      <div class="templates__insert-group templates__insert-group--images" role="group" aria-label="Изображения">
-        <button class="templates__insert" type="button" aria-haspopup="dialog" [disabled]="!imageSelected()"
-                (click)="openImageSize(imageSizeDialog, widthInput, heightInput)">Размер изображения</button>
-      </div>
+      }
     </fieldset>
   }
   <div #receiptEditor class="templates__editor" [hidden]="!ready()" (click)="selectEmbed($event)"
