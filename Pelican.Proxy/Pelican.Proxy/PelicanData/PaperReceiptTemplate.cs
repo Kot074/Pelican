@@ -6,4 +6,5 @@ public sealed class PaperReceiptTemplate
 
     public int Id { get; set; }
     public string Operations { get; set; } = "[]";
+    public string? DocumentOperations { get; set; }
 }

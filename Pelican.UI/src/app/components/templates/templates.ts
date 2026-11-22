@@ -1,15 +1,15 @@
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {ChangeDetectorRef, Component, ElementRef, inject, signal, viewChild, ViewEncapsulation} from '@angular/core';
-import Quill, {Delta, type Range} from 'quill';
+import Quill, {Delta, type Op, type Range} from 'quill';
 import type {TableCell, TableContainer} from 'quill/formats/table.js';
 import type Clipboard from 'quill/modules/clipboard.js';
 import {deleteRange} from 'quill/modules/keyboard.js';
 import type Table from 'quill/modules/table.js';
 import {firstValueFrom} from 'rxjs';
 import {
-  isPaperReceiptImage, PaperField, paperReceiptDefaultFontSize, paperReceiptFonts, paperReceiptFontSizes, paperReceiptFormats,
+  isPaperReceiptImage, PaperField, paperReceiptDefaultFontSize, paperReceiptFonts, paperReceiptFontSizes, paperReceiptDocumentFormats,
   PaperReceiptImage, paperReceiptImageLimit, paperReceiptImageTypes, paperReceiptSizeLimit, paperReceiptTableAlignments,
-  paperReceiptTableBorders,
+  PaperReceiptPageBreak, paperReceiptTableBorders,
   paperReceiptTableDimensionLimit, setPaperReceiptContents, type PaperReceiptDocument, type PaperReceiptField,
 } from '../common/paper-receipt-document';
 import {readTemplateClipboard, writeTemplateClipboard, type TemplateClipboard} from './templates-clipboard';
@@ -22,6 +22,14 @@ const tableActions = {
 interface ImageSize { width: number; height: number; }
 type TableDimension = 'tableColumnWidth' | 'tableRowHeight';
 type ClipboardAction = 'copy' | 'cut' | 'paste';
+type TemplateTab = 'letter' | 'document';
+
+interface TemplateDraft {
+  operations: Op[];
+  baseline?: Delta;
+  history?: Quill['history']['stack'];
+  changed?: boolean;
+}
 interface EditorMenuContext {
   range: Range;
   cellRange?: Range;
@@ -41,6 +49,8 @@ export class Templates {
   private readonly tableSizeInput = viewChild.required<ElementRef<HTMLInputElement>>('tableSizeInput');
   private readonly endpoint = '/conferencesApi/conferences/templates/paper-receipt';
   private editor?: Quill;
+  private drafts: Record<TemplateTab, TemplateDraft> = {letter: {operations: []}, document: {operations: []}};
+  protected readonly activeTab = signal<TemplateTab>('letter');
   protected readonly busy = signal(false);
   protected readonly ready = signal(false);
   protected readonly error = signal('');
@@ -89,6 +99,74 @@ export class Templates {
 
     const editor = this.editor ??= this.createEditor(dialog, toolbar, editorHost);
     this.error.set('');
+    this.activeTab.set('letter');
+    this.resetEditorControls();
+    this.ready.set(false);
+    this.busy.set(true);
+    dialog.showModal();
+    try {
+      const {operations, documentOperations, fields} = await firstValueFrom(this.http.get<PaperReceiptDocument>(this.endpoint));
+      this.fields.set(fields ?? []);
+      this.drafts = {letter: {operations}, document: {operations: documentOperations ?? []}};
+      this.loadDraft(editor, this.drafts.letter);
+      this.ready.set(true);
+    } catch {
+      this.error.set('Не удалось загрузить сохранённый шаблон.');
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  protected switchTab(tab: TemplateTab): void {
+    const editor = this.editor;
+    if (!editor || !this.ready() || this.busy() || tab === this.activeTab()) return;
+
+    this.captureDraft(editor);
+    this.activeTab.set(tab);
+    this.error.set('');
+    this.resetEditorControls();
+    this.loadDraft(editor, this.drafts[tab]);
+  }
+
+  protected navigateTabs(event: KeyboardEvent, container: HTMLElement): void {
+    if (this.busy() || !this.ready()) return;
+
+    let next: TemplateTab;
+    switch (event.key) {
+      case 'Home': next = 'letter'; break;
+      case 'End': next = 'document'; break;
+      case 'ArrowLeft':
+      case 'ArrowRight': next = this.activeTab() === 'letter' ? 'document' : 'letter'; break;
+      default: return;
+    }
+
+    event.preventDefault();
+    this.switchTab(next);
+    container.querySelector<HTMLButtonElement>(`#receipt-tab-${next}`)?.focus();
+  }
+
+  private captureDraft(editor: Quill): void {
+    const draft = this.drafts[this.activeTab()];
+    const contents = editor.getContents();
+    draft.operations = contents.ops;
+    draft.changed = Boolean(draft.baseline?.diff(contents).ops.length);
+    draft.history = editor.history.stack;
+  }
+
+  private loadDraft(editor: Quill, draft: TemplateDraft): void {
+    editor.history.clear();
+    setPaperReceiptContents(editor, draft.operations);
+    draft.baseline ??= editor.getContents();
+    editor.setSelection(null, Quill.sources.SILENT);
+    editor.root.scrollTop = 0;
+    editor.history.clear();
+    if (draft.history) editor.history.stack = draft.history;
+    editor.history.currentRange = null;
+    editor.history.cutoff();
+  }
+
+  private resetEditorControls(): void {
+    this.editorMenuContext.set(null);
     this.inTable.set(false);
     this.imageSelected.set(false);
     this.selectedFont.set('');
@@ -97,21 +175,21 @@ export class Templates {
     this.colorPaletteOpen.set(false);
     this.selectedTableBorder.set('');
     this.selectedTableAlignment.set('left');
-    this.ready.set(false);
-    this.busy.set(true);
-    dialog.showModal();
-    try {
-      const {operations, fields} = await firstValueFrom(this.http.get<PaperReceiptDocument>(this.endpoint));
-      this.fields.set(fields ?? []);
-      setPaperReceiptContents(editor, operations);
-      editor.setSelection(null, Quill.sources.SILENT);
-      editor.history.clear();
-      this.ready.set(true);
-    } catch {
-      this.error.set('Не удалось загрузить сохранённый шаблон.');
-    } finally {
-      this.busy.set(false);
-    }
+  }
+
+  protected insertPageBreak(): void {
+    const editor = this.editor;
+    if (!editor || this.busy() || this.activeTab() !== 'document') return;
+
+    editor.focus({preventScroll: true});
+    const range = editor.getSelection();
+    if (!range || (editor.getModule('table') as Table).getTable(range)[0]) return;
+
+    const [, offset] = editor.getLine(range.index);
+    editor.history.cutoff();
+    editor.insertEmbed(range.index, PaperReceiptPageBreak.blotName, true, Quill.sources.USER);
+    editor.history.cutoff();
+    editor.setSelection(range.index + (offset ? 2 : 1), Quill.sources.SILENT);
   }
 
   protected insertField(select: HTMLSelectElement): void {
@@ -378,9 +456,10 @@ export class Templates {
     const input = document.createElement('input');
     input.type = 'file';
     input.accept = paperReceiptImageTypes.join(',');
+    const tab = this.activeTab();
     input.onchange = () => {
       const file = input.files?.[0];
-      if (file) void this.insertImages(range, [file]);
+      if (file && tab === this.activeTab()) void this.insertImages(range, [file]);
     };
     input.click();
   }
@@ -388,9 +467,9 @@ export class Templates {
   protected selectEmbed(event: MouseEvent): void {
     const editor = this.editor;
     if (!editor || this.busy() || !(event.target instanceof Element)) return;
-    const embed = event.target.closest('img, .paper-receipt__field');
+    const embed = event.target.closest('img, .paper-receipt__field, .paper-receipt__page-break');
     const blot = embed && Quill.find(embed);
-    if (!(blot instanceof PaperReceiptImage) && !(blot instanceof PaperField)) return;
+    if (!(blot instanceof PaperReceiptImage) && !(blot instanceof PaperField) && !(blot instanceof PaperReceiptPageBreak)) return;
 
     editor.setSelection(editor.getIndex(blot), 1, Quill.sources.SILENT);
   }
@@ -510,8 +589,18 @@ export class Templates {
     const editor = this.editor;
     if (!editor || this.busy() || !this.ready()) return;
 
-    const operations = editor.getContents().ops;
-    if (new TextEncoder().encode(JSON.stringify({operations})).length > paperReceiptSizeLimit) {
+    this.captureDraft(editor);
+    const {letter, document} = this.drafts;
+    const payload: Partial<PaperReceiptDocument> = {};
+    if (letter.changed) payload.operations = letter.operations;
+    if (document.changed) payload.documentOperations = document.operations;
+    const {operations, documentOperations} = payload;
+    if (!operations && !documentOperations) {
+      dialog.close();
+      return;
+    }
+    const encoder = new TextEncoder();
+    if ([operations, documentOperations].some(ops => ops && encoder.encode(JSON.stringify(ops)).length > paperReceiptSizeLimit)) {
       this.error.set('Размер шаблона превышает 2 МиБ. Уменьшите изображения или удалите часть из них.');
       return;
     }
@@ -519,7 +608,7 @@ export class Templates {
     this.busy.set(true);
     editor.disable();
     try {
-      await firstValueFrom(this.http.put<void>(this.endpoint, {operations}));
+      await firstValueFrom(this.http.put<void>(this.endpoint, payload));
       dialog.close();
     } catch (error) {
       this.error.set(error instanceof HttpErrorResponse && error.status === 413
@@ -552,11 +641,15 @@ export class Templates {
           handler: (range: Range, files: File[]) => void this.insertImages(range, files),
         },
         clipboard: {
-          matchers: [['IMG', (node: HTMLImageElement, delta: Delta) =>
-            isPaperReceiptImage(node.getAttribute('src') ?? '') ? delta : new Delta()]],
+          matchers: [
+            ['IMG', (node: HTMLImageElement, delta: Delta) =>
+              isPaperReceiptImage(node.getAttribute('src') ?? '') ? delta : new Delta()],
+            ['div.paper-receipt__page-break', (_node: HTMLElement, delta: Delta) =>
+              this.activeTab() === 'document' && !this.inTable() ? delta : new Delta()],
+          ],
         },
       },
-      formats: paperReceiptFormats,
+      formats: paperReceiptDocumentFormats,
       placeholder: 'Введите текст шаблона',
     });
     editor.on('editor-change', (event, value, _previous, source) => {

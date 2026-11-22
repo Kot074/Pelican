@@ -1,4 +1,5 @@
 import Quill, {Parchment, type Op} from 'quill';
+import {BlockEmbed} from 'quill/blots/block.js';
 import Embed from 'quill/blots/embed.js';
 import {ColorAttributor} from 'quill/formats/color.js';
 import Image from 'quill/formats/image.js';
@@ -11,6 +12,7 @@ export interface PaperReceiptField {
 
 export interface PaperReceiptDocument {
   operations: Op[];
+  documentOperations?: Op[];
   fields?: PaperReceiptField[];
   revision?: string;
 }
@@ -33,6 +35,29 @@ export class PaperField extends Embed {
 }
 
 Quill.register(PaperField);
+
+export class PaperReceiptPageBreak extends BlockEmbed {
+  static override blotName = 'pageBreak';
+  static override tagName = 'div';
+  static override className = 'paper-receipt__page-break';
+
+  static override create(): HTMLElement {
+    const node = super.create() as HTMLElement;
+    node.contentEditable = 'false';
+    node.textContent = 'Разрыв страницы';
+    return node;
+  }
+
+  static override value(): true {
+    return true;
+  }
+
+  override format(): void {
+    // The marker has no formatting in the saved template.
+  }
+}
+
+Quill.register(PaperReceiptPageBreak);
 
 export class PaperReceiptImage extends Image {
   override format(name: string, value: string): void {
@@ -172,6 +197,8 @@ export const paperReceiptFormats = [
   'bold', 'italic', 'underline', 'font', 'size', 'color', 'list', 'align', 'link', 'table', 'tableBorder', 'image', 'paperField',
   'table-container', 'tableColumnWidth', 'tableRowHeight', 'tableAlignment',
 ];
+
+export const paperReceiptDocumentFormats = [...paperReceiptFormats, PaperReceiptPageBreak.blotName];
 
 export const paperReceiptImageTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];
 export const paperReceiptImageLimit = 512 * 1024;

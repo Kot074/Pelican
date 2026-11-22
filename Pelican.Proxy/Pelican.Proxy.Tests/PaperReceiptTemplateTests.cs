@@ -54,6 +54,7 @@ public sealed class PaperReceiptTemplateTests
         var editor = Controller(database, "Admin");
         var empty = Assert.IsType<PaperReceiptTemplateDocument>(Assert.IsType<OkObjectResult>(await editor.Get(ct)).Value);
         Assert.Equal(0, empty.Operations.GetArrayLength());
+        Assert.Equal(0, empty.DocumentOperations!.Value.GetArrayLength());
         Assert.Contains(empty.Fields!, field => field.Key == "author" && field.Label == "Автор");
         Assert.IsType<NoContentResult>(await editor.Save(document, ct));
 
@@ -79,6 +80,7 @@ public sealed class PaperReceiptTemplateTests
     [InlineData("""[{"insert":"Текст","attributes":{"table":"row-1","tableColumnWidth":"120px"}}]""")]
     [InlineData("""[{"insert":"\n","attributes":{"table":"row-1","tableAlignment":"justify"}}]""")]
     [InlineData("""[{"insert":"\n","attributes":{"tableAlignment":"center"}}]""")]
+    [InlineData("""[{"insert":{"pageBreak":true}}]""")]
     [InlineData("""[{"delete":1}]""")]
     [InlineData("""[{"insert":"Текст","attributes":true}]""")]
     public async Task SaveRejectsUnsupportedOperations(string json)
@@ -122,8 +124,25 @@ public sealed class PaperReceiptTemplateTests
         var ct = CancellationToken.None;
         var editor = Controller(database, "Admin");
         Assert.IsType<NoContentResult>(await editor.Save(new(operations), ct));
+        var pdfOperations = JsonSerializer.Deserialize<JsonElement>("""
+            [{"insert":"Подтверждение\n"},{"insert":{"pageBreak":true}},{"insert":{"paperField":"authorShort"}},{"insert":"\n"}]
+            """);
+        var pdfUpdate = JsonSerializer.Deserialize<PaperReceiptTemplateDocument>(
+            $$"""{"documentOperations":{{pdfOperations.GetRawText()}}}""", JsonSerializerOptions.Web)!;
         var viewer = Controller(database, "User");
+        Assert.Equal(403, Assert.IsType<StatusCodeResult>(await viewer.Save(pdfUpdate, ct)).StatusCode);
+        Assert.IsType<NoContentResult>(await editor.Save(pdfUpdate, ct));
+        Assert.IsType<BadRequestObjectResult>(await editor.Save(new(DocumentOperations:
+            JsonSerializer.Deserialize<JsonElement>("""[{"insert":{"pageBreak":false}}]""")), ct));
         Assert.IsType<NotFoundResult>(await viewer.Generate(Guid.NewGuid(), paper.Id, ct));
+        Assert.IsType<NotFoundResult>(await viewer.GenerateDocument(Guid.NewGuid(), paper.Id, ct));
+        var pdfResponse = Assert.IsType<OkObjectResult>(await viewer.GenerateDocument(conference.Id, paper.Id, ct));
+        var pdf = Assert.IsType<PaperReceiptTemplateDocument>(pdfResponse.Value);
+        var expectedPdf = JsonSerializer.Deserialize<JsonElement>("""
+            [{"insert":"Подтверждение\n"},{"insert":{"pageBreak":true}},{"insert":"Иванов И.И."},{"insert":"\n"}]
+            """);
+        Assert.True(JsonElement.DeepEquals(expectedPdf, pdf.Operations));
+        Assert.Null(pdf.Revision);
 
         var result = Assert.IsType<OkObjectResult>(await viewer.Generate(conference.Id, paper.Id, ct));
         var document = Assert.IsType<PaperReceiptTemplateDocument>(result.Value);
@@ -139,6 +158,7 @@ public sealed class PaperReceiptTemplateTests
         var reloaded = Assert.IsType<PaperReceiptTemplateDocument>(Assert.IsType<OkObjectResult>(await editor.Get(ct)).Value);
         Assert.Contains(reloaded.Fields!, field => field.Key == "authorShort" && field.Label == "Автор (инициалы)");
         Assert.True(JsonElement.DeepEquals(operations, reloaded.Operations));
+        Assert.True(JsonElement.DeepEquals(pdfOperations, reloaded.DocumentOperations!.Value));
 
         var smtp = new CapturingSender();
         var send = new PaperReceiptSendRequest(document.Revision!);

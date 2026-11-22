@@ -13,29 +13,36 @@ namespace Pelican.Proxy.PelicanData;
 [Route("api/pelican-data/conferences")]
 public sealed class PaperReceiptTemplateController(PelicanDataDbContext database) : ControllerBase
 {
+    private const int TemplateSizeLimit = 2 * 1024 * 1024;
+
     [HttpGet("templates/paper-receipt")]
     public async Task<IActionResult> Get(CancellationToken cancellationToken)
     {
         if (!User.IsInRole("Admin")) return StatusCode(403);
 
-        var operations = await LoadOperations(cancellationToken);
-        return Ok(new PaperReceiptTemplateDocument(operations, PaperReceiptFields.Catalog));
+        var template = await LoadTemplate(cancellationToken);
+        return Ok(new PaperReceiptTemplateDocument(ParseOperations(template.Operations), PaperReceiptFields.Catalog,
+            DocumentOperations: ParseOperations(template.DocumentOperations ?? "[]")));
     }
 
     [HttpPut("templates/paper-receipt")]
-    [RequestSizeLimit(2 * 1024 * 1024)]
+    [RequestSizeLimit(2 * TemplateSizeLimit + 1024)]
     public async Task<IActionResult> Save(PaperReceiptTemplateDocument document, CancellationToken cancellationToken)
     {
         if (!User.IsInRole("Admin")) return StatusCode(403);
-        if (document.Operations.ValueKind != JsonValueKind.Array ||
-            !document.Operations.EnumerateArray().All(PaperReceiptContent.IsSupportedOperation))
+        var letter = document.Operations;
+        var pdf = document.DocumentOperations;
+        if ((letter.ValueKind == JsonValueKind.Undefined && pdf is null) ||
+            (letter.ValueKind != JsonValueKind.Undefined && !IsValidTemplate(letter, allowPageBreaks: false)) ||
+            (pdf is { } operations && !IsValidTemplate(operations, allowPageBreaks: true)))
         {
             return BadRequest("Шаблон содержит неизвестное поле или неподдерживаемый элемент.");
         }
 
         var template = await database.Set<PaperReceiptTemplate>()
             .SingleAsync(item => item.Id == PaperReceiptTemplate.SharedId, cancellationToken);
-        template.Operations = document.Operations.GetRawText();
+        if (letter.ValueKind != JsonValueKind.Undefined) template.Operations = letter.GetRawText();
+        if (pdf is { } documentOperations) template.DocumentOperations = documentOperations.GetRawText();
         await database.SaveChangesAsync(cancellationToken);
         return NoContent();
     }
@@ -47,6 +54,13 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         return receipt is null
             ? NotFound()
             : Ok(new PaperReceiptTemplateDocument(receipt.Operations, Revision: receipt.Revision));
+    }
+
+    [HttpGet("{id:guid}/papers/{paperId:guid}/receipt/document")]
+    public async Task<IActionResult> GenerateDocument(Guid id, Guid paperId, CancellationToken cancellationToken)
+    {
+        var receipt = await PrepareReceipt(id, paperId, cancellationToken, forDocument: true);
+        return receipt is null ? NotFound() : Ok(new PaperReceiptTemplateDocument(receipt.Operations));
     }
 
     [HttpPost("{id:guid}/papers/{paperId:guid}/receipt/send")]
@@ -61,7 +75,7 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         if (request.Revision != receipt.Revision)
             return Conflict(new { message = "Данные изменились. Закройте окно и откройте предпросмотр заново." });
         if (!PaperReceiptEmail.HasContent(receipt.Operations))
-            return UnprocessableEntity(new { message = "Сформированный документ пуст." });
+            return UnprocessableEntity(new { message = "Сопроводительное письмо пусто." });
 
         var recipient = await database.Set<ConsumerEntity>().AsNoTracking()
             .Where(author => author.Id == receipt.AuthorId)
@@ -83,7 +97,8 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         }
     }
 
-    private async Task<PreparedReceipt?> PrepareReceipt(Guid id, Guid paperId, CancellationToken cancellationToken)
+    private async Task<PreparedReceipt?> PrepareReceipt(Guid id, Guid paperId, CancellationToken cancellationToken,
+        bool forDocument = false)
     {
         var source = await (from paper in database.Set<ConferencePaper>().AsNoTracking()
                             join conference in database.Set<ConferenceEntity>().AsNoTracking()
@@ -93,29 +108,39 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
             .SingleOrDefaultAsync(cancellationToken);
         if (source is null) return null;
 
-        var operations = await LoadOperations(cancellationToken);
+        var template = await LoadTemplate(cancellationToken);
+        var operations = ParseOperations(forDocument ? template.DocumentOperations ?? "[]" : template.Operations);
         var fields = await PaperReceiptFields.Resolve(database, source.Paper, source.Conference,
             PaperReceiptContent.UsesField(operations, "coauthors"), cancellationToken);
         var rendered = PaperReceiptContent.Render(operations, fields);
-        var revisionInput = $"{id:N}{paperId:N}{source.Paper.AuthorId:N}{rendered.GetRawText()}";
-        var revision = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(revisionInput)));
+        var revision = forDocument ? null : ComputeRevision(id, paperId, source.Paper.AuthorId, rendered);
         return new PreparedReceipt(source.Paper.AuthorId, rendered, revision);
     }
 
-    private async Task<JsonElement> LoadOperations(CancellationToken cancellationToken)
+    private static string ComputeRevision(Guid conferenceId, Guid paperId, Guid authorId, JsonElement operations)
     {
-        var operations = await database.Set<PaperReceiptTemplate>()
-            .Where(template => template.Id == PaperReceiptTemplate.SharedId)
-            .Select(template => template.Operations)
-            .SingleAsync(cancellationToken);
-        return JsonSerializer.Deserialize<JsonElement>(operations);
+        var revisionInput = $"{conferenceId:N}{paperId:N}{authorId:N}{operations.GetRawText()}";
+        return Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(revisionInput)));
     }
 
-    private sealed record PreparedReceipt(Guid AuthorId, JsonElement Operations, string Revision);
+    private Task<PaperReceiptTemplate> LoadTemplate(CancellationToken cancellationToken) =>
+        database.Set<PaperReceiptTemplate>().AsNoTracking()
+            .SingleAsync(template => template.Id == PaperReceiptTemplate.SharedId, cancellationToken);
+
+    private static JsonElement ParseOperations(string operations) => JsonSerializer.Deserialize<JsonElement>(operations);
+
+    private static bool IsValidTemplate(JsonElement operations, bool allowPageBreaks) =>
+        operations.ValueKind == JsonValueKind.Array &&
+        Encoding.UTF8.GetByteCount(operations.GetRawText()) <= TemplateSizeLimit &&
+        operations.EnumerateArray().All(operation => PaperReceiptContent.IsSupportedOperation(operation) ||
+            (allowPageBreaks && PaperReceiptContent.IsPageBreakOperation(operation)));
+
+    private sealed record PreparedReceipt(Guid AuthorId, JsonElement Operations, string? Revision);
 }
 
-public sealed record PaperReceiptTemplateDocument(JsonElement Operations,
+public sealed record PaperReceiptTemplateDocument(JsonElement Operations = default,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<PaperReceiptField>? Fields = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Revision = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Revision = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? DocumentOperations = null);
 
 public sealed record PaperReceiptSendRequest([Required, StringLength(64, MinimumLength = 64)] string Revision);

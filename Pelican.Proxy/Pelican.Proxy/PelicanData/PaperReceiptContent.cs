@@ -17,6 +17,12 @@ internal static class PaperReceiptContent
                 && property.Value.EnumerateObject().All(attribute => IsSupportedAttribute(attribute, insert, property.Value)))) &&
         (insert.ValueKind == JsonValueKind.String || IsSupportedEmbed(insert));
 
+    internal static bool IsPageBreakOperation(JsonElement operation) =>
+        operation.ValueKind == JsonValueKind.Object && operation.EnumerateObject().Count() == 1 &&
+        operation.TryGetProperty("insert", out var insert) && insert.ValueKind == JsonValueKind.Object &&
+        insert.EnumerateObject().Count() == 1 && insert.TryGetProperty("pageBreak", out var pageBreak) &&
+        pageBreak.ValueKind == JsonValueKind.True;
+
     internal static bool UsesField(JsonElement operations, string field) => operations.EnumerateArray()
         .Any(operation => GetField(operation.GetProperty("insert")) == field);
 

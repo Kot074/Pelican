@@ -326,7 +326,7 @@ describe('Conferences', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(receipt.querySelector('app-toast-container .toast-error .toast-message')?.textContent)
-      .toContain('Сформированный документ пуст.');
+      .toContain('Сопроводительное письмо пусто.');
     expect(send.disabled).toBe(true);
   });
 

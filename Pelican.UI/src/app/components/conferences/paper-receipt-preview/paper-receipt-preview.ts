@@ -5,6 +5,7 @@ import {firstValueFrom} from 'rxjs';
 import {ToastService} from '../../../services/toast.service';
 import {paperReceiptFormats, setPaperReceiptContents, type PaperReceiptDocument} from '../../common/paper-receipt-document';
 import {ToastContainer} from '../../common/toast/toast-container';
+import {printPaperReceiptDocument} from './print-paper-receipt-document';
 
 @Component({
   selector: 'app-paper-receipt-preview',
@@ -19,26 +20,30 @@ export class PaperReceiptPreview {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly document = viewChild.required<ElementRef<HTMLElement>>('document');
   private viewer?: Quill;
+  protected readonly receiptUrl = signal('');
   private pendingReceipt?: {url: string; revision: string};
   readonly canSend = input(false);
   protected readonly busy = signal(false);
   protected readonly sending = signal(false);
+  protected readonly printing = signal(false);
   protected readonly ready = signal(false);
   protected readonly sent = signal(false);
 
   async open(conferenceId: string, paperId: string): Promise<void> {
-    if (this.busy() || this.sending()) return;
+    if (this.busy() || this.sending() || this.printing()) return;
 
     this.busy.set(true);
     this.ready.set(false);
     this.sent.set(false);
     this.pendingReceipt = undefined;
+    const url = `/conferencesApi/conferences/${conferenceId}/papers/${paperId}/receipt`;
+    this.receiptUrl.set('');
     this.dialog().nativeElement.showModal();
     try {
-      const url = `/conferencesApi/conferences/${conferenceId}/papers/${paperId}/receipt`;
       const {operations, revision} = await firstValueFrom(this.http.get<PaperReceiptDocument>(url));
+      this.receiptUrl.set(url);
       if (!operations.some(operation => typeof operation.insert === 'string' ? operation.insert.trim() : operation.insert)) {
-        this.toast.error('Сформированный документ пуст. Проверьте общий шаблон и поля доклада.');
+        this.toast.error('Сопроводительное письмо пусто. Проверьте шаблон письма и поля доклада.');
         return;
       }
       const viewer = this.viewer ??= new Quill(this.document().nativeElement, {
@@ -59,8 +64,30 @@ export class PaperReceiptPreview {
     }
   }
 
+  protected async printDocument(): Promise<void> {
+    const url = this.receiptUrl();
+    if (!url || this.busy() || this.sending() || this.printing()) return;
+
+    this.printing.set(true);
+    try {
+      const {operations} = await firstValueFrom(this.http.get<PaperReceiptDocument>(`${url}/document`));
+      const hasContent = operations.some(({insert}) =>
+        typeof insert === 'string' ? insert.trim() : insert && 'image' in insert);
+      if (!hasContent) {
+        this.toast.error('Документ пуст. Проверьте шаблон на вкладке «Документ».');
+        return;
+      }
+      await printPaperReceiptDocument(this.dialog().nativeElement, operations);
+    } catch (error) {
+      this.toast.error(error instanceof HttpErrorResponse && error.status === 404
+        ? 'Доклад больше недоступен.' : 'Не удалось подготовить PDF.');
+    } finally {
+      this.printing.set(false);
+    }
+  }
+
   protected async send(): Promise<void> {
-    if (!this.canSend() || !this.pendingReceipt || this.busy() || this.sending() || this.sent()) return;
+    if (!this.canSend() || !this.pendingReceipt || this.busy() || this.sending() || this.printing() || this.sent()) return;
 
     const {url, revision} = this.pendingReceipt;
     this.sending.set(true);

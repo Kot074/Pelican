@@ -1,12 +1,16 @@
 <dialog #dialog class="paper-receipt__dialog" aria-labelledby="paper-receipt-title"
-        [attr.aria-busy]="busy() || sending()" (cancel)="(busy() || sending()) && $event.preventDefault()">
+        [attr.aria-busy]="busy() || sending() || printing()"
+        (cancel)="(busy() || sending() || printing()) && $event.preventDefault()">
   <h2 id="paper-receipt-title">Прием доклада</h2>
   @if (busy()) { <span class="paper-receipt__spinner" role="status" aria-label="Формирование документа"></span> }
   <div #document class="paper-receipt__document" [hidden]="!ready()"></div>
   <form method="dialog">
-    <button class="paper-receipt__close" type="submit" [disabled]="busy() || sending()">Закрыть</button>
+    <button class="paper-receipt__close" type="submit" [disabled]="busy() || sending() || printing()">Закрыть</button>
+    <button class="paper-receipt__close" type="button" [disabled]="!receiptUrl() || busy() || sending() || printing()"
+            (click)="printDocument()">Сохранить PDF</button>
+    @if (printing()) { <span class="paper-receipt__spinner" role="status" aria-label="Подготовка PDF"></span> }
     @if (canSend()) {
-      <button class="paper-receipt__send" type="button" [disabled]="busy() || !ready() || sending() || sent()"
+      <button class="paper-receipt__send" type="button" [disabled]="busy() || !ready() || sending() || printing() || sent()"
               (click)="send()">Отправить</button>
       @if (sending()) { <span class="paper-receipt__spinner" role="status" aria-label="Отправка письма"></span> }
     }

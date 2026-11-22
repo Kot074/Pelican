@@ -197,6 +197,61 @@ describe('Administration navigation', () => {
     expect(editor.root.querySelector('strong')?.textContent).toBe('Доклад принят');
   });
 
+  it('keeps both template drafts and persists a removable page break at the caret', async () => {
+    const harness = await RouterTestingHarness.create('/templates');
+    const host = harness.routeNativeElement!;
+    const dialog = host.querySelector<HTMLDialogElement>('.templates__dialog')!;
+    const http = TestBed.inject(HttpTestingController);
+    const open = host.querySelector<HTMLButtonElement>('.page-actions__button')!;
+    dialog.showModal = vi.fn(() => { dialog.open = true; });
+    dialog.close = vi.fn(() => { dialog.open = false; });
+    open.click();
+    http.expectOne({method: 'GET', url: templateUrl}).flush({operations: [{insert: 'Письмо\n'}], documentOperations: []});
+    await harness.fixture.whenStable();
+
+    const editor = Quill.find(dialog.querySelector('.templates__editor')!) as Quill;
+    const tabs = dialog.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    const pageBreak = () => Array.from(dialog.querySelectorAll('button'))
+      .find(button => button.textContent === 'Разрыв страницы');
+    expect(pageBreak()).toBeUndefined();
+    editor.insertText(0, 'Новое ', Quill.sources.USER);
+    tabs[1].click();
+    harness.detectChanges();
+    editor.setText('ПерваяВторая');
+    editor.setSelection('Первая'.length, 0, Quill.sources.SILENT);
+    pageBreak()!.click();
+    const documentOperations = [{insert: 'Первая\n'}, {insert: {pageBreak: true}}, {insert: 'Вторая\n'}];
+    expect(editor.getContents().ops).toEqual(documentOperations);
+    expect(editor.getSelection()?.index).toBe('Первая\n'.length + 1);
+
+    tabs[0].click();
+    harness.detectChanges();
+    expect(editor.getText()).toBe('Новое Письмо\n');
+    expect(pageBreak()).toBeUndefined();
+    tabs[1].click();
+    harness.detectChanges();
+    expect(editor.getContents().ops).toEqual(documentOperations);
+
+    dialog.querySelector<HTMLButtonElement>('.templates__save')!.click();
+    const save = http.expectOne({method: 'PUT', url: templateUrl});
+    expect(save.request.body).toEqual({operations: [{insert: 'Новое Письмо\n'}], documentOperations});
+    save.flush(null, {status: 204, statusText: 'No Content'});
+    await harness.fixture.whenStable();
+
+    open.click();
+    http.expectOne({method: 'GET', url: templateUrl}).flush(save.request.body);
+    await harness.fixture.whenStable();
+    expect(tabs[0].getAttribute('aria-selected')).toBe('true');
+    tabs[1].click();
+    harness.detectChanges();
+    expect(editor.getContents().ops).toEqual(documentOperations);
+    const marker = editor.root.querySelector<HTMLElement>('.paper-receipt__page-break')!;
+    marker.click();
+    expect(editor.getSelection()?.length).toBe(1);
+    editor.deleteText(editor.getSelection()!.index, 1, Quill.sources.USER);
+    expect(editor.root.querySelector('.paper-receipt__page-break')).toBeNull();
+  });
+
   it('inserts an anchor, builds a table, and saves a local image without heading formats', async () => {
     const harness = await RouterTestingHarness.create('/templates');
     const page = harness.routeNativeElement!.querySelector('.content')!;

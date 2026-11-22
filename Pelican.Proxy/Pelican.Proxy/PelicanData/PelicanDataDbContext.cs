@@ -31,6 +31,7 @@ public sealed class PelicanDataDbContext(DbContextOptions<PelicanDataDbContext> 
             entity.ToTable("pelican_paper_receipt_template");
             entity.Property(template => template.Id).ValueGeneratedNever();
             entity.Property(template => template.Operations).HasColumnType("longtext").ForMySQLHasCharset("utf8mb4");
+            entity.Property(template => template.DocumentOperations).HasColumnType("longtext").ForMySQLHasCharset("utf8mb4");
             entity.HasData(new PaperReceiptTemplate { Id = PaperReceiptTemplate.SharedId });
         });
 

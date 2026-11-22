@@ -32,6 +32,40 @@ app-templates {
 .templates__settings-field { display: grid; gap: .35rem; }
 .templates__preserve-ratio { display: flex; align-items: center; gap: .45rem; }
 .templates__settings-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: .5rem; }
+.templates__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .25rem;
+  margin-block-end: .65rem;
+  border-bottom: 1px solid #ccc;
+}
+
+.templates__tabs button {
+  padding: .5rem .75rem;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.templates__tabs button[aria-selected='true'] {
+  border-bottom-color: #2365a6;
+  color: #2365a6;
+  font-weight: 600;
+}
+
+.templates__editor .paper-receipt__page-break {
+  margin-block: .5rem;
+  padding-block: .25rem;
+  border-block: 1px dashed #aeb9c4;
+  color: #4e5d6b;
+  font: .85rem system-ui, sans-serif;
+  text-align: center;
+  cursor: pointer;
+}
+
 .templates__toolbar:not([hidden]) {
   display: flex;
   flex-wrap: wrap;
