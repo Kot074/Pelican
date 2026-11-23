@@ -579,6 +579,66 @@ describe('Administration navigation', () => {
     expect(cells()[1].dataset['tableVerticalAlign']).toBe('bottom');
   });
 
+  it('formats selected cells as one action without changing their neighbors or table boundaries', async () => {
+    const harness = await RouterTestingHarness.create('/templates');
+    const page = harness.routeNativeElement!;
+    const receipt = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-title"]')!;
+    receipt.showModal = vi.fn(() => { receipt.open = true; });
+    page.querySelector<HTMLButtonElement>('.page-actions__button')!.click();
+    TestBed.inject(HttpTestingController).expectOne({method: 'GET', url: templateUrl}).flush({operations: [
+      {insert: 'А', attributes: {bold: true, font: 'arial'}}, {insert: '\n', attributes: {table: 'row-1'}},
+      {insert: 'Б'}, {insert: '\n', attributes: {table: 'row-1'}},
+      {insert: {paperField: 'title'}}, {insert: '\n', attributes: {table: 'row-2'}},
+      {insert: 'Г'}, {insert: '\n', attributes: {table: 'row-2'}},
+    ]});
+    await harness.fixture.whenStable();
+    const editor = Quill.find(receipt.querySelector('.templates__editor')!) as Quill;
+    vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
+    const cells = editor.root.querySelectorAll('td');
+    const selectColumn = () => {
+      editor.root.focus();
+      for (const [type, cell] of [['pointerdown', cells[0]], ['pointermove', cells[2]], ['pointerup', cells[2]]] as const) {
+        cell.dispatchEvent(new PointerEvent(type, {bubbles: true, pointerId: 1, button: 0}));
+      }
+      harness.detectChanges();
+    };
+    const checkFormat = (name: string, value: unknown) => {
+      for (const index of [0, 4]) expect(editor.getContents(index, 1).ops[0].attributes?.[name]).toBe(value);
+      for (const index of [2, 6]) expect(editor.getContents(index, 1).ops[0].attributes?.[name]).toBeUndefined();
+    };
+    const choose = (label: string, value: string) => {
+      const select = receipt.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!;
+      select.focus();
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
+      harness.detectChanges();
+    };
+    const bold = receipt.querySelector<HTMLButtonElement>('.ql-bold')!;
+    selectColumn();
+    expect(bold.getAttribute('aria-pressed')).toBe('false');
+    bold.click();
+    checkFormat('bold', true);
+    expect(bold.getAttribute('aria-pressed')).toBe('true');
+    bold.click();
+    checkFormat('bold', undefined);
+    choose('Шрифт', 'georgia');
+    choose('Кегль в пунктах', '18pt');
+    receipt.querySelector<HTMLButtonElement>('[aria-label="Цвет текста"]')!.click();
+    harness.detectChanges();
+    receipt.querySelector<HTMLButtonElement>('[aria-label="Красный"]')!.click();
+    checkFormat('font', 'georgia');
+    checkFormat('size', '18pt');
+    checkFormat('color', '#ff0000');
+    expect(editor.root.querySelectorAll('.templates__cell--selected')).toHaveLength(2);
+    expect(editor.getContents().ops.filter(op => op.attributes?.['table'])).toEqual([
+      {insert: '\n', attributes: {table: 'row-1'}}, {insert: '\n', attributes: {table: 'row-1'}},
+      {insert: '\n', attributes: {table: 'row-2'}}, {insert: '\n', attributes: {table: 'row-2'}},
+    ]);
+    editor.history.undo();
+    checkFormat('color', undefined);
+    checkFormat('size', '18pt');
+  });
+
   it('highlights only the selected column cells and keeps text selection within a cell', async () => {
     const harness = await RouterTestingHarness.create('/templates');
     const page = harness.routeNativeElement!.querySelector('.content')!;

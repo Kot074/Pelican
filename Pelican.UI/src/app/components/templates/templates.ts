@@ -76,7 +76,7 @@ export class Templates {
   private readonly tableSizeDialog = viewChild.required<ElementRef<HTMLDialogElement>>('tableSizeDialog');
   private readonly tableSizeInput = viewChild.required<ElementRef<HTMLInputElement>>('tableSizeInput');
   private readonly endpoint = '/conferencesApi/conferences/templates/paper-receipt';
-  private editor?: Quill;
+  private editor?: PaperReceiptEditor;
   private formattingCellSelection = false;
   private cellSelection?: CellSelection;
   private selectionPointer?: CellSelectionPointer;
@@ -117,7 +117,7 @@ export class Templates {
   protected readonly imageSelected = signal(false);
   protected readonly fonts = paperReceiptFonts.filter(font => font.value !== 'times');
   protected readonly fontSizes = paperReceiptFontSizes;
-  protected readonly selectedFont = signal('');
+  protected readonly selectedFont = signal<string | null>('');
   protected readonly selectedFontSize = signal(paperReceiptDefaultFontSize);
   protected readonly selectedColor = signal('#000000');
   protected readonly colorPaletteOpen = signal(false);
@@ -586,7 +586,9 @@ export class Templates {
     this.cellSelection = selection;
     if (this.editor && (previous.size !== next.size || [...previous].some(cell => !next.has(cell)))) {
       const toolbar = this.editor.getModule('toolbar') as Toolbar;
-      toolbar.update(this.editor.selection.lastRange);
+      const range = this.editor.selection.lastRange;
+      toolbar.update(range);
+      if (range) this.updateTypography(this.editor, range);
     }
     this.canMergeCells.set(Boolean(selection && selection.rows <= 999 && selection.columns <= 999
       && selection.cells.length === selection.rows * selection.columns
@@ -870,7 +872,7 @@ export class Templates {
     const range = editor?.getSelection(true);
     if (!editor || !range || this.busy()) return;
 
-    editor.format(format, value || false, Quill.sources.USER);
+    this.formatKeepingCellSelection(editor, format, value || false);
     this.updateTypography(editor, range);
   }
 
@@ -895,6 +897,16 @@ export class Templates {
 
   private updateTypography(editor: Quill, range: Range): void {
     const {font, size, color} = editor.getFormat(range);
+    const cellText = this.editor?.getSelectedCellText();
+    if (cellText?.length) {
+      const fonts = new Set(cellText.map(span => String(span.attributes?.['font'] ?? 'times')));
+      const sizes = new Set(cellText.map(span => String(span.attributes?.['size'] ?? paperReceiptDefaultFontSize)));
+      const colors = new Set(cellText.map(span => String(span.attributes?.['color'] ?? '#000000')));
+      this.selectedFont.set(fonts.size === 1 ? [...fonts][0] : null);
+      this.selectedFontSize.set(sizes.size === 1 ? [...sizes][0] : '');
+      this.selectedColor.set(colors.size === 1 ? [...colors][0] : '#000000');
+      return;
+    }
     this.selectedFont.set(typeof font === 'string' ? font : '');
     this.selectedColor.set(typeof color === 'string' ? color : '#000000');
 
@@ -961,7 +973,7 @@ export class Templates {
     }
   }
 
-  private createEditor(dialog: HTMLDialogElement, toolbar: HTMLElement, host: HTMLElement): Quill {
+  private createEditor(dialog: HTMLDialogElement, toolbar: HTMLElement, host: HTMLElement): PaperReceiptEditor {
     const editor = new PaperReceiptEditor(host, {
       theme: 'snow',
       bounds: dialog,
@@ -971,9 +983,12 @@ export class Templates {
           handlers: {
             table: () => this.insertTable(),
             image: () => this.chooseImage(),
-            align: (value: unknown) => this.formatParagraphs(editor, 'align', value),
-            list: (value: unknown) => this.formatParagraphs(editor, 'list', value),
-            firstLineIndent: (value: unknown) => this.formatParagraphs(editor, 'firstLineIndent', value),
+            bold: (value: unknown) => this.formatKeepingCellSelection(editor, 'bold', value),
+            italic: (value: unknown) => this.formatKeepingCellSelection(editor, 'italic', value),
+            underline: (value: unknown) => this.formatKeepingCellSelection(editor, 'underline', value),
+            align: (value: unknown) => this.formatKeepingCellSelection(editor, 'align', value),
+            list: (value: unknown) => this.formatKeepingCellSelection(editor, 'list', value),
+            firstLineIndent: (value: unknown) => this.formatKeepingCellSelection(editor, 'firstLineIndent', value),
           },
         },
         table: true,
@@ -1044,7 +1059,7 @@ export class Templates {
     return editor;
   }
 
-  private formatParagraphs(editor: Quill, format: 'align' | 'list' | 'firstLineIndent', value: unknown): void {
+  private formatKeepingCellSelection(editor: Quill, format: string, value: unknown): void {
     this.formattingCellSelection = Boolean(this.cellSelection);
     try {
       editor.format(format, value, Quill.sources.USER);

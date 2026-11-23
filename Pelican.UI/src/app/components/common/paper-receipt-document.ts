@@ -291,8 +291,23 @@ const cellParagraphFormatSuffix = {
   firstLineIndent: 'FirstLineIndent',
 } as const;
 
+const cellTextToggles = ['bold', 'italic', 'underline'] as const;
+const cellTextFormats: readonly string[] = [...cellTextToggles, 'font', 'size', 'color'];
+
 export class PaperReceiptEditor extends Quill {
   selectedTableCells?: () => readonly TableCell[] | undefined;
+
+  getSelectedCellText() {
+    return this.selectedTableCells?.()?.filter(cell => !cell.domNode.hidden).flatMap(cell => {
+      let index = this.getIndex(cell);
+      return this.getContents(index, cell.length() - 1).ops.flatMap(({insert, attributes}) => {
+        const length = typeof insert === 'string' ? insert.length : 1;
+        const span = {index, length, attributes};
+        index += length;
+        return typeof insert === 'string' || (insert && 'paperField' in insert) ? [span] : [];
+      });
+    });
+  }
 
   override getFormat(indexOrRange?: number | Range, length = 0): Record<string, unknown> {
     const range = typeof indexOrRange === 'number' ? {index: indexOrRange, length}
@@ -300,6 +315,13 @@ export class PaperReceiptEditor extends Quill {
     if (!range) return {};
 
     const formats = super.getFormat(range);
+    const text = this.getSelectedCellText();
+    if (text) {
+      for (const name of cellTextToggles) {
+        if (text.length && text.every(span => span.attributes?.[name] === true)) formats[name] = true;
+        else delete formats[name];
+      }
+    }
     const paragraphs = this.selectedParagraphs(range);
     if (paragraphs.length && paragraphs.every(paragraph => paragraph.firstLineIndent === '1')) {
       formats['firstLineIndent'] = '1';
@@ -320,6 +342,22 @@ export class PaperReceiptEditor extends Quill {
   }
 
   override format(name: string, value: unknown, source?: Parameters<Quill['format']>[2]): Delta {
+    if (cellTextFormats.includes(name)) {
+      const text = this.getSelectedCellText();
+      if (text) {
+        const change = new Delta();
+        let offset = 0;
+        for (const {index, length} of text) {
+          change.retain(index - offset).retain(length, {[name]: value || null});
+          offset = index + length;
+        }
+        if (!change.ops.length) return change;
+        this.history.cutoff();
+        const applied = this.updateContents(change, source);
+        this.history.cutoff();
+        return applied;
+      }
+    }
     if (name !== 'align' && name !== 'list' && name !== 'firstLineIndent') return super.format(name, value, source);
     const range = this.getSelection(true);
     const paragraphs = this.selectedParagraphs(range);
