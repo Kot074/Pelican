@@ -16,8 +16,10 @@
       <article class="directory__row">
         <div><strong>{{ field.label }}</strong><p>{{ field.value }}</p></div>
         <div class="directory__actions">
-          <button class="page-actions__button" type="button" (click)="edit(field)" [disabled]="busy()">Изменить</button>
-          <button class="btn-delete-new directory__delete" type="button" (click)="remove(field)" [disabled]="busy()">Удалить</button>
+          <button class="page-actions__button directory__icon" type="button" (click)="edit(field)" [disabled]="busy()"
+                  title="Изменить" [attr.aria-label]="'Изменить поле «' + field.label + '»'">✎</button>
+          <button class="btn-delete-new directory__icon" type="button" (click)="remove(field)" [disabled]="busy()"
+                  title="Удалить" [attr.aria-label]="'Удалить поле «' + field.label + '»'">🗑</button>
         </div>
       </article>
     } @empty { <p>В справочнике пока нет полей.</p> }

@@ -11,7 +11,15 @@
 .directory__form h2 { grid-column: 1 / -1; }
 .directory h2 { margin-block: 1rem .5rem; }
 .directory .page-actions__button { width: auto; }
-.directory__delete { font-size: .95rem; font-weight: 500; min-height: 2.55rem; }
+.directory__row .directory__icon {
+  display: inline-grid;
+  place-items: center;
+  width: 2.55rem;
+  height: 2.55rem;
+  padding: 0;
+  font-size: 1.2rem;
+  line-height: 1;
+}
 .directory__spinner {
   display: inline-block;
   width: 1.25rem;
