@@ -952,6 +952,35 @@ describe('Administration navigation', () => {
     expectNumberedItems();
   });
 
+  it('toggles inline formatting on the same selection after repeated pointer presses', async () => {
+    const harness = await RouterTestingHarness.create('/templates');
+    const page = harness.routeNativeElement!;
+    const receipt = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-title"]')!;
+    receipt.showModal = vi.fn(() => { receipt.open = true; });
+    page.querySelector<HTMLButtonElement>('.page-actions__button')!.click();
+    TestBed.inject(HttpTestingController).expectOne({method: 'GET', url: templateUrl}).flush({
+      operations: [{insert: 'Текст\n'}],
+    });
+    await harness.fixture.whenStable();
+    const editor = Quill.find(receipt.querySelector('.templates__editor')!) as Quill;
+    vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
+    editor.setSelection(0, 5, Quill.sources.SILENT);
+
+    for (const format of ['bold', 'italic', 'underline']) {
+      const button = receipt.querySelector<HTMLButtonElement>(`.ql-${format}`)!;
+      for (const active of [true, false]) {
+        const canMoveFocus = button.dispatchEvent(new PointerEvent('pointerdown', {
+          bubbles: true, cancelable: true, isPrimary: true, button: 0,
+        }));
+        expect(canMoveFocus).toBe(false);
+        button.click();
+        expect(editor.getSelection()).toMatchObject({index: 0, length: 5});
+        expect(editor.getFormat()[format]).toBe(active ? true : undefined);
+        expect(button.getAttribute('aria-pressed')).toBe(String(active));
+      }
+    }
+  });
+
   it('formats the live selection in a new cell before a toolbar press can restore a stale caret', async () => {
     const harness = await RouterTestingHarness.create('/templates');
     const page = harness.routeNativeElement!;

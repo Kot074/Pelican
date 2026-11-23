@@ -1045,7 +1045,7 @@ export class Templates {
     }
   }
 
-  protected keepParagraphSelection(event: PointerEvent): void {
+  protected keepFormattingSelection(event: PointerEvent): void {
     const editor = this.editor;
     if (event.button !== 0 || !event.isPrimary || !editor?.hasFocus()
       || !(event.target instanceof Element) || !event.target.closest('button')) return;
