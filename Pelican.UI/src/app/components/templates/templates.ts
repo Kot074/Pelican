@@ -480,7 +480,15 @@ export class Templates {
   }
 
   protected beginPointerSelection(event: PointerEvent): void {
-    if (event.button !== 0 || !(event.target instanceof Node) || !this.editor?.root.contains(event.target)) return;
+    if (!(event.target instanceof Node) || !this.editor?.root.contains(event.target)) return;
+    if (event.button !== 0) {
+      if (event.button === 2 && this.cellSelection) {
+        const cell = this.cellAtPointer(event);
+        // Keep the caret that represents the rectangle until the context menu opens.
+        if (cell && this.cellSelection.cells.includes(cell)) event.preventDefault();
+      }
+      return;
+    }
     this.clearCellSelection();
     const anchor = event.pointerType === 'touch' ? undefined : this.cellAtPointer(event);
     this.selectionPointer = {id: event.pointerId, anchor, focus: anchor};

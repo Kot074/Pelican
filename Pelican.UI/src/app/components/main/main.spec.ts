@@ -640,6 +640,13 @@ describe('Administration navigation', () => {
     const menu = receipt.querySelector<HTMLElement>('.templates__context-menu')!;
     menu.showPopover = vi.fn();
     menu.hidePopover = vi.fn();
+    const rightPress = (cell: HTMLTableCellElement) =>
+      cell.dispatchEvent(new PointerEvent('pointerdown', {button: 2, bubbles: true, cancelable: true}));
+    expect(rightPress(cells[5])).toBe(true);
+    if (rightPress(cells[4])) {
+      native.collapse(cells[4].firstChild!, 1);
+      document.dispatchEvent(new Event('selectionchange'));
+    }
     cells[4].dispatchEvent(new MouseEvent('contextmenu', {button: 2, bubbles: true, cancelable: true}));
     const merge = Array.from(menu.querySelectorAll<HTMLButtonElement>('button'))
       .find(button => button.textContent.trim() === 'Объединить ячейки')!;
