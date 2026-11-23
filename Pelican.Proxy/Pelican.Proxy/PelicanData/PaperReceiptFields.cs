@@ -9,6 +9,7 @@ public sealed record PaperReceiptField(string Key, string Label);
 internal static class PaperReceiptFields
 {
     private static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
+    private static readonly TimeZoneInfo Moscow = TimeZoneInfo.FindSystemTimeZoneById("Europe/Moscow");
     private static readonly (PaperReceiptField Field, Func<Values, string> Read)[] Definitions =
     [
         (new("conference", "Конференция"), value => value.Conference),
@@ -41,10 +42,12 @@ internal static class PaperReceiptFields
         (new("pages", "Количество страниц"), value => value.Details.Pages.ToString(Russian)),
         (new("processor", "Обработал"), value => value.Paper.ProcessorName),
         (new("receivedAt", "Дата приёма"), value => Date(value.Paper.ReceivedAt)),
+        (new("registrationTime", "Время регистрации заявки"), value => RegistrationTime(value.Paper.ReceivedAt)),
         (new("paidAt", "Дата оплаты"), value => Date(value.Paper.PaidAt)),
         (new("noPrintedCopy", "Печатный вариант не требуется"), value => value.Details.NoPrintedCopy ? "Да" : "Нет"),
         (new("pageCost", "Стоимость страниц"), value => Money(value.Amounts.PageCost)),
         (new("total", "Итого"), value => Money(value.Amounts.Total)),
+        (new("totalRubles", "Общая сумма"), value => RublesAndKopecks(value.Amounts.Total)),
         Cost("payment2", "за страницу"),
         Cost("certificate", "справки"),
         Cost("diploma", "диплома"),
@@ -103,6 +106,13 @@ internal static class PaperReceiptFields
     private static string Date(DateTime? value) => value?.ToString("dd.MM.yyyy", Russian) ?? "";
 
     private static string Money(decimal value) => value.ToString("0.00", Russian);
+
+    private static string RegistrationTime(DateTime receivedAt) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(receivedAt, DateTimeKind.Utc), Moscow)
+            .ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+
+    private static string RublesAndKopecks(decimal value) =>
+        value.ToString("0.00", CultureInfo.InvariantCulture).Replace(".", "руб. ") + "коп.";
 
     private static string ShortAuthor(string fullName)
     {
