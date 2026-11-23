@@ -273,6 +273,7 @@ describe('Conferences', () => {
     fixture.detectChanges();
     const receipt = host.querySelector<HTMLDialogElement>('dialog.paper-receipt__dialog')!;
     receipt.showModal = vi.fn(() => { receipt.open = true; });
+    receipt.close = vi.fn(() => { receipt.open = false; });
 
     const heading = dialog.querySelector('header')!;
     const actions = dialog.querySelector('[aria-label="Действия с докладом"]')!;
@@ -329,12 +330,14 @@ describe('Conferences', () => {
     http.expectOne({method: 'POST', url: url + '/send'}).flush(null, {status: 204, statusText: 'No Content'});
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(receipt.querySelector('app-toast-container .toast-success .toast-message')?.textContent).toBe('Письмо отправлено');
+    const paperEditor = host.querySelector<HTMLDialogElement>('.conferences__paper-editor')!;
+    expect(paperEditor.querySelector('app-toast-container .toast-success .toast-message')?.textContent)
+      .toBe('Письмо отправлено');
     expect(send.disabled).toBe(true);
-    expect(receipt.open).toBe(true);
+    expect(receipt.open).toBe(false);
+    expect(paperEditor.open).toBe(true);
     http.expectNone(() => true);
 
-    receipt.open = false;
     buttonIn(actions, 'Уведомить').click();
     http.expectOne({method: 'GET', url}).flush({operations: []});
     await fixture.whenStable();

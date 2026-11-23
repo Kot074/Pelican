@@ -297,5 +297,6 @@
       <app-toast-container></app-toast-container>
     }
   </dialog>
-  <app-paper-receipt-preview #receiptPreview [canSend]="canWrite()"></app-paper-receipt-preview>
+  <app-paper-receipt-preview #receiptPreview [canSend]="canWrite()"
+                             (receiptSent)="showReceiptSent()"></app-paper-receipt-preview>
 </section>

@@ -1,5 +1,5 @@
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
-import {Component, ElementRef, inject, input, signal, viewChild} from '@angular/core';
+import {Component, ElementRef, inject, input, output, signal, viewChild} from '@angular/core';
 import Quill, {type Op} from 'quill';
 import {firstValueFrom} from 'rxjs';
 import {ToastService} from '../../../services/toast.service';
@@ -28,6 +28,7 @@ export class PaperReceiptPreview {
   protected readonly pendingReceipt = signal<{url: string; revision: string} | null>(null);
   protected readonly activeTab = signal<ReceiptTab>('letter');
   readonly canSend = input(false);
+  readonly receiptSent = output<void>();
   protected readonly busy = signal(false);
   protected readonly sending = signal(false);
   protected readonly ready = signal(false);
@@ -102,7 +103,8 @@ export class PaperReceiptPreview {
     try {
       await firstValueFrom(this.http.post<void>(`${url}/send`, {revision}));
       this.sent.set(true);
-      this.toast.success('Письмо отправлено');
+      this.dialog().nativeElement.close();
+      this.receiptSent.emit();
     } catch (error) {
       if (error instanceof HttpErrorResponse && typeof error.error?.message === 'string') {
         this.toast.error(error.error.message);

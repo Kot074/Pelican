@@ -55,6 +55,10 @@ export class Conferences {
   private readonly datePipe = inject(DatePipe);
   private readonly confirmation = inject(ConfirmService);
   private readonly toast = inject(ToastService);
+
+  protected showReceiptSent(): void {
+    this.toast.success('Письмо отправлено');
+  }
   private readonly user = inject(LoginService).whoAmI();
   private readonly endpoint = '/conferencesApi/conferences';
   private readonly money = new Intl.NumberFormat('ru-RU', {minimumFractionDigits: 2, maximumFractionDigits: 2});
