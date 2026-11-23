@@ -73,7 +73,8 @@ internal static class PaperReceiptEmail
                 if (PaperReceiptContent.IsLineBreak(insert))
                 {
                     paragraphs.Add(new ReceiptLine(line.ToString(), attributes,
-                        Alignment: Attribute(attributes, "paragraphAlign"), List: Attribute(attributes, "paragraphList")));
+                        Alignment: Attribute(attributes, "paragraphAlign"), List: Attribute(attributes, "paragraphList"),
+                        FirstLineIndented: Attribute(attributes, "paragraphFirstLineIndent") == "1"));
                     line.Clear();
                 }
                 else if (insert.TryGetProperty("image", out var image) && PaperReceiptContent.IsSupportedOperation(operation))
@@ -105,14 +106,15 @@ internal static class PaperReceiptEmail
             line.Clear();
             var cellAlign = Attribute(attributes, "cellAlign");
             var cellList = Attribute(attributes, "cellList");
+            var cellIndented = Attribute(attributes, "cellFirstLineIndent") == "1";
             ReceiptLine[]? cellParagraphs = null;
-            if (Attribute(attributes, "table") is not null && (cellAlign is not null || cellList is not null ||
-                paragraphs.Any(paragraph => paragraph.Alignment is not null || paragraph.List is not null)))
+            if (Attribute(attributes, "table") is not null && (cellAlign is not null || cellList is not null || cellIndented ||
+                paragraphs.Any(paragraph => paragraph.Alignment is not null || paragraph.List is not null || paragraph.FirstLineIndented)))
             {
                 cellParagraphs =
                 [
                     .. paragraphs,
-                    new ReceiptLine(content, default, Alignment: cellAlign, List: cellList)
+                    new ReceiptLine(content, default, Alignment: cellAlign, List: cellList, FirstLineIndented: cellIndented)
                 ];
                 var legacyAlign = Attribute(attributes, "align");
                 for (var index = 0; index < cellParagraphs.Length; index++)
@@ -124,7 +126,8 @@ internal static class PaperReceiptEmail
             if (paragraphs.Count > 0)
                 content = string.Join("<br>", paragraphs.Select(paragraph => paragraph.Content)) + "<br>" + content;
             paragraphs.Clear();
-            return new ReceiptLine(content, attributes, Paragraphs: cellParagraphs);
+            return new ReceiptLine(content, attributes, Paragraphs: cellParagraphs,
+                FirstLineIndented: Attribute(attributes, "firstLineIndent") == "1");
         }
     }
 
@@ -258,6 +261,7 @@ internal static class PaperReceiptEmail
             html.Append("text-align:").Append(align).Append(';');
             if (align == "justify") html.Append("text-align-last:start;hyphens:auto;overflow-wrap:anywhere;");
         }
+        if (line.FirstLineIndented) html.Append("text-indent:1.5em;");
         html.Append("\">");
         if (line.Paragraphs is { } paragraphs)
         {
@@ -340,7 +344,7 @@ internal static class PaperReceiptEmail
         value.ValueKind == JsonValueKind.True;
 
     private sealed record ReceiptLine(string Content, JsonElement Attributes, bool PageBreak = false,
-        string? Alignment = null, string? List = null, ReceiptLine[]? Paragraphs = null)
+        string? Alignment = null, string? List = null, ReceiptLine[]? Paragraphs = null, bool FirstLineIndented = false)
     {
         internal string? Row => Attribute(Attributes, "table");
         internal int? ColumnWidth => CellDimension("tableColumnWidth");

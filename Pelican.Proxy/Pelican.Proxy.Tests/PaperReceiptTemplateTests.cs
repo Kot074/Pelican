@@ -89,6 +89,10 @@ public sealed class PaperReceiptTemplateTests
     [InlineData("""[{"insert":{"lineBreak":true,"extra":true}}]""")]
     [InlineData("""[{"delete":1}]""")]
     [InlineData("""[{"insert":"Текст","attributes":true}]""")]
+    [InlineData("""[{"insert":"Текст","attributes":{"firstLineIndent":"1"}}]""")]
+    [InlineData("""[{"insert":"\n","attributes":{"firstLineIndent":"2"}}]""")]
+    [InlineData("""[{"insert":"\n","attributes":{"cellFirstLineIndent":"1"}}]""")]
+    [InlineData("""[{"insert":"\n","attributes":{"paragraphFirstLineIndent":"1"}}]""")]
     public async Task SaveRejectsUnsupportedOperations(string json)
     {
         var options = new DbContextOptionsBuilder<PelicanDataDbContext>().UseSqlite("Data Source=:memory:").Options;
@@ -141,6 +145,28 @@ public sealed class PaperReceiptTemplateTests
         Assert.Contains("text-align:left;\">Last</p></td>", html);
         Assert.Contains("<ul><li style=\"white-space:pre-wrap;\">Neighbor</li></ul></td>", html);
         Assert.Equal(2, html.Split("<td", StringSplitOptions.None).Length - 1);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void RendersFirstLineIndentOnlyOnFormattedParagraphs(bool document)
+    {
+        var operations = JsonSerializer.Deserialize<JsonElement>("""
+            [{"insert":"First"},{"insert":"\n","attributes":{"firstLineIndent":"1"}},
+             {"insert":"Second\n"},
+             {"insert":"Cell first"},{"insert":{"lineBreak":true},"attributes":{"paragraphFirstLineIndent":"1"}},
+             {"insert":"Cell second"},{"insert":{"lineBreak":true}},
+             {"insert":"Cell last"},{"insert":"\n","attributes":{"table":"row-1","cellFirstLineIndent":"1"}}]
+            """);
+        Assert.All(operations.EnumerateArray(), operation => Assert.True(PaperReceiptContent.IsSupportedOperation(operation)));
+
+        var html = document ? PaperReceiptPdf.CreateHtml(operations) : Assert.IsType<TextPart>(PaperReceiptEmail.CreateBody(operations)).Text;
+        Assert.Contains("text-indent:1.5em;\">First</p>", html);
+        Assert.Contains("white-space:pre-wrap;margin:0;\">Second</p>", html);
+        Assert.Contains("text-indent:1.5em;\">Cell first</p>", html);
+        Assert.Contains("white-space:pre-wrap;margin:0;\">Cell second</p>", html);
+        Assert.Contains("text-indent:1.5em;\">Cell last</p>", html);
     }
 
     [Theory]

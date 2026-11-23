@@ -415,7 +415,7 @@ export class Templates {
     let hasContent = anchor.length() > 1;
     let lastFormats = anchor.formats();
     const hasParagraphFormats = [anchor, ...rest].some(cell =>
-      cell.formats()['cellAlign'] || cell.formats()['cellList'] ||
+      cell.formats()['cellAlign'] || cell.formats()['cellList'] || cell.formats()['cellFirstLineIndent'] ||
       cell.descendants(PaperReceiptLineBreak).some(marker => Object.keys(marker.formats()).length > 0));
     for (const cell of rest) {
       if (cell.length() === 1) continue;
@@ -424,6 +424,7 @@ export class Templates {
           content.insert({lineBreak: true}, {
             paragraphAlign: lastFormats['cellAlign'] || lastFormats['align'] || 'left',
             ...(lastFormats['cellList'] && {paragraphList: lastFormats['cellList']}),
+            ...(lastFormats['cellFirstLineIndent'] && {paragraphFirstLineIndent: lastFormats['cellFirstLineIndent']}),
           });
         } else {
           content.insert(' ');
@@ -448,6 +449,7 @@ export class Templates {
       ...(hasParagraphFormats && {
         cellAlign: lastFormats['cellAlign'] || lastFormats['align'] || 'left',
         cellList: lastFormats['cellList'] || null,
+        cellFirstLineIndent: lastFormats['cellFirstLineIndent'] || null,
       }),
     });
     let offset = newline + 1;
@@ -455,6 +457,7 @@ export class Templates {
       const start = editor.getIndex(cell);
       change.retain(start - offset).delete(cell.length() - 1).retain(1, {
         tableColSpan: null, tableRowSpan: null, cellAlign: null, cellList: null,
+        cellFirstLineIndent: null,
       });
       offset = start + cell.length();
     }
@@ -950,6 +953,7 @@ export class Templates {
             image: () => this.chooseImage(),
             align: (value: unknown) => this.formatParagraphs(editor, 'align', value),
             list: (value: unknown) => this.formatParagraphs(editor, 'list', value),
+            firstLineIndent: (value: unknown) => this.formatParagraphs(editor, 'firstLineIndent', value),
           },
         },
         table: true,
@@ -1020,7 +1024,7 @@ export class Templates {
     return editor;
   }
 
-  private formatParagraphs(editor: Quill, format: 'align' | 'list', value: unknown): void {
+  private formatParagraphs(editor: Quill, format: 'align' | 'list' | 'firstLineIndent', value: unknown): void {
     this.formattingCellSelection = Boolean(this.cellSelection);
     try {
       editor.format(format, value, Quill.sources.USER);
@@ -1071,6 +1075,7 @@ export class Templates {
       ...this.getInlineFormats(editor, {index: range.index, length}),
       paragraphAlign: paragraph.align !== (cell.formats()['align'] || 'left') ? paragraph.align : undefined,
       paragraphList: paragraph.list || undefined,
+      paragraphFirstLineIndent: paragraph.firstLineIndent || undefined,
     };
 
     const last = following.end === cell.length() - 1;
@@ -1080,6 +1085,7 @@ export class Templates {
     if (following !== paragraph) {
       change.retain(following.end - offset - length).retain(1, {
         [`${suffix}Align`]: paragraph.align, [`${suffix}List`]: paragraph.list || null,
+        [`${suffix}FirstLineIndent`]: paragraph.firstLineIndent || null,
       });
     }
     editor.history.cutoff();

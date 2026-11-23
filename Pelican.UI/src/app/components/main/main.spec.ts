@@ -794,6 +794,67 @@ describe('Administration navigation', () => {
       .toEqual([['justify', '•'], ['right', '1.'], ['right', '2.']]);
   });
 
+  it('toggles first-line indentation for selected paragraphs and restores it from saved operations', async () => {
+    const harness = await RouterTestingHarness.create('/templates');
+    const page = harness.routeNativeElement!;
+    const receipt = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-title"]')!;
+    receipt.showModal = vi.fn(() => { receipt.open = true; });
+    receipt.close = vi.fn(() => { receipt.open = false; });
+    const http = TestBed.inject(HttpTestingController);
+    const open = page.querySelector<HTMLButtonElement>('.page-actions__button')!;
+    open.click();
+    http.expectOne({method: 'GET', url: templateUrl}).flush({operations: [
+      {insert: 'First\nSecond\n'},
+      {insert: 'Cell one'}, {insert: {lineBreak: true}}, {insert: 'Cell two'},
+      {insert: '\n', attributes: {table: 'row-1'}},
+    ]});
+    await harness.fixture.whenStable();
+    const editor = Quill.find(receipt.querySelector('.templates__editor')!) as Quill;
+    vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
+    const indent = receipt.querySelector<HTMLButtonElement>('.ql-firstLineIndent')!;
+    const select = (index: number, length = 0) => editor.setSelection(index, length, Quill.sources.SILENT);
+
+    select(1);
+    indent.click();
+    expect(indent.getAttribute('aria-pressed')).toBe('true');
+    select(1, 8);
+    expect(indent.getAttribute('aria-pressed')).toBe('false');
+    indent.click();
+    expect(editor.root.querySelectorAll('p[data-first-line-indent="1"]')).toHaveLength(2);
+    indent.click();
+    expect(editor.root.querySelectorAll('p[data-first-line-indent]')).toHaveLength(0);
+    select(1);
+    indent.click();
+    select(14);
+    indent.click();
+    expect(editor.root.querySelectorAll('td .paper-receipt__paragraph[data-indent-first-line]')).toHaveLength(1);
+
+    receipt.querySelector<HTMLButtonElement>('.templates__save')!.click();
+    const save = http.expectOne({method: 'PUT', url: templateUrl});
+    expect(save.request.body.operations).toContainEqual({
+      insert: '\n', attributes: {firstLineIndent: '1'},
+    });
+    expect(save.request.body.operations).toContainEqual({
+      insert: {lineBreak: true}, attributes: {paragraphFirstLineIndent: '1'},
+    });
+    save.flush(null, {status: 204, statusText: 'No Content'});
+    await harness.fixture.whenStable();
+    open.click();
+    http.expectOne({method: 'GET', url: templateUrl}).flush(save.request.body);
+    await harness.fixture.whenStable();
+    expect(editor.root.querySelector('p[data-first-line-indent="1"]')?.textContent).toBe('First');
+    expect(editor.root.querySelector('td .paper-receipt__paragraph[data-indent-first-line]')?.textContent)
+      .toContain('Cell one');
+    select(14);
+    indent.click();
+    expect(editor.root.querySelector('td [data-indent-first-line]')).toBeNull();
+    select(23);
+    indent.click();
+    expect(editor.getContents().ops).toContainEqual({
+      insert: '\n', attributes: {table: 'row-1', cellFirstLineIndent: '1'},
+    });
+  });
+
   it('aligns every paragraph in the selected cells after the pointer selection collapses', async () => {
     const harness = await RouterTestingHarness.create('/templates');
     const page = harness.routeNativeElement!;
