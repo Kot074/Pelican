@@ -49,7 +49,10 @@ internal static class PaperReceiptFields
         var details = JsonSerializer.Deserialize<PaperDetails>(paper.Details, JsonSerializerOptions.Web)!;
         var coauthors = includeCoauthors ? await ResolveCoauthors(database, details.Coauthors, cancellationToken) : "";
         var values = new Values(paper, conference, details, coauthors, ConferencePricing.Calculate(details.Costs, details.Pages));
-        return Definitions.ToDictionary(item => item.Field.Key, item => item.Read(values));
+        var result = Definitions.ToDictionary(item => item.Field.Key, item => item.Read(values));
+        foreach (var field in await database.Set<SharedTemplateField>().AsNoTracking().ToListAsync(cancellationToken))
+            result.Add(field.Key, field.Value);
+        return result;
     }
 
     private static async Task<string> ResolveCoauthors(PelicanDataDbContext database, Guid[] coauthors,

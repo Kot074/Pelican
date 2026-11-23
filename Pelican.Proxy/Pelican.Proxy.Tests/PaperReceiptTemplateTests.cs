@@ -15,6 +15,36 @@ public sealed class PaperReceiptTemplateTests
 {
     private const string Pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR5sAAAAASUVORK5CYII=";
 
+    [Fact]
+    public async Task SharedFieldDeletionRequiresRemovingReferencesFromBothTemplates()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<PelicanDataDbContext>().UseSqlite(connection).Options;
+        await using var database = new PelicanDataDbContext(options);
+        await database.Database.EnsureCreatedAsync();
+        var ct = CancellationToken.None;
+        var editor = Controller(database, "Admin");
+        var directory = new SharedTemplateFieldsController(database) { ControllerContext = editor.ControllerContext };
+        var created = Assert.IsType<OkObjectResult>(await directory.Create(new("Отдел", "Редакция"), ct));
+        var field = Assert.IsType<SharedTemplateField>(created.Value);
+        var ops = JsonSerializer.SerializeToElement(new[] { new { insert = new { paperField = field.Key } } });
+        var empty = JsonSerializer.Deserialize<JsonElement>("[]");
+        Assert.IsType<NoContentResult>(await editor.Save(new(ops, DocumentOperations: ops), ct));
+        Assert.IsType<OkObjectResult>(await directory.Update(field.Id, new("Организатор", "Издательство"), ct));
+        var loaded = Assert.IsType<PaperReceiptTemplateDocument>(Assert.IsType<OkObjectResult>(await editor.Get(ct)).Value);
+        Assert.Contains(loaded.Fields!, f => f.Key == field.Key && f.Label == "Организатор");
+        var conflict = Assert.IsType<ConflictObjectResult>(await directory.Delete(field.Id, ct));
+        var message = JsonSerializer.SerializeToElement(conflict.Value).GetProperty("message").GetString();
+        Assert.Contains("Сопроводительное письмо", message);
+        Assert.Contains("Документ (PDF)", message);
+        Assert.IsType<NoContentResult>(await editor.Save(new(empty), ct));
+        Assert.IsType<ConflictObjectResult>(await directory.Delete(field.Id, ct));
+        Assert.IsType<NoContentResult>(await editor.Save(new(DocumentOperations: empty), ct));
+        Assert.IsType<NoContentResult>(await directory.Delete(field.Id, ct));
+        Assert.IsType<BadRequestObjectResult>(await editor.Save(new(ops), ct));
+    }
+
     [Theory]
     [InlineData("payment2")]
     [InlineData("certificate")]

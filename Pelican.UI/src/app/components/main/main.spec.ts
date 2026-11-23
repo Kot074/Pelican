@@ -33,6 +33,7 @@ describe('Administration navigation', () => {
             {path: 'banners', component: Placeholder},
             {path: 'users', component: Placeholder},
             {path: 'monitoring', component: Placeholder},
+            routes[0].children!.find(route => route.path === 'directory')!,
             templates,
             emailSettings,
           ],
@@ -61,6 +62,7 @@ describe('Administration navigation', () => {
     const links = Array.from(submenu.querySelectorAll('a'));
     expect(links.map(link => [link.textContent.trim(), link.getAttribute('href')])).toEqual([
       ['Пользователи', '/users'],
+      ['Справочник', '/directory'],
       ['Шаблоны', '/templates'],
       ['Настройка Email', '/email-settings'],
       ['Мониторинг', '/monitoring'],
@@ -87,7 +89,7 @@ describe('Administration navigation', () => {
     expect(button.parentElement?.classList.contains('active')).toBe(true);
   });
 
-  it.each(['/templates', '/email-settings'])('hides administration and redirects direct access to %s for a non-admin', async path => {
+  it.each(['/directory', '/templates', '/email-settings'])('hides administration and redirects direct access to %s for a non-admin', async path => {
     user.update(value => ({...value, role: 'User'}));
     const harness = await RouterTestingHarness.create(path);
     expect(TestBed.inject(Router).url).toBe('/banners');

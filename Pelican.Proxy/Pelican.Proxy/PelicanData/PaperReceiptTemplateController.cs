@@ -21,7 +21,9 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         if (!User.IsInRole("Admin")) return StatusCode(403);
 
         var template = await LoadTemplate(cancellationToken);
-        return Ok(new PaperReceiptTemplateDocument(ParseOperations(template.Operations), PaperReceiptFields.Catalog,
+        var shared = await database.Set<SharedTemplateField>().AsNoTracking().OrderBy(f => f.Label).ToListAsync(cancellationToken);
+        var catalog = PaperReceiptFields.Catalog.Concat(shared.Select(f => new PaperReceiptField(f.Key, f.Label))).ToArray();
+        return Ok(new PaperReceiptTemplateDocument(ParseOperations(template.Operations), catalog,
             DocumentOperations: ParseOperations(template.DocumentOperations ?? "[]")));
     }
 
@@ -39,11 +41,18 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
             return BadRequest("Шаблон содержит неизвестное поле или неподдерживаемый элемент.");
         }
 
+        await using var transaction = await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
+        var ids = await database.Set<SharedTemplateField>().Select(f => f.Id).ToListAsync(cancellationToken);
+        var keys = ids.Select(id => id.ToString("N")).ToHashSet();
+        if ((letter.ValueKind != JsonValueKind.Undefined && !IsValidTemplate(letter, false, keys)) ||
+            (pdf is { } doc && !IsValidTemplate(doc, true, keys)))
+            return BadRequest("Одно из полей удалено из справочника. Обновите шаблон.");
         var template = await database.Set<PaperReceiptTemplate>()
             .SingleAsync(item => item.Id == PaperReceiptTemplate.SharedId, cancellationToken);
         if (letter.ValueKind != JsonValueKind.Undefined) template.Operations = letter.GetRawText();
         if (pdf is { } documentOperations) template.DocumentOperations = documentOperations.GetRawText();
         await database.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return NoContent();
     }
 
@@ -134,10 +143,10 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
 
     private static JsonElement ParseOperations(string operations) => JsonSerializer.Deserialize<JsonElement>(operations);
 
-    private static bool IsValidTemplate(JsonElement operations, bool allowPageBreaks) =>
+    private static bool IsValidTemplate(JsonElement operations, bool allowPageBreaks, IReadOnlySet<string>? sharedKeys = null) =>
         operations.ValueKind == JsonValueKind.Array &&
         Encoding.UTF8.GetByteCount(operations.GetRawText()) <= TemplateSizeLimit &&
-        operations.EnumerateArray().All(operation => PaperReceiptContent.IsSupportedOperation(operation) ||
+        operations.EnumerateArray().All(operation => PaperReceiptContent.IsSupportedOperation(operation, sharedKeys) ||
             (allowPageBreaks && PaperReceiptContent.IsPageBreakOperation(operation)));
 
     private sealed record PreparedReceipt(Guid AuthorId, JsonElement Letter, JsonElement Document, string Revision);

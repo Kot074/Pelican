@@ -33,6 +33,7 @@ const mainChildren: Routes = [
   {path: 'conferences/:conferenceId', loadComponent: () => import('./components/conferences/conferences').then(m => m.Conferences)},
   {path: 'conferences', loadComponent: () => import('./components/conferences/conferences').then(m => m.Conferences)},
   {path: 'consumers', loadComponent: () => import('./components/consumers/consumers').then(module => module.Consumers)},
+  {path: 'directory', canActivate: [adminGuard], loadComponent: () => import('./components/directory/directory').then(m => m.Directory)},
   {path: 'tools', component: Tools},
   {path: 'users', component: Users, children: usersChildren},
   {path: 'events', component: Events, children: eventsChildren},
