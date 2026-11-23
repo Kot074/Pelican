@@ -33,7 +33,7 @@ public sealed class PaperReceiptTemplateTests
         Assert.IsType<NoContentResult>(await editor.Save(new(ops, DocumentOperations: ops), ct));
         Assert.IsType<OkObjectResult>(await directory.Update(field.Id, new("Организатор", "Издательство"), ct));
         var loaded = Assert.IsType<PaperReceiptTemplateDocument>(Assert.IsType<OkObjectResult>(await editor.Get(ct)).Value);
-        Assert.Contains(loaded.Fields!, f => f.Key == field.Key && f.Label == "Организатор");
+        Assert.Contains(loaded.Fields!, f => f.Key == field.Key && f.Label == "Организатор" && f.Group == "shared");
         var conflict = Assert.IsType<ConflictObjectResult>(await directory.Delete(field.Id, ct));
         var message = JsonSerializer.SerializeToElement(conflict.Value).GetProperty("message").GetString();
         Assert.Contains("Сопроводительное письмо", message);
@@ -61,6 +61,7 @@ public sealed class PaperReceiptTemplateTests
     {
         var field = Assert.Single(PaperReceiptFields.Catalog, field => field.Key == key);
         Assert.StartsWith("Стоимость ", field.Label, StringComparison.Ordinal);
+        Assert.Equal("payment", field.Group);
     }
 
     [Fact]
@@ -317,9 +318,9 @@ public sealed class PaperReceiptTemplateTests
             """);
         Assert.True(JsonElement.DeepEquals(expected, document.Operations));
         var reloaded = Assert.IsType<PaperReceiptTemplateDocument>(Assert.IsType<OkObjectResult>(await editor.Get(ct)).Value);
-        Assert.Contains(reloaded.Fields!, field => field.Key == "authorShort" && field.Label == "Автор (инициалы)");
-        Assert.Contains(reloaded.Fields!, field => field.Key == "totalRubles" && field.Label == "Общая сумма");
-        Assert.Contains(reloaded.Fields!, field => field.Key == "registrationTime" && field.Label == "Время регистрации заявки");
+        Assert.Contains(reloaded.Fields!, field => field.Key == "authorShort" && field.Label == "Автор (инициалы)" && field.Group == "author");
+        Assert.Contains(reloaded.Fields!, field => field.Key == "totalRubles" && field.Label == "Общая сумма" && field.Group == "payment");
+        Assert.Contains(reloaded.Fields!, field => field.Key == "registrationTime" && field.Label == "Время регистрации заявки" && field.Group == "paper");
         Assert.True(JsonElement.DeepEquals(operations, reloaded.Operations));
         Assert.True(JsonElement.DeepEquals(pdfOperations, reloaded.DocumentOperations!.Value));
 

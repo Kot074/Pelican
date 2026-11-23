@@ -21,6 +21,13 @@ const tableActions = {
   deleteRow: 'deleteRow', deleteColumn: 'deleteColumn', deleteTable: 'deleteTable',
 } as const;
 
+const fieldGroups = [
+  {key: 'paper', label: 'Доклад'},
+  {key: 'author', label: 'Автор'},
+  {key: 'payment', label: 'Оплата'},
+  {key: 'shared', label: 'Общие'},
+] as const;
+
 interface ImageSize { width: number; height: number; }
 type TableDimension = 'tableColumnWidth' | 'tableRowHeight';
 type TableSpan = 'tableColSpan' | 'tableRowSpan';
@@ -83,10 +90,15 @@ export class Templates {
   protected readonly activeDropdown = signal<EditorDropdown | null>(null);
   protected readonly fieldQuery = signal('');
   protected readonly hasFields = computed(() => this.fields().length > 0);
-  protected readonly filteredFields = computed(() => {
-    const query = this.fieldQuery().trim().toLowerCase().replaceAll('ё', 'е');
-    const fields = this.fields();
-    return query ? fields.filter(field => field.label.toLowerCase().replaceAll('ё', 'е').includes(query)) : fields;
+  protected readonly normalizedFieldQuery = computed(() =>
+    this.fieldQuery().trim().toLowerCase().replaceAll('ё', 'е'));
+  protected readonly visibleFieldGroups = computed(() => {
+    const query = this.normalizedFieldQuery();
+    const matches = this.fields().filter(field => field.label.toLowerCase().replaceAll('ё', 'е').includes(query));
+    return fieldGroups.map(group => ({
+      ...group,
+      fields: matches.filter(field => field.group === group.key),
+    })).filter(group => group.fields.length > 0);
   });
   protected readonly inTable = signal(false);
   protected readonly editorMenuContext = signal<EditorMenuContext | null>(null);

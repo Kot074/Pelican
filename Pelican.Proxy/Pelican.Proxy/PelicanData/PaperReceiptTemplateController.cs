@@ -22,7 +22,9 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
 
         var template = await LoadTemplate(cancellationToken);
         var shared = await database.Set<SharedTemplateField>().AsNoTracking().OrderBy(f => f.Label).ToListAsync(cancellationToken);
-        var catalog = PaperReceiptFields.Catalog.Concat(shared.Select(f => new PaperReceiptField(f.Key, f.Label))).ToArray();
+        var catalog = PaperReceiptFields.Catalog
+            .Concat(shared.Select(field => new PaperReceiptField(field.Key, field.Label, PaperReceiptFields.Shared)))
+            .ToArray();
         return Ok(new PaperReceiptTemplateDocument(ParseOperations(template.Operations), catalog,
             DocumentOperations: ParseOperations(template.DocumentOperations ?? "[]")));
     }

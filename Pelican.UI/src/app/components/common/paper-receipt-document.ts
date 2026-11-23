@@ -9,6 +9,7 @@ import {TableCell, TableContainer} from 'quill/formats/table.js';
 export interface PaperReceiptField {
   key: string;
   label: string;
+  group: 'paper' | 'author' | 'payment' | 'shared';
 }
 
 export interface PaperReceiptDocument {

@@ -275,7 +275,12 @@ describe('Administration navigation', () => {
     page.querySelector<HTMLButtonElement>('.page-actions__button')!.click();
     http.expectOne({method: 'GET', url: templateUrl}).flush({
       operations: [{insert: 'Текст'}, {insert: '\n', attributes: {header: 1}}],
-      fields: [{key: 'title', label: 'Название доклада'}, {key: 'author', label: 'Автор доклада'}],
+      fields: [
+        {key: 'title', label: 'Название доклада', group: 'paper'},
+        {key: 'author', label: 'Автор доклада', group: 'author'},
+        {key: 'totalRubles', label: 'Общая сумма', group: 'payment'},
+        {key: 'organizer', label: 'Организатор', group: 'shared'},
+      ],
     });
     await harness.fixture.whenStable();
     harness.detectChanges();
@@ -325,7 +330,7 @@ describe('Administration navigation', () => {
     const fieldToggle = toolbar.querySelector<HTMLButtonElement>('button[aria-controls="receipt-dynamic-fields"]')!;
     const fieldMenu = toolbar.querySelector<HTMLElement>('#receipt-dynamic-fields')!;
     const search = fieldMenu.querySelector<HTMLInputElement>('input[type="search"]')!;
-    const options = () => Array.from(fieldMenu.querySelectorAll('button'), button => button.textContent.trim());
+    const options = () => Array.from(fieldMenu.querySelectorAll('details[open] button'), button => button.textContent.trim());
     const filter = (query: string) => {
       search.value = query;
       search.dispatchEvent(new Event('input'));
@@ -334,6 +339,13 @@ describe('Administration navigation', () => {
     expect(fieldToggle.textContent.trim()).toBe('Динамическое поле');
     fieldToggle.click();
     expect(document.activeElement).toBe(search);
+    const groups = () => Array.from(fieldMenu.querySelectorAll('summary'), summary => summary.textContent.trim());
+    expect(groups()).toEqual(['Доклад', 'Автор', 'Оплата', 'Общие']);
+    expect(options()).toEqual([]);
+    fieldMenu.querySelector('summary')!.click();
+    expect(options()).toEqual(['Название доклада']);
+    filter('доклада');
+    expect(groups()).toEqual(['Доклад', 'Автор']);
     expect(options()).toEqual(['Название доклада', 'Автор доклада']);
     filter('несуществующее');
     expect(options()).toEqual([]);
@@ -345,6 +357,7 @@ describe('Administration navigation', () => {
     fieldToggle.click();
     expect(search.value).toBe('');
     filter('  НАЗВ  ');
+    expect(groups()).toEqual(['Доклад']);
     expect(options()).toEqual(['Название доклада']);
     fieldMenu.querySelector('button')!.click();
     harness.detectChanges();

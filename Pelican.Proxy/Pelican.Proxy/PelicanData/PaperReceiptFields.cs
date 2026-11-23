@@ -4,50 +4,55 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Pelican.Proxy.PelicanData;
 
-public sealed record PaperReceiptField(string Key, string Label);
+public sealed record PaperReceiptField(string Key, string Label, string Group);
 
 internal static class PaperReceiptFields
 {
+    internal const string Shared = "shared";
+    private const string Paper = "paper";
+    private const string Author = "author";
+    private const string Payment = "payment";
+
     private static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
     private static readonly TimeZoneInfo Moscow = TimeZoneInfo.FindSystemTimeZoneById("Europe/Moscow");
     private static readonly (PaperReceiptField Field, Func<Values, string> Read)[] Definitions =
     [
-        (new("conference", "Конференция"), value => value.Conference),
-        (new("incomingNumber", "Входящий номер"), value => value.Paper.IncomingNumber),
-        (new("title", "Название доклада"), value => value.Details.Title),
-        (new("section", "Секция"), value => value.Details.Section ?? ""),
-        (new("author", "Автор"), value => value.Paper.AuthorName),
-        (new("authorShort", "Автор (инициалы)"), value => ShortAuthor(value.Paper.AuthorName)),
-        (new("authorLastName", "Фамилия автора"), value => value.Author?.LastName ?? ""),
-        (new("authorFirstName", "Имя автора"), value => value.Author?.FirstName ?? ""),
-        (new("authorPatronymic", "Отчество автора"), value => value.Author?.Patronymic ?? ""),
-        (new("authorAcademicDegree", "Учёная степень автора"), value => value.Author?.AcademicDegree ?? ""),
-        (new("authorAcademicTitle", "Учёное звание автора"), value => value.Author?.AcademicTitle ?? ""),
-        (new("authorWorkplace", "Место работы автора"), value => value.Author?.Workplace ?? ""),
-        (new("authorPosition", "Должность автора"), value => value.Author?.Position ?? ""),
-        (new("authorCountry", "Страна автора"), value => value.Author?.Country ?? ""),
-        (new("authorPostalCode", "Почтовый индекс автора"), value => value.Author?.PostalCode ?? ""),
-        (new("authorRegion", "Регион автора"), value => value.Author?.Region ?? ""),
-        (new("authorCity", "Город автора"), value => value.Author?.City ?? ""),
-        (new("authorStreet", "Улица автора"), value => value.Author?.Street ?? ""),
-        (new("authorHouseNumber", "Номер дома автора"), value => value.Author?.HouseNumber ?? ""),
-        (new("authorApartmentNumber", "Номер квартиры автора"), value => value.Author?.ApartmentNumber ?? ""),
-        (new("authorRecipient", "Получатель (карточка автора)"), value => value.Author?.Recipient ?? ""),
-        (new("authorEmail", "E-mail автора"), value => value.Author?.Email ?? ""),
-        (new("authorPrimaryPhone", "Основной телефон из карточки автора"), value =>
+        (new("conference", "Конференция", Paper), value => value.Conference),
+        (new("incomingNumber", "Входящий номер", Paper), value => value.Paper.IncomingNumber),
+        (new("title", "Название доклада", Paper), value => value.Details.Title),
+        (new("section", "Секция", Paper), value => value.Details.Section ?? ""),
+        (new("author", "Автор", Author), value => value.Paper.AuthorName),
+        (new("authorShort", "Автор (инициалы)", Author), value => ShortAuthor(value.Paper.AuthorName)),
+        (new("authorLastName", "Фамилия автора", Author), value => value.Author?.LastName ?? ""),
+        (new("authorFirstName", "Имя автора", Author), value => value.Author?.FirstName ?? ""),
+        (new("authorPatronymic", "Отчество автора", Author), value => value.Author?.Patronymic ?? ""),
+        (new("authorAcademicDegree", "Учёная степень автора", Author), value => value.Author?.AcademicDegree ?? ""),
+        (new("authorAcademicTitle", "Учёное звание автора", Author), value => value.Author?.AcademicTitle ?? ""),
+        (new("authorWorkplace", "Место работы автора", Author), value => value.Author?.Workplace ?? ""),
+        (new("authorPosition", "Должность автора", Author), value => value.Author?.Position ?? ""),
+        (new("authorCountry", "Страна автора", Author), value => value.Author?.Country ?? ""),
+        (new("authorPostalCode", "Почтовый индекс автора", Author), value => value.Author?.PostalCode ?? ""),
+        (new("authorRegion", "Регион автора", Author), value => value.Author?.Region ?? ""),
+        (new("authorCity", "Город автора", Author), value => value.Author?.City ?? ""),
+        (new("authorStreet", "Улица автора", Author), value => value.Author?.Street ?? ""),
+        (new("authorHouseNumber", "Номер дома автора", Author), value => value.Author?.HouseNumber ?? ""),
+        (new("authorApartmentNumber", "Номер квартиры автора", Author), value => value.Author?.ApartmentNumber ?? ""),
+        (new("authorRecipient", "Получатель (карточка автора)", Author), value => value.Author?.Recipient ?? ""),
+        (new("authorEmail", "E-mail автора", Author), value => value.Author?.Email ?? ""),
+        (new("authorPrimaryPhone", "Основной телефон из карточки автора", Author), value =>
             value.Author is { } author ? value.AuthorPhones.ElementAtOrDefault(author.PrimaryPhoneIndex) ?? "" : ""),
-        (new("authorPhones", "Все телефоны из карточки автора"), value => string.Join(", ", value.AuthorPhones)),
-        (new("coauthors", "Соавторы"), value => value.Coauthors),
-        (new("phone", "Телефон автора"), value => value.Details.Phone),
-        (new("pages", "Количество страниц"), value => value.Details.Pages.ToString(Russian)),
-        (new("processor", "Обработал"), value => value.Paper.ProcessorName),
-        (new("receivedAt", "Дата приёма"), value => Date(value.Paper.ReceivedAt)),
-        (new("registrationTime", "Время регистрации заявки"), value => RegistrationTime(value.Paper.ReceivedAt)),
-        (new("paidAt", "Дата оплаты"), value => Date(value.Paper.PaidAt)),
-        (new("noPrintedCopy", "Печатный вариант не требуется"), value => value.Details.NoPrintedCopy ? "Да" : "Нет"),
-        (new("pageCost", "Стоимость страниц"), value => Money(value.Amounts.PageCost)),
-        (new("total", "Итого"), value => Money(value.Amounts.Total)),
-        (new("totalRubles", "Общая сумма"), value => RublesAndKopecks(value.Amounts.Total)),
+        (new("authorPhones", "Все телефоны из карточки автора", Author), value => string.Join(", ", value.AuthorPhones)),
+        (new("coauthors", "Соавторы", Author), value => value.Coauthors),
+        (new("phone", "Телефон автора", Author), value => value.Details.Phone),
+        (new("pages", "Количество страниц", Paper), value => value.Details.Pages.ToString(Russian)),
+        (new("processor", "Обработал", Paper), value => value.Paper.ProcessorName),
+        (new("receivedAt", "Дата приёма", Paper), value => Date(value.Paper.ReceivedAt)),
+        (new("registrationTime", "Время регистрации заявки", Paper), value => RegistrationTime(value.Paper.ReceivedAt)),
+        (new("paidAt", "Дата оплаты", Payment), value => Date(value.Paper.PaidAt)),
+        (new("noPrintedCopy", "Печатный вариант не требуется", Payment), value => value.Details.NoPrintedCopy ? "Да" : "Нет"),
+        (new("pageCost", "Стоимость страниц", Payment), value => Money(value.Amounts.PageCost)),
+        (new("total", "Итого", Payment), value => Money(value.Amounts.Total)),
+        (new("totalRubles", "Общая сумма", Payment), value => RublesAndKopecks(value.Amounts.Total)),
         Cost("payment2", "за страницу"),
         Cost("certificate", "справки"),
         Cost("diploma", "диплома"),
@@ -101,7 +106,7 @@ internal static class PaperReceiptFields
     }
 
     private static (PaperReceiptField, Func<Values, string>) Cost(string key, string labelSuffix) =>
-        (new(key, $"Стоимость {labelSuffix}"), value => Money(value.Details.Costs.GetValueOrDefault(key)));
+        (new(key, $"Стоимость {labelSuffix}", Payment), value => Money(value.Details.Costs.GetValueOrDefault(key)));
 
     private static string Date(DateTime? value) => value?.ToString("dd.MM.yyyy", Russian) ?? "";
 

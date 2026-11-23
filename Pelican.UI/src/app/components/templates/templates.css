@@ -147,6 +147,15 @@ app-templates {
   cursor: pointer;
 }
 .templates__dropdown-list button:is(:hover, :focus-visible) { background: #eaf2fb; }
+.templates__field-group + .templates__field-group { border-block-start: 1px solid #e5eaf0; }
+.templates__field-group-label {
+  padding: .45rem .35rem;
+  font-size: .9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+.templates__field-group-label:is(:hover, :focus-visible) { background: #eaf2fb; }
+.templates__field-group-items { padding-inline-start: 1rem; }
 .templates__dropdown-empty { padding: .45rem .35rem; font-size: .9rem; }
 .templates__table-border, .templates__table-alignment, .templates__cell-alignment { font-size: .9rem; }
 .templates__color-picker { position: relative; }
