@@ -4,6 +4,8 @@ import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormsModule} from '@angular/forms';
 import {finalize, Observable} from 'rxjs';
 
+import {ToastService} from '../../services/toast.service';
+
 interface Field {
   id: string;
   label: string;
@@ -23,7 +25,7 @@ export class Directory {
   protected readonly fields = signal<Field[]>([]);
   protected readonly busy = signal(false);
   protected readonly ready = signal(false);
-  protected readonly message = signal('');
+  private readonly toast = inject(ToastService);
   protected draft = {label: '', value: ''};
   protected editing: string | null = null;
 
@@ -39,7 +41,6 @@ export class Directory {
   protected edit(field?: Field): void {
     this.editing = field?.id ?? null;
     this.draft = {label: field?.label ?? '', value: field?.value ?? ''};
-    this.message.set('');
   }
 
   protected save(): void {
@@ -51,7 +52,7 @@ export class Directory {
       this.fields.update(fields => [...fields.filter(f => f.id !== saved.id), saved]
         .sort((a, b) => a.label.localeCompare(b.label, 'ru')));
       this.edit();
-      this.message.set('Поле сохранено.');
+      this.toast.success('Поле сохранено.');
     });
   }
 
@@ -59,17 +60,16 @@ export class Directory {
     this.request(this.http.delete<void>(this.endpoint + '/' + field.id), () => {
       this.fields.update(fields => fields.filter(f => f.id !== field.id));
       if (this.editing === field.id) this.edit();
-      this.message.set('Поле удалено.');
+      this.toast.success('Поле удалено.');
     });
   }
 
   private request<T>(request: Observable<T>, apply: (value: T) => void): void {
     if (this.busy()) return;
     this.busy.set(true);
-    this.message.set('');
     request.pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.busy.set(false))).subscribe({
       next: apply,
-      error: (error: HttpErrorResponse) => this.message.set(error.error?.message ?? 'Не удалось выполнить запрос. Попробуйте ещё раз.'),
+      error: (error: HttpErrorResponse) => this.toast.error(error.error?.message ?? 'Не удалось выполнить запрос. Попробуйте ещё раз.'),
     });
   }
 }
