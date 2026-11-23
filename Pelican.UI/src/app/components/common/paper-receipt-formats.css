@@ -41,6 +41,8 @@
 .ql-editor td[data-table-vertical-align="bottom"] { vertical-align: bottom; }
 
 .ql-editor .paper-receipt__paragraph { display: block; }
+.ql-editor [data-first-line-indent="1"],
+.ql-editor .paper-receipt__paragraph[data-indent-first-line] { text-indent: 1.5em; }
 .ql-editor .paper-receipt__paragraph .paper-receipt__line-break br { display: none; }
 .ql-editor .paper-receipt__paragraph[data-align="left"] { text-align: left; }
 .ql-editor .paper-receipt__paragraph[data-align="center"] { text-align: center; }
@@ -57,5 +59,6 @@
 .ql-editor .paper-receipt__paragraph[data-marker]:not([data-marker=""])::before {
   position: absolute;
   inset-inline-start: 0;
+  text-indent: 0;
   content: attr(data-marker);
 }

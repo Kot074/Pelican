@@ -15,6 +15,8 @@ public interface IPaperReceiptPdf
 
 internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperReceiptPdf
 {
+    private const double DefaultFontSize = 12;
+
     private static readonly Lazy<bool> FontSetup = new(() =>
     {
         GlobalFontSettings.FontResolver = new ReceiptFonts();
@@ -53,7 +55,7 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
     {
         var document = new Document();
         document.Styles["Normal"]!.Font.Name = "Liberation Sans";
-        document.Styles["Normal"]!.Font.Size = 12;
+        document.Styles["Normal"]!.Font.Size = DefaultFontSize;
         var section = document.AddSection();
         section.PageSetup.PageFormat = PageFormat.A4;
         section.PageSetup.TopMargin = section.PageSetup.BottomMargin =
@@ -216,16 +218,22 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
                 continue;
             }
             AddParagraph(add(), paragraph, Attribute(run.Attributes, "paragraphAlign") ?? Attribute(line.Attributes, "align"),
-                Attribute(run.Attributes, "paragraphList"), width, ref ordered);
+                Attribute(run.Attributes, "paragraphList"), Attribute(run.Attributes, "paragraphFirstLineIndent") == "1",
+                width, ref ordered);
             paragraph.Clear();
         }
+        var indentAttribute = Attribute(line.Attributes, "table") is null ? "firstLineIndent" : "cellFirstLineIndent";
         AddParagraph(add(), paragraph, Attribute(line.Attributes, "cellAlign") ?? Attribute(line.Attributes, "align"),
-            Attribute(line.Attributes, "cellList") ?? Attribute(line.Attributes, "list"), width, ref ordered);
+            Attribute(line.Attributes, "cellList") ?? Attribute(line.Attributes, "list"),
+            Attribute(line.Attributes, indentAttribute) == "1", width, ref ordered);
     }
 
     private static void AddParagraph(Paragraph paragraph, List<Run> runs, string? alignment, string? list,
-        double width, ref int ordered)
+        bool firstLineIndented, double width, ref int ordered)
     {
+        if (firstLineIndented)
+            paragraph.Format.FirstLineIndent = Unit.FromPoint(DefaultFontSize * 1.5);
+
         paragraph.Format.Alignment = alignment switch
         {
             "center" => ParagraphAlignment.Center,

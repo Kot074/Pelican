@@ -89,8 +89,12 @@ internal static class PaperReceiptContent
             && CellSpan(property.Value.GetString()) > 1,
         "cellAlign" => IsTableCell(insert, attributes) && IsParagraphAlignment(property.Value),
         "cellList" => IsTableCell(insert, attributes) && IsParagraphList(property.Value),
+        "cellFirstLineIndent" => IsTableCell(insert, attributes) && IsFirstLineIndent(property.Value),
         "paragraphAlign" => IsLineBreak(insert) && IsParagraphAlignment(property.Value),
         "paragraphList" => IsLineBreak(insert) && IsParagraphList(property.Value),
+        "paragraphFirstLineIndent" => IsLineBreak(insert) && IsFirstLineIndent(property.Value),
+        "firstLineIndent" => IsLineEnding(insert) && !attributes.TryGetProperty("table", out _)
+            && IsFirstLineIndent(property.Value),
         "table" or "list" or "link" or "align" or "alt" => property.Value.ValueKind == JsonValueKind.String,
         "width" or "height" => property.Value.ValueKind is JsonValueKind.Number or JsonValueKind.String,
         "header" => property.Value.ValueKind == JsonValueKind.Number,
@@ -103,9 +107,15 @@ internal static class PaperReceiptContent
     private static bool IsParagraphList(JsonElement value) =>
         value.ValueKind == JsonValueKind.String && value.GetString() is "ordered" or "bullet";
 
-    private static bool IsTableCell(JsonElement insert, JsonElement attributes) =>
+    private static bool IsFirstLineIndent(JsonElement value) =>
+        value.ValueKind == JsonValueKind.String && value.GetString() == "1";
+
+    private static bool IsLineEnding(JsonElement insert) =>
         insert.ValueKind == JsonValueKind.String && insert.GetString() is { Length: > 0 } text
-        && text.All(character => character == '\n')
+        && text.All(character => character == '\n');
+
+    private static bool IsTableCell(JsonElement insert, JsonElement attributes) =>
+        IsLineEnding(insert)
         && attributes.TryGetProperty("table", out var table) && table.ValueKind == JsonValueKind.String;
 
     private static bool IsSupportedEmbed(JsonElement insert, IReadOnlySet<string>? sharedKeys)

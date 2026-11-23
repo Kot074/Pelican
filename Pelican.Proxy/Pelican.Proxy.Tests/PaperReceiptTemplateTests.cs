@@ -120,6 +120,10 @@ public sealed class PaperReceiptTemplateTests
     [InlineData("""[{"insert":{"lineBreak":true,"extra":true}}]""")]
     [InlineData("""[{"delete":1}]""")]
     [InlineData("""[{"insert":"Текст","attributes":true}]""")]
+    [InlineData("""[{"insert":"Текст","attributes":{"firstLineIndent":"1"}}]""")]
+    [InlineData("""[{"insert":"\n","attributes":{"firstLineIndent":"2"}}]""")]
+    [InlineData("""[{"insert":"\n","attributes":{"cellFirstLineIndent":"1"}}]""")]
+    [InlineData("""[{"insert":"\n","attributes":{"paragraphFirstLineIndent":"1"}}]""")]
     public async Task SaveRejectsUnsupportedOperations(string json)
     {
         var options = new DbContextOptionsBuilder<PelicanDataDbContext>().UseSqlite("Data Source=:memory:").Options;
@@ -172,6 +176,42 @@ public sealed class PaperReceiptTemplateTests
         Assert.Contains("text-align:left;\">Last</p></td>", html);
         Assert.Contains("<ul><li style=\"white-space:pre-wrap;\">Neighbor</li></ul></td>", html);
         Assert.Equal(2, html.Split("<td", StringSplitOptions.None).Length - 1);
+    }
+
+    [Fact]
+    public void RendersFirstLineIndentOnlyOnFormattedParagraphs()
+    {
+        var operations = JsonSerializer.Deserialize<JsonElement>("""
+            [{"insert":"First"},{"insert":"\n","attributes":{"firstLineIndent":"1"}},
+             {"insert":"Second\n"},
+             {"insert":"Cell first"},{"insert":{"lineBreak":true},"attributes":{"paragraphFirstLineIndent":"1"}},
+             {"insert":"Cell second"},{"insert":{"lineBreak":true}},
+             {"insert":"Cell last"},{"insert":"\n","attributes":{"table":"row-1","cellFirstLineIndent":"1"}}]
+            """);
+        Assert.All(operations.EnumerateArray(), operation => Assert.True(PaperReceiptContent.IsSupportedOperation(operation)));
+
+        var html = Assert.IsType<TextPart>(PaperReceiptEmail.CreateBody(operations)).Text;
+        Assert.Contains("text-indent:1.5em;\">First</p>", html);
+        Assert.Contains("white-space:pre-wrap;margin:0;\">Second</p>", html);
+        Assert.Contains("text-indent:1.5em;\">Cell first</p>", html);
+        Assert.Contains("white-space:pre-wrap;margin:0;\">Cell second</p>", html);
+        Assert.Contains("text-indent:1.5em;\">Cell last</p>", html);
+
+        var document = PaperReceiptPdf.CreateDocument(operations);
+        var elements = document.Sections[0].Elements;
+        var table = Assert.IsType<MigraDoc.DocumentObjectModel.Tables.Table>(elements[2]);
+        var cell = table.Rows[0].Cells[0];
+        AssertIndent(elements[0], 18);
+        AssertIndent(elements[1], 0);
+        AssertIndent(cell.Elements[0], 18);
+        AssertIndent(cell.Elements[1], 0);
+        AssertIndent(cell.Elements[2], 18);
+
+        static void AssertIndent(object element, double points)
+        {
+            var paragraph = Assert.IsType<MigraDoc.DocumentObjectModel.Paragraph>(element);
+            Assert.Equal(points, paragraph.Format.FirstLineIndent.Point);
+        }
     }
 
     [Theory]

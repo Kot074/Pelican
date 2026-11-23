@@ -67,6 +67,12 @@
         <button type="button" class="ql-align" value="center" title="По центру" aria-label="По центру"></button>
         <button type="button" class="ql-align" value="right" title="По правому краю" aria-label="По правому краю"></button>
         <button type="button" class="ql-align" value="justify" title="По ширине" aria-label="По ширине"></button>
+        <button type="button" class="ql-firstLineIndent" value="1" title="Отступ первой строки" aria-label="Отступ первой строки"
+                [disabled]="busy()">
+          <svg viewBox="0 0 18 18" aria-hidden="true">
+            <path class="ql-stroke" d="M8 4h7M3 9h12M3 14h12"></path>
+          </svg>
+        </button>
       </span>
       <span class="ql-formats">
         <button type="button" class="ql-link" title="Ссылка" aria-label="Ссылка"></button>
