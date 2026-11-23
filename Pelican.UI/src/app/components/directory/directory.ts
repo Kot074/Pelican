@@ -4,6 +4,7 @@ import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormsModule} from '@angular/forms';
 import {finalize, Observable} from 'rxjs';
 
+import {ConfirmService} from '../../services/confirm.service';
 import {ToastService} from '../../services/toast.service';
 
 interface Field {
@@ -25,6 +26,7 @@ export class Directory {
   protected readonly fields = signal<Field[]>([]);
   protected readonly busy = signal(false);
   protected readonly ready = signal(false);
+  private readonly confirmation = inject(ConfirmService);
   private readonly toast = inject(ToastService);
   protected draft = {label: '', value: ''};
   protected editing: string | null = null;
@@ -56,7 +58,14 @@ export class Directory {
     });
   }
 
-  protected remove(field: Field): void {
+  protected async remove(field: Field): Promise<void> {
+    if (this.busy()) return;
+    const confirmed = await this.confirmation.open(
+      `Удалить поле «${field.label}»?`,
+      {title: 'Удаление поля', confirmText: 'Удалить'},
+    );
+    if (!confirmed || this.destroyRef.destroyed) return;
+
     this.request(this.http.delete<void>(this.endpoint + '/' + field.id), () => {
       this.fields.update(fields => fields.filter(f => f.id !== field.id));
       if (this.editing === field.id) this.edit();

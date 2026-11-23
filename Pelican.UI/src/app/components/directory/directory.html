@@ -11,8 +11,8 @@
         @if (editing) { <button class="page-actions__button" type="button" (click)="edit()" [disabled]="busy()">Отмена</button> }
       </div>
     </form>
+    <h2 id="directory-fields">Общие поля шаблонов</h2>
     <section class="directory__list" aria-labelledby="directory-fields" tabindex="0">
-      <h2 id="directory-fields">Общие поля шаблонов</h2>
       @for (field of fields(); track field.id) {
         <article class="directory__row">
           <div><strong>{{ field.label }}</strong><p>{{ field.value }}</p></div>
