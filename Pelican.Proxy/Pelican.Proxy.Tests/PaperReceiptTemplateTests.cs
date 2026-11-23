@@ -15,6 +15,36 @@ public sealed class PaperReceiptTemplateTests
 {
     private const string Pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR5sAAAAASUVORK5CYII=";
 
+    [Fact]
+    public async Task SharedFieldDeletionRequiresRemovingReferencesFromBothTemplates()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<PelicanDataDbContext>().UseSqlite(connection).Options;
+        await using var database = new PelicanDataDbContext(options);
+        await database.Database.EnsureCreatedAsync();
+        var ct = CancellationToken.None;
+        var editor = Controller(database, "Admin");
+        var directory = new SharedTemplateFieldsController(database) { ControllerContext = editor.ControllerContext };
+        var created = Assert.IsType<OkObjectResult>(await directory.Create(new("Отдел", "Редакция"), ct));
+        var field = Assert.IsType<SharedTemplateField>(created.Value);
+        var ops = JsonSerializer.SerializeToElement(new[] { new { insert = new { paperField = field.Key } } });
+        var empty = JsonSerializer.Deserialize<JsonElement>("[]");
+        Assert.IsType<NoContentResult>(await editor.Save(new(ops, DocumentOperations: ops), ct));
+        Assert.IsType<OkObjectResult>(await directory.Update(field.Id, new("Организатор", "Издательство"), ct));
+        var loaded = Assert.IsType<PaperReceiptTemplateDocument>(Assert.IsType<OkObjectResult>(await editor.Get(ct)).Value);
+        Assert.Contains(loaded.Fields!, f => f.Key == field.Key && f.Label == "Организатор");
+        var conflict = Assert.IsType<ConflictObjectResult>(await directory.Delete(field.Id, ct));
+        var message = JsonSerializer.SerializeToElement(conflict.Value).GetProperty("message").GetString();
+        Assert.Contains("Сопроводительное письмо", message);
+        Assert.Contains("Документ (PDF)", message);
+        Assert.IsType<NoContentResult>(await editor.Save(new(empty), ct));
+        Assert.IsType<ConflictObjectResult>(await directory.Delete(field.Id, ct));
+        Assert.IsType<NoContentResult>(await editor.Save(new(DocumentOperations: empty), ct));
+        Assert.IsType<NoContentResult>(await directory.Delete(field.Id, ct));
+        Assert.IsType<BadRequestObjectResult>(await editor.Save(new(ops), ct));
+    }
+
     [Theory]
     [InlineData("payment2")]
     [InlineData("certificate")]
@@ -115,7 +145,7 @@ public sealed class PaperReceiptTemplateTests
             """);
         Assert.All(operations.EnumerateArray(), operation => Assert.True(PaperReceiptContent.IsSupportedOperation(operation)));
 
-        var html = document ? PaperReceiptPdf.CreateHtml(operations) : Assert.IsType<TextPart>(PaperReceiptEmail.CreateBody(operations)).Text;
+        var html = document ? PaperReceiptEmail.RenderDocument(operations) : Assert.IsType<TextPart>(PaperReceiptEmail.CreateBody(operations)).Text;
         Assert.Contains(">First<br>Second<br><br></td>", html);
         Assert.Contains(">Neighbor</td>", html);
         Assert.Equal(2, html.Split("<td", StringSplitOptions.None).Length - 1);
@@ -137,7 +167,7 @@ public sealed class PaperReceiptTemplateTests
             """);
         Assert.All(operations.EnumerateArray(), operation => Assert.True(PaperReceiptContent.IsSupportedOperation(operation)));
 
-        var html = document ? PaperReceiptPdf.CreateHtml(operations) : Assert.IsType<TextPart>(PaperReceiptEmail.CreateBody(operations)).Text;
+        var html = document ? PaperReceiptEmail.RenderDocument(operations) : Assert.IsType<TextPart>(PaperReceiptEmail.CreateBody(operations)).Text;
         Assert.Contains("text-align:justify;text-align-last:start;hyphens:auto;overflow-wrap:anywhere;\">Justified</p>", html);
         Assert.Contains("<ol><li style=\"white-space:pre-wrap;text-align:right;\">First</li>" +
             "<li style=\"white-space:pre-wrap;text-align:right;\">Second</li></ol>", html);
@@ -147,10 +177,8 @@ public sealed class PaperReceiptTemplateTests
         Assert.Equal(2, html.Split("<td", StringSplitOptions.None).Length - 1);
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public void RendersFirstLineIndentOnlyOnFormattedParagraphs(bool document)
+    [Fact]
+    public void RendersFirstLineIndentOnlyOnFormattedParagraphs()
     {
         var operations = JsonSerializer.Deserialize<JsonElement>("""
             [{"insert":"First"},{"insert":"\n","attributes":{"firstLineIndent":"1"}},
@@ -161,12 +189,28 @@ public sealed class PaperReceiptTemplateTests
             """);
         Assert.All(operations.EnumerateArray(), operation => Assert.True(PaperReceiptContent.IsSupportedOperation(operation)));
 
-        var html = document ? PaperReceiptPdf.CreateHtml(operations) : Assert.IsType<TextPart>(PaperReceiptEmail.CreateBody(operations)).Text;
+        var html = Assert.IsType<TextPart>(PaperReceiptEmail.CreateBody(operations)).Text;
         Assert.Contains("text-indent:1.5em;\">First</p>", html);
         Assert.Contains("white-space:pre-wrap;margin:0;\">Second</p>", html);
         Assert.Contains("text-indent:1.5em;\">Cell first</p>", html);
         Assert.Contains("white-space:pre-wrap;margin:0;\">Cell second</p>", html);
         Assert.Contains("text-indent:1.5em;\">Cell last</p>", html);
+
+        var document = PaperReceiptPdf.CreateDocument(operations);
+        var elements = document.Sections[0].Elements;
+        var table = Assert.IsType<MigraDoc.DocumentObjectModel.Tables.Table>(elements[2]);
+        var cell = table.Rows[0].Cells[0];
+        AssertIndent(elements[0], 18);
+        AssertIndent(elements[1], 0);
+        AssertIndent(cell.Elements[0], 18);
+        AssertIndent(cell.Elements[1], 0);
+        AssertIndent(cell.Elements[2], 18);
+
+        static void AssertIndent(object element, double points)
+        {
+            var paragraph = Assert.IsType<MigraDoc.DocumentObjectModel.Paragraph>(element);
+            Assert.Equal(points, paragraph.Format.FirstLineIndent.Point);
+        }
     }
 
     [Theory]
@@ -183,12 +227,67 @@ public sealed class PaperReceiptTemplateTests
             """);
         Assert.All(operations.EnumerateArray(), operation => Assert.True(PaperReceiptContent.IsSupportedOperation(operation)));
 
-        var html = document ? PaperReceiptPdf.CreateHtml(operations) : Assert.IsType<TextPart>(PaperReceiptEmail.CreateBody(operations)).Text;
+        var html = document ? PaperReceiptEmail.RenderDocument(operations) : Assert.IsType<TextPart>(PaperReceiptEmail.CreateBody(operations)).Text;
         Assert.Contains("<td colspan=\"2\" rowspan=\"2\"", html);
         Assert.Contains("vertical-align:bottom;border:1px solid #000;width:180px;\">Merged</td>", html);
         Assert.Contains("vertical-align:middle;border:1px solid #000;\">Middle</td>", html);
         Assert.Contains("vertical-align:top;border:1px solid #000;\">Neighbor</td>", html);
         Assert.Equal(3, html.Split("<td", StringSplitOptions.None).Length - 1);
+    }
+
+    [Fact]
+    public async Task BothTemplatesUseCurrentAuthorCardFields()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<PelicanDataDbContext>().UseSqlite(connection).Options;
+        await using var database = new PelicanDataDbContext(options);
+        await database.Database.EnsureCreatedAsync();
+        var conference = new ConferenceEntity { Id = Guid.NewGuid(), Name = "Конференция" };
+        var author = new ConsumerEntity
+        {
+            Id = Guid.NewGuid(), LastName = "Иванова", FirstName = "Анна", AcademicDegree = "к. т. н.",
+            AcademicTitle = "доцент", Workplace = "Институт", Position = "Инженер", Country = "Россия",
+            PostalCode = "190000", Region = "Ленинградская область", City = "Санкт-Петербург",
+            Street = "Садовая", HouseNumber = "10", ApartmentNumber = "15", Recipient = "А. Иванова",
+            Email = "old@example.com", PrimaryPhoneIndex = 1,
+            Phones = [new() { Id = 2, Number = "222" }, new() { Id = 1, Number = "111" }]
+        };
+        var paper = new ConferencePaper
+        {
+            Id = Guid.NewGuid(), ConferenceId = conference.Id, IncomingNumber = "1", AuthorId = author.Id,
+            AuthorName = "Сохранённое имя",
+            Details = JsonSerializer.Serialize(new PaperDetails("Доклад", null, 1, "333", [], new(), false),
+                JsonSerializerOptions.Web)
+        };
+        database.AddRange(conference, author, paper);
+        await database.SaveChangesAsync();
+        var expected = new Dictionary<string, string>
+        {
+            ["authorLastName"] = "Иванова", ["authorFirstName"] = "Анна", ["authorPatronymic"] = "",
+            ["authorAcademicDegree"] = "к. т. н.", ["authorAcademicTitle"] = "доцент",
+            ["authorWorkplace"] = "Институт", ["authorPosition"] = "Инженер", ["authorCountry"] = "Россия",
+            ["authorPostalCode"] = "190000", ["authorRegion"] = "Ленинградская область",
+            ["authorCity"] = "Санкт-Петербург", ["authorStreet"] = "Садовая", ["authorHouseNumber"] = "10",
+            ["authorApartmentNumber"] = "15", ["authorRecipient"] = "А. Иванова",
+            ["authorEmail"] = "current@example.com", ["authorPrimaryPhone"] = "222",
+            ["authorPhones"] = "111, 222", ["phone"] = "333"
+        };
+        var ct = CancellationToken.None;
+        var editor = Controller(database, "Admin");
+        var template = Assert.IsType<PaperReceiptTemplateDocument>(Assert.IsType<OkObjectResult>(await editor.Get(ct)).Value);
+        Assert.All(expected.Keys, key => Assert.Contains(template.Fields!, field => field.Key == key));
+        var operations = JsonSerializer.SerializeToElement(expected.Keys.Select(key => new { insert = new { paperField = key } }));
+        Assert.IsType<NoContentResult>(await editor.Save(new(operations, DocumentOperations: operations), ct));
+
+        author.Email = expected["authorEmail"];
+        await database.SaveChangesAsync(ct);
+        var preview = Assert.IsType<PaperReceiptTemplateDocument>(
+            Assert.IsType<OkObjectResult>(await editor.Generate(conference.Id, paper.Id, ct)).Value);
+        var rendered = JsonSerializer.SerializeToElement(expected.Values.Where(value => value.Length > 0)
+            .Select(value => new { insert = value }));
+        Assert.True(JsonElement.DeepEquals(rendered, preview.Operations));
+        Assert.True(JsonElement.DeepEquals(rendered, preview.DocumentOperations!.Value));
     }
 
     [Fact]
@@ -206,8 +305,9 @@ public sealed class PaperReceiptTemplateTests
         {
             Id = Guid.NewGuid(), ConferenceId = conference.Id, IncomingNumber = "42", AuthorId = author.Id,
             AuthorName = "  Иванов  Иван Иванович ",
+            ReceivedAt = new DateTime(2026, 11, 22, 23, 34, 56, DateTimeKind.Utc),
             Details = JsonSerializer.Serialize(new PaperDetails("Исследование <A>", null, 2, "", [coauthor.Id],
-                new() { ["payment2"] = 15.5m, ["certificate"] = 20m }, false), JsonSerializerOptions.Web)
+                new() { ["payment2"] = 15.5m, ["certificate"] = 20.05m }, false), JsonSerializerOptions.Web)
         };
         database.AddRange(conference, author, coauthor, paper);
         await database.SaveChangesAsync();
@@ -217,13 +317,14 @@ public sealed class PaperReceiptTemplateTests
               {"insert":{"paperField":"coauthors"}}, {"insert":{"paperField":"section"}},
               {"insert":{"paperField":"total"}}, {"insert":"\n","attributes":{"table":"row-001","tableBorder":"dashed","tableRowHeight":"60px"}},
               {"insert":{"paperField":"authorShort"}}, {"insert":"\n"},
+              {"insert":{"paperField":"totalRubles"}},{"insert":{"paperField":"receivedAt"}},{"insert":{"paperField":"registrationTime"}},{"insert":"\n"},
               {"insert":{"image":"{{{Pixel}}}"},"attributes":{"width":"240","height":"90"}}, {"insert":"\n","attributes":{"header":2}} ]
             """);
         var ct = CancellationToken.None;
         var editor = Controller(database, "Admin");
         Assert.IsType<NoContentResult>(await editor.Save(new(operations), ct));
         var pdfOperations = JsonSerializer.Deserialize<JsonElement>("""
-            [{"insert":"Подтверждение\n"},{"insert":{"pageBreak":true}},{"insert":{"paperField":"authorShort"}},{"insert":"\n"}]
+            [{"insert":"Подтверждение\n"},{"insert":{"pageBreak":true}},{"insert":{"paperField":"authorShort"}},{"insert":"\n"},{"insert":{"paperField":"totalRubles"}},{"insert":{"paperField":"registrationTime"}},{"insert":"\n"}]
             """);
         var pdfUpdate = JsonSerializer.Deserialize<PaperReceiptTemplateDocument>(
             $$"""{"documentOperations":{{pdfOperations.GetRawText()}}}""", JsonSerializerOptions.Web)!;
@@ -237,7 +338,7 @@ public sealed class PaperReceiptTemplateTests
         var pdfResponse = Assert.IsType<OkObjectResult>(await viewer.GenerateDocument(conference.Id, paper.Id, ct));
         var pdf = Assert.IsType<PaperReceiptTemplateDocument>(pdfResponse.Value);
         var expectedPdf = JsonSerializer.Deserialize<JsonElement>("""
-            [{"insert":"Подтверждение\n"},{"insert":{"pageBreak":true}},{"insert":"Иванов И.И."},{"insert":"\n"}]
+            [{"insert":"Подтверждение\n"},{"insert":{"pageBreak":true}},{"insert":"Иванов И.И."},{"insert":"\n"},{"insert":"51руб. 05коп."},{"insert":"02:34:56"},{"insert":"\n"}]
             """);
         Assert.True(JsonElement.DeepEquals(expectedPdf, pdf.Operations));
         Assert.Null(pdf.Revision);
@@ -249,13 +350,16 @@ public sealed class PaperReceiptTemplateTests
         var expected = JsonSerializer.Deserialize<JsonElement>($$$"""
             [ {"insert":"Исследование <A>","attributes":{"bold":true,"font":"times","size":"18pt","color":"#1234ab"}},
               {"insert":"\n","attributes":{"table":"row-001","tableBorder":"transparent","tableColumnWidth":"180px","tableRowHeight":"60px","tableAlignment":"center","align":"right"}}, {"insert":"Иванова Анна"},
-              {"insert":"51,00"}, {"insert":"\n","attributes":{"table":"row-001","tableBorder":"dashed","tableRowHeight":"60px"}},
+              {"insert":"51,05"}, {"insert":"\n","attributes":{"table":"row-001","tableBorder":"dashed","tableRowHeight":"60px"}},
               {"insert":"Иванов И.И."}, {"insert":"\n"},
+              {"insert":"51руб. 05коп."},{"insert":"22.11.2026"},{"insert":"02:34:56"},{"insert":"\n"},
               {"insert":{"image":"{{{Pixel}}}"},"attributes":{"width":"240","height":"90"}}, {"insert":"\n"} ]
             """);
         Assert.True(JsonElement.DeepEquals(expected, document.Operations));
         var reloaded = Assert.IsType<PaperReceiptTemplateDocument>(Assert.IsType<OkObjectResult>(await editor.Get(ct)).Value);
         Assert.Contains(reloaded.Fields!, field => field.Key == "authorShort" && field.Label == "Автор (инициалы)");
+        Assert.Contains(reloaded.Fields!, field => field.Key == "totalRubles" && field.Label == "Общая сумма");
+        Assert.Contains(reloaded.Fields!, field => field.Key == "registrationTime" && field.Label == "Время регистрации заявки");
         Assert.True(JsonElement.DeepEquals(operations, reloaded.Operations));
         Assert.True(JsonElement.DeepEquals(pdfOperations, reloaded.DocumentOperations!.Value));
 
@@ -321,17 +425,64 @@ public sealed class PaperReceiptTemplateTests
     }
 
     [Fact]
-    public void GeneratesPrintableHtmlWithPageBreaksAndSelfContainedImages()
+    public async Task GeneratesPdfWithPageBreakAndEmbeddedImage()
     {
         var operations = JsonSerializer.Deserialize<JsonElement>($$$"""
             [{"insert":"Страница 1 <текст>\n"},{"insert":{"pageBreak":true}},
              {"insert":{"image":"{{{Pixel}}}"}},{"insert":"Страница 2\n"}]
             """);
-        var html = PaperReceiptPdf.CreateHtml(operations);
-        Assert.Contains("Страница 1 &lt;текст&gt;</p><div class=\"page-break\"></div><p", html);
-        Assert.Contains("break-after: page", html);
-        Assert.Contains($"src=\"{Pixel}\"", html);
-        Assert.Contains("Страница 2", html);
+        var renderer = new PaperReceiptPdf(Microsoft.Extensions.Logging.Abstractions.NullLogger<PaperReceiptPdf>.Instance);
+        var bytes = await renderer.CreateAsync(operations, CancellationToken.None);
+        using var stream = new MemoryStream(bytes);
+        using var pdf = PdfSharp.Pdf.IO.PdfReader.Open(stream);
+        Assert.Equal(2, pdf.PageCount);
+    }
+
+    [Theory]
+    [InlineData(SkiaSharp.SKEncodedImageFormat.Png, "png")]
+    [InlineData(SkiaSharp.SKEncodedImageFormat.Jpeg, "jpeg")]
+    [InlineData(SkiaSharp.SKEncodedImageFormat.Gif, "gif")]
+    [InlineData(SkiaSharp.SKEncodedImageFormat.Webp, "webp")]
+    public async Task RendersSupportedImageFormats(SkiaSharp.SKEncodedImageFormat format, string mimeType)
+    {
+        using var bitmap = new SkiaSharp.SKBitmap(2, 2);
+        bitmap.Erase(SkiaSharp.SKColors.White);
+        using var encoded = format == SkiaSharp.SKEncodedImageFormat.Gif ? null : bitmap.Encode(format, 90);
+        var data = encoded is null ? "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" :
+            Convert.ToBase64String(encoded.ToArray());
+        var operations = JsonSerializer.SerializeToElement(new[] { new { insert = new { image = $"data:image/{mimeType};base64,{data}" } } });
+        var renderer = new PaperReceiptPdf(Microsoft.Extensions.Logging.Abstractions.NullLogger<PaperReceiptPdf>.Instance);
+        var bytes = await renderer.CreateAsync(operations, CancellationToken.None);
+        Assert.StartsWith("%PDF-", System.Text.Encoding.ASCII.GetString(bytes, 0, 5));
+        Assert.Contains("/Subtype/Image", System.Text.Encoding.Latin1.GetString(bytes).Replace(" ", ""));
+    }
+
+    [Fact]
+    public async Task HonorsCancellationBeforeGeneration()
+    {
+        var renderer = new PaperReceiptPdf(Microsoft.Extensions.Logging.Abstractions.NullLogger<PaperReceiptPdf>.Instance);
+        await Assert.ThrowsAsync<OperationCanceledException>(() => renderer.CreateAsync(default, new CancellationToken(true)));
+    }
+
+    [Fact]
+    public void PreservesFormattingAndParagraphsInPdfTableCells()
+    {
+        var operations = JsonSerializer.Deserialize<JsonElement>("""
+            [{"insert":"Кириллица","attributes":{"bold":true,"italic":true,"size":"18pt"}},
+             {"insert":{"lineBreak":true},"attributes":{"paragraphAlign":"right","paragraphList":"ordered"}},
+             {"insert":"Вторая строка"},{"insert":"\n","attributes":{"table":"row","cellList":"ordered"}}]
+            """);
+        var document = PaperReceiptPdf.CreateDocument(operations);
+        var table = Assert.IsType<MigraDoc.DocumentObjectModel.Tables.Table>(document.Sections[0].Elements[0]);
+        var cell = table.Rows[0].Cells[0];
+        Assert.Equal(2, cell.Elements.Count);
+        var first = Assert.IsType<MigraDoc.DocumentObjectModel.Paragraph>(cell.Elements[0]);
+        Assert.Equal(MigraDoc.DocumentObjectModel.ParagraphAlignment.Right, first.Format.Alignment);
+        Assert.Equal("1. ", Assert.IsType<MigraDoc.DocumentObjectModel.Text>(first.Elements[0]).Content);
+        var formatted = first.Elements.OfType<MigraDoc.DocumentObjectModel.FormattedText>().Single();
+        Assert.True(formatted.Font.Bold);
+        Assert.True(formatted.Font.Italic);
+        Assert.Equal(18, formatted.Font.Size.Point);
     }
 
     private sealed class CapturingPdfRenderer : IPaperReceiptPdf

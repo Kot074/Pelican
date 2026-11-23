@@ -1,4 +1,3 @@
-@import '../common/page-actions.css';
 
 app-templates {
   display: block;
@@ -192,13 +191,18 @@ app-templates {
   outline-offset: 1px;
 }
 .templates__editor .ql-editor {
+  font-family: 'Times New Roman', Times, serif;
   height: 55dvh;
   overflow-y: auto;
   font-size: 12pt;
 }
 .templates__editor .ql-editor img { cursor: pointer; }
 .templates__editor .ql-editor td.ql-table-border-transparent { border-color: #e4e7eb; }
-.templates__editor .paper-receipt__field {
+.templates__editor .paper-receipt__field > [contenteditable='false'] {
+  display: inline-block;
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  overflow: clip;
   padding: .05em .25em;
   border-radius: 4px;
   background: #e7f0fb;

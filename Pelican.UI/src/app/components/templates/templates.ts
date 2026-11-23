@@ -103,7 +103,7 @@ export class Templates {
     {value: 'tableRowHeight', label: 'Изменить высоту строки'},
   ] as const;
   protected readonly imageSelected = signal(false);
-  protected readonly fonts = paperReceiptFonts;
+  protected readonly fonts = paperReceiptFonts.filter(font => font.value !== 'times');
   protected readonly fontSizes = paperReceiptFontSizes;
   protected readonly selectedFont = signal('');
   protected readonly selectedFontSize = signal(paperReceiptDefaultFontSize);

@@ -39,7 +39,7 @@
     <div class="templates__typography">
       <select #fontSelect class="templates__insert" aria-label="Шрифт" [disabled]="busy()"
               (change)="formatTypography('font', fontSelect.value)">
-        <option value="" [selected]="!selectedFont()">Шрифт по умолчанию</option>
+        <option value="times" [selected]="!selectedFont() || selectedFont() === 'times'">Times New Roman (по умолчанию)</option>
         @for (font of fonts; track font.value) {
           <option [value]="font.value" [selected]="selectedFont() === font.value">{{ font.label }}</option>
         }

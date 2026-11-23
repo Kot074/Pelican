@@ -1,0 +1,29 @@
+<section class="directory">
+  <h1>Справочник</h1>
+  @if (busy()) { <span class="directory__spinner" role="status" aria-label="Выполняется запрос"></span> }
+  @if (ready()) {
+    <form class="directory__form" (ngSubmit)="save()">
+      <h2>{{ editing ? 'Редактировать поле' : 'Добавить поле' }}</h2>
+      <label>Название поля<input name="label" required maxlength="160" [(ngModel)]="draft.label"></label>
+      <label>Значение для подстановки<input name="value" required maxlength="4096" [(ngModel)]="draft.value"></label>
+      <div class="directory__actions">
+        <button class="page-actions__button" [disabled]="busy() || !draft.label.trim() || !draft.value.trim()">{{ editing ? 'Сохранить' : 'Добавить' }}</button>
+        @if (editing) { <button class="page-actions__button" type="button" (click)="edit()" [disabled]="busy()">Отмена</button> }
+      </div>
+    </form>
+    <h2 id="directory-fields">Общие поля шаблонов</h2>
+    <section class="directory__list" aria-labelledby="directory-fields" tabindex="0">
+      @for (field of fields(); track field.id) {
+        <article class="directory__row">
+          <div><strong>{{ field.label }}</strong><p>{{ field.value }}</p></div>
+          <div class="directory__actions">
+            <button class="page-actions__button directory__icon" type="button" (click)="edit(field)" [disabled]="busy()"
+                    title="Изменить" [attr.aria-label]="'Изменить поле «' + field.label + '»'">✎</button>
+            <button class="btn-delete-new directory__icon" type="button" (click)="remove(field)" [disabled]="busy()"
+                    title="Удалить" [attr.aria-label]="'Удалить поле «' + field.label + '»'">🗑</button>
+          </div>
+        </article>
+      } @empty { <p>В справочнике пока нет полей.</p> }
+    </section>
+  } @else if (!busy()) { <button class="page-actions__button" (click)="load()">Повторить загрузку</button> }
+</section>
