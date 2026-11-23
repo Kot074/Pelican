@@ -192,6 +192,7 @@ app-templates {
   outline-offset: 1px;
 }
 .templates__editor .ql-editor {
+  font-family: 'Times New Roman', Times, serif;
   height: 55dvh;
   overflow-y: auto;
   font-size: 12pt;
