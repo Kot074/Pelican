@@ -1,5 +1,10 @@
+using System.Globalization;
 using System.Text.Json;
-using Microsoft.Playwright;
+using MigraDoc.DocumentObjectModel;
+using MigraDoc.DocumentObjectModel.Tables;
+using MigraDoc.Rendering;
+using PdfSharp.Fonts;
+using SkiaSharp;
 
 namespace Pelican.Proxy.PelicanData;
 
@@ -10,48 +15,348 @@ public interface IPaperReceiptPdf
 
 internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperReceiptPdf
 {
+    private static readonly Lazy<bool> FontSetup = new(() =>
+    {
+        GlobalFontSettings.FontResolver = new ReceiptFonts();
+        return true;
+    });
+
     public async Task<byte[]> CreateAsync(JsonElement operations, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        var token = timeout.Token;
         try
         {
-            using var playwright = await Playwright.CreateAsync();
-            await using var browser = await playwright.Chromium.LaunchAsync().WaitAsync(timeout.Token);
-            var page = await browser.NewPageAsync(new() { JavaScriptEnabled = false, Offline = true })
-                .WaitAsync(timeout.Token);
-            await page.SetContentAsync(CreateHtml(operations)).WaitAsync(timeout.Token);
-            return await page.PdfAsync(new() { PreferCSSPageSize = true, PrintBackground = true })
-                .WaitAsync(timeout.Token);
+            var input = operations.Clone();
+            return await Task.Run(() =>
+            {
+                _ = FontSetup.Value;
+                var renderer = new PdfDocumentRenderer { Document = CreateDocument(input, token) };
+                token.ThrowIfCancellationRequested();
+                renderer.RenderDocument();
+                using var pdf = renderer.PdfDocument;
+                using var output = new MemoryStream();
+                pdf.Save(output, false);
+                return output.ToArray();
+            }, token).WaitAsync(token);
         }
-        catch (Exception error) when (error is PlaywrightException ||
-            (error is OperationCanceledException && !cancellationToken.IsCancellationRequested))
+        catch (Exception error) when (!cancellationToken.IsCancellationRequested || error is not OperationCanceledException)
         {
             logger.LogError("PDF generation failed ({ErrorType}).", error.GetType().Name);
             throw new PaperReceiptPdfException(error);
         }
     }
 
-    internal static string CreateHtml(JsonElement operations) => $$"""
-        <!doctype html>
-        <html lang="ru">
-        <head>
-          <meta charset="utf-8">
-          <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'">
-          <title>Прием доклада</title>
-          <style>
-            @page { size: A4; margin: 16mm; }
-            body { margin: 0; overflow-wrap: anywhere; print-color-adjust: exact; }
-            .page-break { break-after: page; }
-            img { max-height: 250mm; object-fit: contain; }
-            table { max-width: 100%; }
-            tr { break-inside: avoid; }
-          </style>
-        </head>
-        <body>{{PaperReceiptEmail.RenderDocument(operations)}}</body>
-        </html>
-        """;
+    internal static Document CreateDocument(JsonElement operations, CancellationToken cancellationToken = default)
+    {
+        var document = new Document();
+        document.Styles["Normal"]!.Font.Name = "Liberation Sans";
+        document.Styles["Normal"]!.Font.Size = 12;
+        var section = document.AddSection();
+        section.PageSetup.PageFormat = PageFormat.A4;
+        section.PageSetup.TopMargin = section.PageSetup.BottomMargin =
+            section.PageSetup.LeftMargin = section.PageSetup.RightMargin = Unit.FromMillimeter(16);
+
+        var lines = ReadLines(operations, cancellationToken).ToArray();
+        var ordered = 0;
+        for (var index = 0; index < lines.Length;)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var line = lines[index++];
+            if (line.PageBreak)
+            {
+                section.AddPageBreak();
+                ordered = 0;
+            }
+            else if (Attribute(line.Attributes, "table") is not null)
+            {
+                var start = index - 1;
+                while (index < lines.Length && Attribute(lines[index].Attributes, "table") is not null)
+                    index++;
+                AddTable(section, lines[start..index], cancellationToken);
+                ordered = 0;
+            }
+            else
+            {
+                AddLine(section.AddParagraph, line, 178, ref ordered);
+            }
+        }
+        return document;
+    }
+
+    private static IEnumerable<Line> ReadLines(JsonElement operations, CancellationToken cancellationToken)
+    {
+        List<Run> runs = [];
+        foreach (var operation in operations.EnumerateArray())
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            operation.TryGetProperty("attributes", out var attributes);
+            var insert = operation.GetProperty("insert");
+            if (insert.ValueKind == JsonValueKind.String)
+            {
+                var parts = insert.GetString()!.Split('\n');
+                for (var index = 0; index < parts.Length; index++)
+                {
+                    if (index > 0)
+                    {
+                        yield return new Line(runs, attributes);
+                        runs = [];
+                    }
+                    if (parts[index].Length > 0)
+                        runs.Add(new Run(parts[index], attributes));
+                }
+            }
+            else if (PaperReceiptContent.IsPageBreakOperation(operation))
+            {
+                if (runs.Count > 0)
+                    yield return new Line(runs, default);
+                runs = [];
+                yield return new Line(runs, default, true);
+            }
+            else if (PaperReceiptContent.IsLineBreak(insert))
+                runs.Add(new Run("", attributes, Break: true));
+            else if (insert.TryGetProperty("image", out var image) && PaperReceiptContent.IsSupportedOperation(operation))
+                runs.Add(new Run(image.GetString()!, attributes, Image: true));
+        }
+        if (runs.Count > 0)
+            yield return new Line(runs, default);
+    }
+
+    private static void AddTable(Section section, Line[] lines, CancellationToken cancellationToken)
+    {
+        var rows = new List<List<Line>>();
+        string? previous = null;
+        foreach (var line in lines)
+        {
+            var rowKey = Attribute(line.Attributes, "table");
+            if (rows.Count == 0 || previous != rowKey)
+                rows.Add([]);
+            rows[^1].Add(line);
+            previous = rowKey;
+        }
+
+        var table = section.AddTable();
+        table.Rows.Alignment = Attribute(lines[0].Attributes, "tableAlignment") switch
+        {
+            "center" => RowAlignment.Center,
+            "right" => RowAlignment.Right,
+            _ => RowAlignment.Left
+        };
+        var count = rows.Max(row => row.Count);
+        var widths = Enumerable.Range(0, count).Select(column => rows
+            .Where(row => column < row.Count)
+            .Select(row => TablePixels(row[column].Attributes, "tableColumnWidth") * 25.4 / 96)
+            .FirstOrDefault(width => width > 0)).ToArray();
+        var unspecified = widths.Count(width => width == 0);
+        var fallback = Math.Max(178 - widths.Sum(), 178.0 * unspecified / count) / Math.Max(1, unspecified);
+        for (var column = 0; column < count; column++)
+            if (widths[column] == 0) widths[column] = fallback;
+        var scale = Math.Min(1, 178 / widths.Sum());
+        foreach (var width in widths)
+            table.AddColumn(Unit.FromMillimeter(width * scale));
+
+        var covered = new HashSet<(int Row, int Column)>();
+        for (var y = 0; y < rows.Count; y++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var row = table.AddRow();
+            var height = rows[y].Max(line => TablePixels(line.Attributes, "tableRowHeight"));
+            if (height > 0)
+                row.Height = Unit.FromPoint(height * 0.75);
+            for (var x = 0; x < rows[y].Count; x++)
+            {
+                if (covered.Contains((y, x))) continue;
+                var line = rows[y][x];
+                var cell = row.Cells[x];
+                var colSpan = PaperReceiptContent.CellSpan(Attribute(line.Attributes, "tableColSpan"));
+                var rowSpan = PaperReceiptContent.CellSpan(Attribute(line.Attributes, "tableRowSpan"));
+                if (y + rowSpan <= rows.Count && x + colSpan <= rows[y].Count)
+                {
+                    var merge = Enumerable.Range(y, rowSpan)
+                        .SelectMany(r => Enumerable.Range(x, colSpan).Select(c => (Row: r, Column: c)))
+                        .Skip(1);
+                    if (merge.All(p => p.Column < rows[p.Row].Count && !covered.Contains(p) &&
+                        rows[p.Row][p.Column].Runs.Count == 0))
+                    {
+                        covered.UnionWith(merge);
+                        cell.MergeRight = colSpan - 1;
+                        cell.MergeDown = rowSpan - 1;
+                    }
+                }
+                cell.VerticalAlignment = Attribute(line.Attributes, "tableVerticalAlign") switch
+                {
+                    "middle" => VerticalAlignment.Center,
+                    "bottom" => VerticalAlignment.Bottom,
+                    _ => VerticalAlignment.Top
+                };
+                var border = Attribute(line.Attributes, "tableBorder");
+                cell.Borders.Width = border == "transparent" ? 0 : 0.75;
+                cell.Borders.Style = border switch
+                {
+                    "dotted" => BorderStyle.Dot,
+                    "dashed" => BorderStyle.DashSmallGap,
+                    _ => BorderStyle.Single
+                };
+                var ordered = 0;
+                AddLine(cell.AddParagraph, line, Math.Max(1, widths.Skip(x).Take(cell.MergeRight + 1).Sum() * scale - 4), ref ordered);
+            }
+        }
+    }
+
+    private static void AddLine(Func<Paragraph> add, Line line, double width, ref int ordered)
+    {
+        List<Run> paragraph = [];
+        foreach (var run in line.Runs)
+        {
+            if (!run.Break)
+            {
+                paragraph.Add(run);
+                continue;
+            }
+            AddParagraph(add(), paragraph, Attribute(run.Attributes, "paragraphAlign") ?? Attribute(line.Attributes, "align"),
+                Attribute(run.Attributes, "paragraphList"), width, ref ordered);
+            paragraph.Clear();
+        }
+        AddParagraph(add(), paragraph, Attribute(line.Attributes, "cellAlign") ?? Attribute(line.Attributes, "align"),
+            Attribute(line.Attributes, "cellList") ?? Attribute(line.Attributes, "list"), width, ref ordered);
+    }
+
+    private static void AddParagraph(Paragraph paragraph, List<Run> runs, string? alignment, string? list,
+        double width, ref int ordered)
+    {
+        paragraph.Format.Alignment = alignment switch
+        {
+            "center" => ParagraphAlignment.Center,
+            "right" => ParagraphAlignment.Right,
+            "justify" => ParagraphAlignment.Justify,
+            _ => ParagraphAlignment.Left
+        };
+        ordered = list == "ordered" ? ordered + 1 : 0;
+        if (list == "ordered")
+            paragraph.AddText($"{ordered}. ");
+        else if (list == "bullet")
+            paragraph.AddText("• ");
+        foreach (var run in runs)
+        {
+            if (run.Image)
+            {
+                AddImage(paragraph, run, width);
+                continue;
+            }
+            var parent = paragraph;
+            var link = Attribute(run.Attributes, "link");
+            var text = Uri.TryCreate(link, UriKind.Absolute, out var uri) &&
+                uri.Scheme is "https" or "http" or "mailto" or "tel" or "sms"
+                ? paragraph.AddHyperlink(uri.AbsoluteUri, HyperlinkType.Url).AddFormattedText(run.Text)
+                : paragraph.AddFormattedText(run.Text);
+
+            text.Font.Bold = Flag(run.Attributes, "bold");
+            text.Font.Italic = Flag(run.Attributes, "italic");
+            if (Flag(run.Attributes, "underline"))
+                text.Font.Underline = Underline.Single;
+            text.Font.Name = Attribute(run.Attributes, "font") switch
+            {
+                "georgia" or "times" => "Liberation Serif",
+                "courier" => "Liberation Mono",
+                _ => "Liberation Sans"
+            };
+            if (Attribute(run.Attributes, "size") is { } size && size.EndsWith("pt", StringComparison.Ordinal) &&
+                int.TryParse(size.AsSpan(0, size.Length - 2), out var points) && points is >= 8 and <= 72)
+                text.Font.Size = points;
+            if (Attribute(run.Attributes, "color") is { Length: 7 } color && color[0] == '#' &&
+                uint.TryParse(color.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var rgb))
+                text.Font.Color = Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+        }
+    }
+
+    private static void AddImage(Paragraph paragraph, Run run, double width)
+    {
+        var comma = run.Text.IndexOf(',');
+        var bytes = Convert.FromBase64String(run.Text[(comma + 1)..]);
+        using var codec = SKCodec.Create(new SKMemoryStream(bytes)) ?? throw new InvalidDataException("Invalid receipt image.");
+        var info = codec.Info;
+        if ((long)info.Width * info.Height > 32_000_000)
+            throw new InvalidDataException("Receipt image dimensions are too large.");
+        if (codec.EncodedFormat is not (SKEncodedImageFormat.Jpeg or SKEncodedImageFormat.Png))
+        {
+            using var bitmap = SKBitmap.Decode(codec) ?? throw new InvalidDataException("Invalid receipt image.");
+            using var png = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+            bytes = png.ToArray();
+        }
+        var image = paragraph.AddImage("base64:" + Convert.ToBase64String(bytes));
+        var requestedWidth = Pixels(run.Attributes, "width");
+        var requestedHeight = Pixels(run.Attributes, "height");
+        double pixelWidth = requestedWidth > 0 ? requestedWidth : info.Width;
+        if (requestedHeight > 0)
+        {
+            var widthFromHeight = requestedHeight * (double)info.Width / info.Height;
+            pixelWidth = requestedWidth > 0 ? Math.Min(pixelWidth, widthFromHeight) : widthFromHeight;
+        }
+        image.Width = Unit.FromMillimeter(Math.Min(width,
+            Math.Min(pixelWidth * 25.4 / 96, 250.0 * info.Width / info.Height)));
+        image.LockAspectRatio = true;
+    }
+
+    private static string? Attribute(JsonElement attributes, string name) =>
+        attributes.ValueKind == JsonValueKind.Object && attributes.TryGetProperty(name, out var value) &&
+        value.ValueKind == JsonValueKind.String ? value.GetString() : null;
+
+    private static bool Flag(JsonElement attributes, string name) =>
+        attributes.ValueKind == JsonValueKind.Object && attributes.TryGetProperty(name, out var value) &&
+        value.ValueKind == JsonValueKind.True;
+
+    private static int Pixels(JsonElement attributes, string name) =>
+        attributes.ValueKind == JsonValueKind.Object && attributes.TryGetProperty(name, out var value) &&
+        int.TryParse(value.ToString(), NumberStyles.None, CultureInfo.InvariantCulture, out var pixels)
+            ? pixels : 0;
+
+    private static int TablePixels(JsonElement attributes, string name) =>
+        attributes.ValueKind == JsonValueKind.Object && attributes.TryGetProperty(name, out var value)
+            ? PaperReceiptContent.TableDimension(value) ?? 0
+            : 0;
+
+    private sealed record Run(string Text, JsonElement Attributes, bool Break = false, bool Image = false);
+    private sealed record Line(List<Run> Runs, JsonElement Attributes, bool PageBreak = false);
+
+    private sealed class ReceiptFonts : IFontResolver
+    {
+        public FontResolverInfo ResolveTypeface(string familyName, bool bold, bool italic)
+        {
+            var family = familyName.ToUpperInvariant() switch
+            {
+                "LIBERATION SERIF" => "Serif",
+                "LIBERATION MONO" => "Mono",
+                _ => "Sans"
+            };
+            var style = (bold, italic) switch
+            {
+                (true, true) => "BoldItalic",
+                (true, false) => "Bold",
+                (false, true) => "Italic",
+                _ => "Regular"
+            };
+            return new FontResolverInfo(family + "-" + style);
+        }
+
+        public byte[] GetFont(string faceName)
+        {
+            if (!OperatingSystem.IsWindows())
+            {
+                var file = "Liberation" + faceName + ".ttf";
+                var path = Path.Combine("/usr/share/fonts/truetype/liberation2", file);
+                return File.ReadAllBytes(File.Exists(path)
+                    ? path
+                    : Path.Combine("/usr/share/fonts/truetype/liberation", file));
+            }
+
+            var pieces = faceName.Split('-');
+            var family = pieces[0] switch { "Serif" => "times", "Mono" => "cour", _ => "arial" };
+            var suffix = pieces[1] switch { "BoldItalic" => "bi", "Bold" => "b", "Italic" => "i", _ => "" };
+            return File.ReadAllBytes(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), family + suffix + ".ttf"));
+        }
+    }
 }
 
 internal sealed class PaperReceiptPdfException(Exception error) : Exception("PDF generation failed.", error);

@@ -111,7 +111,7 @@ public sealed class PaperReceiptTemplateTests
             """);
         Assert.All(operations.EnumerateArray(), operation => Assert.True(PaperReceiptContent.IsSupportedOperation(operation)));
 
-        var html = document ? PaperReceiptPdf.CreateHtml(operations) : Assert.IsType<TextPart>(PaperReceiptEmail.CreateBody(operations)).Text;
+        var html = document ? PaperReceiptEmail.RenderDocument(operations) : Assert.IsType<TextPart>(PaperReceiptEmail.CreateBody(operations)).Text;
         Assert.Contains(">First<br>Second<br><br></td>", html);
         Assert.Contains(">Neighbor</td>", html);
         Assert.Equal(2, html.Split("<td", StringSplitOptions.None).Length - 1);
@@ -133,7 +133,7 @@ public sealed class PaperReceiptTemplateTests
             """);
         Assert.All(operations.EnumerateArray(), operation => Assert.True(PaperReceiptContent.IsSupportedOperation(operation)));
 
-        var html = document ? PaperReceiptPdf.CreateHtml(operations) : Assert.IsType<TextPart>(PaperReceiptEmail.CreateBody(operations)).Text;
+        var html = document ? PaperReceiptEmail.RenderDocument(operations) : Assert.IsType<TextPart>(PaperReceiptEmail.CreateBody(operations)).Text;
         Assert.Contains("text-align:justify;text-align-last:start;hyphens:auto;overflow-wrap:anywhere;\">Justified</p>", html);
         Assert.Contains("<ol><li style=\"white-space:pre-wrap;text-align:right;\">First</li>" +
             "<li style=\"white-space:pre-wrap;text-align:right;\">Second</li></ol>", html);
@@ -157,7 +157,7 @@ public sealed class PaperReceiptTemplateTests
             """);
         Assert.All(operations.EnumerateArray(), operation => Assert.True(PaperReceiptContent.IsSupportedOperation(operation)));
 
-        var html = document ? PaperReceiptPdf.CreateHtml(operations) : Assert.IsType<TextPart>(PaperReceiptEmail.CreateBody(operations)).Text;
+        var html = document ? PaperReceiptEmail.RenderDocument(operations) : Assert.IsType<TextPart>(PaperReceiptEmail.CreateBody(operations)).Text;
         Assert.Contains("<td colspan=\"2\" rowspan=\"2\"", html);
         Assert.Contains("vertical-align:bottom;border:1px solid #000;width:180px;\">Merged</td>", html);
         Assert.Contains("vertical-align:middle;border:1px solid #000;\">Middle</td>", html);
@@ -295,17 +295,64 @@ public sealed class PaperReceiptTemplateTests
     }
 
     [Fact]
-    public void GeneratesPrintableHtmlWithPageBreaksAndSelfContainedImages()
+    public async Task GeneratesPdfWithPageBreakAndEmbeddedImage()
     {
         var operations = JsonSerializer.Deserialize<JsonElement>($$$"""
             [{"insert":"Страница 1 <текст>\n"},{"insert":{"pageBreak":true}},
              {"insert":{"image":"{{{Pixel}}}"}},{"insert":"Страница 2\n"}]
             """);
-        var html = PaperReceiptPdf.CreateHtml(operations);
-        Assert.Contains("Страница 1 &lt;текст&gt;</p><div class=\"page-break\"></div><p", html);
-        Assert.Contains("break-after: page", html);
-        Assert.Contains($"src=\"{Pixel}\"", html);
-        Assert.Contains("Страница 2", html);
+        var renderer = new PaperReceiptPdf(Microsoft.Extensions.Logging.Abstractions.NullLogger<PaperReceiptPdf>.Instance);
+        var bytes = await renderer.CreateAsync(operations, CancellationToken.None);
+        using var stream = new MemoryStream(bytes);
+        using var pdf = PdfSharp.Pdf.IO.PdfReader.Open(stream);
+        Assert.Equal(2, pdf.PageCount);
+    }
+
+    [Theory]
+    [InlineData(SkiaSharp.SKEncodedImageFormat.Png, "png")]
+    [InlineData(SkiaSharp.SKEncodedImageFormat.Jpeg, "jpeg")]
+    [InlineData(SkiaSharp.SKEncodedImageFormat.Gif, "gif")]
+    [InlineData(SkiaSharp.SKEncodedImageFormat.Webp, "webp")]
+    public async Task RendersSupportedImageFormats(SkiaSharp.SKEncodedImageFormat format, string mimeType)
+    {
+        using var bitmap = new SkiaSharp.SKBitmap(2, 2);
+        bitmap.Erase(SkiaSharp.SKColors.White);
+        using var encoded = format == SkiaSharp.SKEncodedImageFormat.Gif ? null : bitmap.Encode(format, 90);
+        var data = encoded is null ? "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" :
+            Convert.ToBase64String(encoded.ToArray());
+        var operations = JsonSerializer.SerializeToElement(new[] { new { insert = new { image = $"data:image/{mimeType};base64,{data}" } } });
+        var renderer = new PaperReceiptPdf(Microsoft.Extensions.Logging.Abstractions.NullLogger<PaperReceiptPdf>.Instance);
+        var bytes = await renderer.CreateAsync(operations, CancellationToken.None);
+        Assert.StartsWith("%PDF-", System.Text.Encoding.ASCII.GetString(bytes, 0, 5));
+        Assert.Contains("/Subtype/Image", System.Text.Encoding.Latin1.GetString(bytes).Replace(" ", ""));
+    }
+
+    [Fact]
+    public async Task HonorsCancellationBeforeGeneration()
+    {
+        var renderer = new PaperReceiptPdf(Microsoft.Extensions.Logging.Abstractions.NullLogger<PaperReceiptPdf>.Instance);
+        await Assert.ThrowsAsync<OperationCanceledException>(() => renderer.CreateAsync(default, new CancellationToken(true)));
+    }
+
+    [Fact]
+    public void PreservesFormattingAndParagraphsInPdfTableCells()
+    {
+        var operations = JsonSerializer.Deserialize<JsonElement>("""
+            [{"insert":"Кириллица","attributes":{"bold":true,"italic":true,"size":"18pt"}},
+             {"insert":{"lineBreak":true},"attributes":{"paragraphAlign":"right","paragraphList":"ordered"}},
+             {"insert":"Вторая строка"},{"insert":"\n","attributes":{"table":"row","cellList":"ordered"}}]
+            """);
+        var document = PaperReceiptPdf.CreateDocument(operations);
+        var table = Assert.IsType<MigraDoc.DocumentObjectModel.Tables.Table>(document.Sections[0].Elements[0]);
+        var cell = table.Rows[0].Cells[0];
+        Assert.Equal(2, cell.Elements.Count);
+        var first = Assert.IsType<MigraDoc.DocumentObjectModel.Paragraph>(cell.Elements[0]);
+        Assert.Equal(MigraDoc.DocumentObjectModel.ParagraphAlignment.Right, first.Format.Alignment);
+        Assert.Equal("1. ", Assert.IsType<MigraDoc.DocumentObjectModel.Text>(first.Elements[0]).Content);
+        var formatted = first.Elements.OfType<MigraDoc.DocumentObjectModel.FormattedText>().Single();
+        Assert.True(formatted.Font.Bold);
+        Assert.True(formatted.Font.Italic);
+        Assert.Equal(18, formatted.Font.Size.Point);
     }
 
     private sealed class CapturingPdfRenderer : IPaperReceiptPdf
