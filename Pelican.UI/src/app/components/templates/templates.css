@@ -1,4 +1,3 @@
-@import '../common/page-actions.css';
 
 app-templates {
   display: block;
@@ -199,7 +198,11 @@ app-templates {
 }
 .templates__editor .ql-editor img { cursor: pointer; }
 .templates__editor .ql-editor td.ql-table-border-transparent { border-color: #e4e7eb; }
-.templates__editor .paper-receipt__field {
+.templates__editor .paper-receipt__field > [contenteditable='false'] {
+  display: inline-block;
+  box-sizing: border-box;
+  max-inline-size: 100%;
+  overflow: clip;
   padding: .05em .25em;
   border-radius: 4px;
   background: #e7f0fb;
