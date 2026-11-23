@@ -196,6 +196,61 @@ public sealed class PaperReceiptTemplateTests
     }
 
     [Fact]
+    public async Task BothTemplatesUseCurrentAuthorCardFields()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<PelicanDataDbContext>().UseSqlite(connection).Options;
+        await using var database = new PelicanDataDbContext(options);
+        await database.Database.EnsureCreatedAsync();
+        var conference = new ConferenceEntity { Id = Guid.NewGuid(), Name = "Конференция" };
+        var author = new ConsumerEntity
+        {
+            Id = Guid.NewGuid(), LastName = "Иванова", FirstName = "Анна", AcademicDegree = "к. т. н.",
+            AcademicTitle = "доцент", Workplace = "Институт", Position = "Инженер", Country = "Россия",
+            PostalCode = "190000", Region = "Ленинградская область", City = "Санкт-Петербург",
+            Street = "Садовая", HouseNumber = "10", ApartmentNumber = "15", Recipient = "А. Иванова",
+            Email = "old@example.com", PrimaryPhoneIndex = 1,
+            Phones = [new() { Id = 2, Number = "222" }, new() { Id = 1, Number = "111" }]
+        };
+        var paper = new ConferencePaper
+        {
+            Id = Guid.NewGuid(), ConferenceId = conference.Id, IncomingNumber = "1", AuthorId = author.Id,
+            AuthorName = "Сохранённое имя",
+            Details = JsonSerializer.Serialize(new PaperDetails("Доклад", null, 1, "333", [], new(), false),
+                JsonSerializerOptions.Web)
+        };
+        database.AddRange(conference, author, paper);
+        await database.SaveChangesAsync();
+        var expected = new Dictionary<string, string>
+        {
+            ["authorLastName"] = "Иванова", ["authorFirstName"] = "Анна", ["authorPatronymic"] = "",
+            ["authorAcademicDegree"] = "к. т. н.", ["authorAcademicTitle"] = "доцент",
+            ["authorWorkplace"] = "Институт", ["authorPosition"] = "Инженер", ["authorCountry"] = "Россия",
+            ["authorPostalCode"] = "190000", ["authorRegion"] = "Ленинградская область",
+            ["authorCity"] = "Санкт-Петербург", ["authorStreet"] = "Садовая", ["authorHouseNumber"] = "10",
+            ["authorApartmentNumber"] = "15", ["authorRecipient"] = "А. Иванова",
+            ["authorEmail"] = "current@example.com", ["authorPrimaryPhone"] = "222",
+            ["authorPhones"] = "111, 222", ["phone"] = "333"
+        };
+        var ct = CancellationToken.None;
+        var editor = Controller(database, "Admin");
+        var template = Assert.IsType<PaperReceiptTemplateDocument>(Assert.IsType<OkObjectResult>(await editor.Get(ct)).Value);
+        Assert.All(expected.Keys, key => Assert.Contains(template.Fields!, field => field.Key == key));
+        var operations = JsonSerializer.SerializeToElement(expected.Keys.Select(key => new { insert = new { paperField = key } }));
+        Assert.IsType<NoContentResult>(await editor.Save(new(operations, DocumentOperations: operations), ct));
+
+        author.Email = expected["authorEmail"];
+        await database.SaveChangesAsync(ct);
+        var preview = Assert.IsType<PaperReceiptTemplateDocument>(
+            Assert.IsType<OkObjectResult>(await editor.Generate(conference.Id, paper.Id, ct)).Value);
+        var rendered = JsonSerializer.SerializeToElement(expected.Values.Where(value => value.Length > 0)
+            .Select(value => new { insert = value }));
+        Assert.True(JsonElement.DeepEquals(rendered, preview.Operations));
+        Assert.True(JsonElement.DeepEquals(rendered, preview.DocumentOperations!.Value));
+    }
+
+    [Fact]
     public async Task GeneratesDocumentForSavedPaperAndPreservesTheTemplate()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");

@@ -17,6 +17,25 @@ internal static class PaperReceiptFields
         (new("section", "Секция"), value => value.Details.Section ?? ""),
         (new("author", "Автор"), value => value.Paper.AuthorName),
         (new("authorShort", "Автор (инициалы)"), value => ShortAuthor(value.Paper.AuthorName)),
+        (new("authorLastName", "Фамилия автора"), value => value.Author?.LastName ?? ""),
+        (new("authorFirstName", "Имя автора"), value => value.Author?.FirstName ?? ""),
+        (new("authorPatronymic", "Отчество автора"), value => value.Author?.Patronymic ?? ""),
+        (new("authorAcademicDegree", "Учёная степень автора"), value => value.Author?.AcademicDegree ?? ""),
+        (new("authorAcademicTitle", "Учёное звание автора"), value => value.Author?.AcademicTitle ?? ""),
+        (new("authorWorkplace", "Место работы автора"), value => value.Author?.Workplace ?? ""),
+        (new("authorPosition", "Должность автора"), value => value.Author?.Position ?? ""),
+        (new("authorCountry", "Страна автора"), value => value.Author?.Country ?? ""),
+        (new("authorPostalCode", "Почтовый индекс автора"), value => value.Author?.PostalCode ?? ""),
+        (new("authorRegion", "Регион автора"), value => value.Author?.Region ?? ""),
+        (new("authorCity", "Город автора"), value => value.Author?.City ?? ""),
+        (new("authorStreet", "Улица автора"), value => value.Author?.Street ?? ""),
+        (new("authorHouseNumber", "Номер дома автора"), value => value.Author?.HouseNumber ?? ""),
+        (new("authorApartmentNumber", "Номер квартиры автора"), value => value.Author?.ApartmentNumber ?? ""),
+        (new("authorRecipient", "Получатель (карточка автора)"), value => value.Author?.Recipient ?? ""),
+        (new("authorEmail", "E-mail автора"), value => value.Author?.Email ?? ""),
+        (new("authorPrimaryPhone", "Основной телефон из карточки автора"), value =>
+            value.Author is { } author ? value.AuthorPhones.ElementAtOrDefault(author.PrimaryPhoneIndex) ?? "" : ""),
+        (new("authorPhones", "Все телефоны из карточки автора"), value => string.Join(", ", value.AuthorPhones)),
         (new("coauthors", "Соавторы"), value => value.Coauthors),
         (new("phone", "Телефон автора"), value => value.Details.Phone),
         (new("pages", "Количество страниц"), value => value.Details.Pages.ToString(Russian)),
@@ -48,7 +67,11 @@ internal static class PaperReceiptFields
     {
         var details = JsonSerializer.Deserialize<PaperDetails>(paper.Details, JsonSerializerOptions.Web)!;
         var coauthors = includeCoauthors ? await ResolveCoauthors(database, details.Coauthors, cancellationToken) : "";
-        var values = new Values(paper, conference, details, coauthors, ConferencePricing.Calculate(details.Costs, details.Pages));
+        var author = await database.Set<ConsumerEntity>().AsNoTracking().Include(card => card.Phones)
+            .SingleOrDefaultAsync(card => card.Id == paper.AuthorId, cancellationToken);
+        var authorPhones = author?.Phones.OrderBy(phone => phone.Id).Select(phone => phone.Number).ToArray() ?? [];
+        var values = new Values(paper, conference, details, coauthors, ConferencePricing.Calculate(details.Costs, details.Pages),
+            author, authorPhones);
         var result = Definitions.ToDictionary(item => item.Field.Key, item => item.Read(values));
         foreach (var field in await database.Set<SharedTemplateField>().AsNoTracking().ToListAsync(cancellationToken))
             result.Add(field.Key, field.Value);
@@ -91,5 +114,5 @@ internal static class PaperReceiptFields
     }
 
     private sealed record Values(ConferencePaper Paper, string Conference, PaperDetails Details, string Coauthors,
-        ConferenceAmounts Amounts);
+        ConferenceAmounts Amounts, ConsumerEntity? Author, string[] AuthorPhones);
 }
