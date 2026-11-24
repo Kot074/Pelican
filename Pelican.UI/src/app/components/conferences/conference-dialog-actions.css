@@ -79,7 +79,6 @@
 
 .conferences__paid {
   display: inline-flex;
-  gap: .4rem;
   align-items: center;
   padding: .3rem .65rem;
   border-radius: .4rem;

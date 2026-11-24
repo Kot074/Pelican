@@ -288,7 +288,9 @@ describe('Conferences', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(heading.querySelector('.conferences__paid time')?.textContent).toBe('24.11.2026');
+    const badge = heading.querySelector<HTMLElement>('.conferences__paid');
+    expect(badge?.textContent).toBe('Оплачено');
+    expect(badge?.title).toBe('Дата оплаты: 24.11.2026');
     expect(dialog.querySelector('app-toast-container .toast-success')?.textContent)
       .toContain('Уведомление об оплате успешно отправлено.');
     const refund = buttonIn(actions, 'Возврат');
