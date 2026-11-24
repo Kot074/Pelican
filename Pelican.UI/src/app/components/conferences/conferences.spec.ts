@@ -289,11 +289,14 @@ describe('Conferences', () => {
     fixture.detectChanges();
 
     expect(heading.querySelector('.conferences__paid time')?.textContent).toBe('24.11.2026');
+    expect(dialog.querySelector('app-toast-container .toast-success')?.textContent)
+      .toContain('Уведомление об оплате успешно отправлено.');
     const refund = buttonIn(actions, 'Возврат');
     expect(refund.classList.contains('conferences__button--primary')).toBe(true);
     expect(refund.disabled).toBe(false);
     refund.click();
-    expect(confirm.getConfirmData()()?.message).toBe('Снять отметку об оплате доклада?');
+    expect(confirm.getConfirmData()()?.message).toBe('Вернуть оплату доклада?');
+    expect(confirm.getConfirmData()()?.options.title).toBeNull();
     http.expectNone({method: 'DELETE', url});
     confirm.onCancel();
     await fixture.whenStable();

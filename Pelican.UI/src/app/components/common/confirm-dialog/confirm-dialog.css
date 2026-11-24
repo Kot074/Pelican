@@ -50,6 +50,10 @@
   color: #333;
 }
 
+.btn-close:only-child {
+  margin-inline-start: auto;
+}
+
 .confirm-body {
   margin-bottom: 1.5rem;
   text-align: center;

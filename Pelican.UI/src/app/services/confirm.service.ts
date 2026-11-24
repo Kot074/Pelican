@@ -1,7 +1,7 @@
 import { Injectable, signal } from '@angular/core';
 
 export interface ConfirmOptions {
-  title?: string;
+  title?: string | null;
   confirmText?: string;
   confirmVariant?: 'primary' | 'danger';
   cancelText?: string;

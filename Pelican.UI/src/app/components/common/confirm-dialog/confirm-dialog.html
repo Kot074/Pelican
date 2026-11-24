@@ -3,7 +3,9 @@
   <div class="confirm-overlay" (click)="onCancel()">
     <div class="confirm-dialog">
       <div class="confirm-header">
-        <h3>{{getConfirmData()()!.options.title || 'Подтверждение'}}</h3>
+        @if (getConfirmData()()!.options.title !== null) {
+          <h3>{{getConfirmData()()!.options.title || 'Подтверждение'}}</h3>
+        }
         <button class="btn-close" (click)="onCancel()" type="button">&#x2715;</button>
       </div>
       <div class="confirm-body">
