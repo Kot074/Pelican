@@ -16,6 +16,45 @@ public sealed class PaperReceiptTemplateTests
     private const string Pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR5sAAAAASUVORK5CYII=";
 
     [Fact]
+    public async Task PaymentNotificationStoresOnlyTheLetterAndProtectsReferencedSharedFields()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<PelicanDataDbContext>().UseSqlite(connection).Options;
+        await using var database = new PelicanDataDbContext(options);
+        await database.Database.EnsureCreatedAsync();
+        var ct = CancellationToken.None;
+        var editor = Controller(database, "Admin");
+        var unauthorized = Controller(database, "User");
+        var directory = new SharedTemplateFieldsController(database) { ControllerContext = editor.ControllerContext };
+        var field = Assert.IsType<SharedTemplateField>(
+            Assert.IsType<OkObjectResult>(await directory.Create(new("Отдел", "Редакция"), ct)).Value);
+        var operations = JsonSerializer.SerializeToElement(new[] { new { insert = new { paperField = field.Key } } });
+        var empty = JsonSerializer.Deserialize<JsonElement>("[]");
+
+        Assert.Equal(403, Assert.IsType<StatusCodeResult>(await unauthorized.GetPaymentNotification(ct)).StatusCode);
+        Assert.Equal(403, Assert.IsType<StatusCodeResult>(await unauthorized.SavePaymentNotification(new(operations), ct)).StatusCode);
+        var initial = Assert.IsType<PaperReceiptTemplateDocument>(
+            Assert.IsType<OkObjectResult>(await editor.GetPaymentNotification(ct)).Value);
+        Assert.Equal(0, initial.Operations.GetArrayLength());
+        Assert.Null(initial.DocumentOperations);
+        Assert.Contains(initial.Fields!, f => f.Key == field.Key);
+
+        Assert.IsType<NoContentResult>(await editor.SavePaymentNotification(new(operations), ct));
+        Assert.IsType<BadRequestObjectResult>(await editor.SavePaymentNotification(new(empty, DocumentOperations: operations), ct));
+        var saved = Assert.IsType<PaperReceiptTemplateDocument>(
+            Assert.IsType<OkObjectResult>(await editor.GetPaymentNotification(ct)).Value);
+        Assert.Equal(operations.GetRawText(), saved.Operations.GetRawText());
+        Assert.Null(saved.DocumentOperations);
+        var receipt = Assert.IsType<PaperReceiptTemplateDocument>(Assert.IsType<OkObjectResult>(await editor.Get(ct)).Value);
+        Assert.Equal(0, receipt.Operations.GetArrayLength());
+        Assert.Equal(0, receipt.DocumentOperations!.Value.GetArrayLength());
+        Assert.IsType<ConflictObjectResult>(await directory.Delete(field.Id, ct));
+        Assert.IsType<NoContentResult>(await editor.SavePaymentNotification(new(empty), ct));
+        Assert.IsType<NoContentResult>(await directory.Delete(field.Id, ct));
+    }
+
+    [Fact]
     public async Task SharedFieldDeletionRequiresRemovingReferencesFromBothTemplates()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");

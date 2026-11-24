@@ -21,21 +21,48 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         if (!User.IsInRole("Admin")) return StatusCode(403);
 
         var template = await LoadTemplate(cancellationToken);
+        return Ok(new PaperReceiptTemplateDocument(ParseOperations(template.Operations), await LoadCatalog(cancellationToken),
+            DocumentOperations: ParseOperations(template.DocumentOperations ?? "[]")));
+    }
+
+    [HttpGet("templates/payment-notification")]
+    public async Task<IActionResult> GetPaymentNotification(CancellationToken cancellationToken)
+    {
+        if (!User.IsInRole("Admin")) return StatusCode(403);
+
+        var operations = await database.Set<PaperReceiptTemplate>().AsNoTracking()
+            .Where(template => template.Id == PaperReceiptTemplate.PaymentNotificationId)
+            .Select(template => template.Operations)
+            .SingleOrDefaultAsync(cancellationToken);
+        return Ok(new PaperReceiptTemplateDocument(ParseOperations(operations ?? "[]"), await LoadCatalog(cancellationToken)));
+    }
+
+    private async Task<IReadOnlyList<PaperReceiptField>> LoadCatalog(CancellationToken cancellationToken)
+    {
         var shared = await database.Set<SharedTemplateField>().AsNoTracking().OrderBy(f => f.Label).ToListAsync(cancellationToken);
-        var catalog = PaperReceiptFields.Catalog
+        return PaperReceiptFields.Catalog
             .Concat(shared.Select(field => new PaperReceiptField(field.Key, field.Label, PaperReceiptFields.Shared)))
             .ToArray();
-        return Ok(new PaperReceiptTemplateDocument(ParseOperations(template.Operations), catalog,
-            DocumentOperations: ParseOperations(template.DocumentOperations ?? "[]")));
     }
 
     [HttpPut("templates/paper-receipt")]
     [RequestSizeLimit(2 * TemplateSizeLimit + 1024)]
-    public async Task<IActionResult> Save(PaperReceiptTemplateDocument document, CancellationToken cancellationToken)
+    public Task<IActionResult> Save(PaperReceiptTemplateDocument document, CancellationToken cancellationToken) =>
+        SaveTemplate(document, PaperReceiptTemplate.SharedId, cancellationToken);
+
+    [HttpPut("templates/payment-notification")]
+    [RequestSizeLimit(TemplateSizeLimit + 1024)]
+    public Task<IActionResult> SavePaymentNotification(PaperReceiptTemplateDocument document, CancellationToken cancellationToken) =>
+        SaveTemplate(document, PaperReceiptTemplate.PaymentNotificationId, cancellationToken);
+
+    private async Task<IActionResult> SaveTemplate(PaperReceiptTemplateDocument document, int templateId,
+        CancellationToken cancellationToken)
     {
         if (!User.IsInRole("Admin")) return StatusCode(403);
         var letter = document.Operations;
         var pdf = document.DocumentOperations;
+        if (templateId == PaperReceiptTemplate.PaymentNotificationId && pdf is not null)
+            return BadRequest("Шаблон уведомления об оплате содержит только письмо.");
         if ((letter.ValueKind == JsonValueKind.Undefined && pdf is null) ||
             (letter.ValueKind != JsonValueKind.Undefined && !IsValidTemplate(letter, allowPageBreaks: false)) ||
             (pdf is { } operations && !IsValidTemplate(operations, allowPageBreaks: true)))
@@ -50,7 +77,13 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
             (pdf is { } doc && !IsValidTemplate(doc, true, keys)))
             return BadRequest("Одно из полей удалено из справочника. Обновите шаблон.");
         var template = await database.Set<PaperReceiptTemplate>()
-            .SingleAsync(item => item.Id == PaperReceiptTemplate.SharedId, cancellationToken);
+            .FindAsync([templateId], cancellationToken);
+        if (template is null)
+        {
+            if (templateId != PaperReceiptTemplate.PaymentNotificationId) return NotFound();
+            template = new PaperReceiptTemplate { Id = templateId };
+            database.Add(template);
+        }
         if (letter.ValueKind != JsonValueKind.Undefined) template.Operations = letter.GetRawText();
         if (pdf is { } documentOperations) template.DocumentOperations = documentOperations.GetRawText();
         await database.SaveChangesAsync(cancellationToken);

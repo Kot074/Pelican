@@ -3,6 +3,7 @@ namespace Pelican.Proxy.PelicanData;
 public sealed class PaperReceiptTemplate
 {
     public const int SharedId = 1;
+    public const int PaymentNotificationId = 2;
 
     public int Id { get; set; }
     public string Operations { get; set; } = "[]";

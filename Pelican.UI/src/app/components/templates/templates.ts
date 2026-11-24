@@ -34,6 +34,7 @@ type TableSpan = 'tableColSpan' | 'tableRowSpan';
 type ClipboardAction = 'copy' | 'cut' | 'paste';
 type EditorDropdown = 'fields' | 'table';
 type TemplateTab = 'letter' | 'document';
+type TemplateKind = 'paper-receipt' | 'payment-notification';
 
 interface TemplateDraft {
   operations: Op[];
@@ -75,7 +76,9 @@ export class Templates {
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly tableSizeDialog = viewChild.required<ElementRef<HTMLDialogElement>>('tableSizeDialog');
   private readonly tableSizeInput = viewChild.required<ElementRef<HTMLInputElement>>('tableSizeInput');
-  private readonly endpoint = '/conferencesApi/conferences/templates/paper-receipt';
+  protected readonly templateKind = signal<TemplateKind>('paper-receipt');
+  protected readonly hasDocument = computed(() => this.templateKind() === 'paper-receipt');
+  private readonly endpoint = computed(() => `/conferencesApi/conferences/templates/${this.templateKind()}`);
   private editor?: PaperReceiptEditor;
   private formattingCellSelection = false;
   private cellSelection?: CellSelection;
@@ -143,10 +146,12 @@ export class Templates {
   private imageRange?: Range;
   private imageRatio = 1;
 
-  protected async openReceipt(dialog: HTMLDialogElement, toolbar: HTMLElement, editorHost: HTMLElement): Promise<void> {
+  protected async openTemplate(kind: TemplateKind, dialog: HTMLDialogElement, toolbar: HTMLElement,
+                               editorHost: HTMLElement): Promise<void> {
     if (this.busy()) return;
 
     const editor = this.editor ??= this.createEditor(dialog, toolbar, editorHost);
+    this.templateKind.set(kind);
     this.error.set('');
     this.activeTab.set('letter');
     this.resetEditorControls();
@@ -154,7 +159,7 @@ export class Templates {
     this.busy.set(true);
     dialog.showModal();
     try {
-      const {operations, documentOperations, fields} = await firstValueFrom(this.http.get<PaperReceiptDocument>(this.endpoint));
+      const {operations, documentOperations, fields} = await firstValueFrom(this.http.get<PaperReceiptDocument>(this.endpoint()));
       this.fields.set(fields ?? []);
       this.drafts = {letter: {operations}, document: {operations: documentOperations ?? []}};
       this.loadDraft(editor, this.drafts.letter);
@@ -938,7 +943,7 @@ export class Templates {
     return Math.max(1, Math.min(Math.round(side), this.maxImageSide));
   }
 
-  protected async saveReceipt(dialog: HTMLDialogElement): Promise<void> {
+  protected async saveTemplate(dialog: HTMLDialogElement): Promise<void> {
     const editor = this.editor;
     if (!editor || this.busy() || !this.ready()) return;
 
@@ -946,7 +951,7 @@ export class Templates {
     const {letter, document} = this.drafts;
     const payload: Partial<PaperReceiptDocument> = {};
     if (letter.changed) payload.operations = letter.operations;
-    if (document.changed) payload.documentOperations = document.operations;
+    if (this.hasDocument() && document.changed) payload.documentOperations = document.operations;
     const {operations, documentOperations} = payload;
     if (!operations && !documentOperations) {
       dialog.close();
@@ -961,7 +966,7 @@ export class Templates {
     this.busy.set(true);
     editor.disable();
     try {
-      await firstValueFrom(this.http.put<void>(this.endpoint, payload));
+      await firstValueFrom(this.http.put<void>(this.endpoint(), payload));
       dialog.close();
     } catch (error) {
       this.error.set(error instanceof HttpErrorResponse && error.status === 413

@@ -61,6 +61,13 @@ public sealed class SharedTemplateFieldsController(PelicanDataDbContext database
             uses.Add("Документ (PDF)");
         if (uses.Count > 0)
             return Conflict(new { message = $"Поле используется в шаблонах «Прием доклада» — {string.Join(", ", uses)}. Сначала удалите его из указанных шаблонов." });
+        var paymentOperations = await database.Set<PaperReceiptTemplate>().AsNoTracking()
+            .Where(item => item.Id == PaperReceiptTemplate.PaymentNotificationId)
+            .Select(item => item.Operations)
+            .SingleOrDefaultAsync(ct);
+        if (paymentOperations is not null &&
+            PaperReceiptContent.UsesField(JsonSerializer.Deserialize<JsonElement>(paymentOperations), field.Key))
+            return Conflict(new { message = "Поле используется в шаблоне «Уведомление об оплате». Сначала удалите его из шаблона." });
         database.Remove(field);
         await database.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);

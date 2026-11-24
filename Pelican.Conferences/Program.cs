@@ -15,6 +15,10 @@ conferences.MapGet("/templates/paper-receipt", (HttpContext context, IHttpClient
     Forward(context, clients, "/templates/paper-receipt"));
 conferences.MapPut("/templates/paper-receipt", (HttpContext context, IHttpClientFactory clients) =>
     Forward(context, clients, "/templates/paper-receipt"));
+conferences.MapGet("/templates/payment-notification", (HttpContext context, IHttpClientFactory clients) =>
+    Forward(context, clients, "/templates/payment-notification"));
+conferences.MapPut("/templates/payment-notification", (HttpContext context, IHttpClientFactory clients) =>
+    Forward(context, clients, "/templates/payment-notification"));
 conferences.MapMethods("/template-fields", ["GET", "POST"], (HttpContext context, IHttpClientFactory clients) =>
     Forward(context, clients, "/template-fields"));
 conferences.MapMethods("/template-fields/{id:guid}", ["PUT", "DELETE"], (HttpContext context, IHttpClientFactory clients, Guid id) =>

@@ -1,7 +1,9 @@
 <h1 class="templates__title">Шаблоны</h1>
 <div class="page-actions">
   <button class="page-actions__button" type="button" aria-haspopup="dialog"
-          (click)="openReceipt(receiptDialog, receiptToolbar, receiptEditor)">Прием доклада</button>
+          (click)="openTemplate('paper-receipt', receiptDialog, receiptToolbar, receiptEditor)">Прием доклада</button>
+  <button class="page-actions__button" type="button" aria-haspopup="dialog"
+          (click)="openTemplate('payment-notification', receiptDialog, receiptToolbar, receiptEditor)">Уведомление об оплате</button>
 </div>
 
 <dialog #receiptDialog class="templates__dialog" aria-labelledby="receipt-title" [attr.aria-busy]="busy()"
@@ -9,7 +11,8 @@
         (close)="clearCellSelection()"
         (keydown.escape)="escapeColorPalette($event, colorPicker, colorTrigger)"
         (cancel)="busy() && $event.preventDefault()">
-  <h2 id="receipt-title">Шаблоны уведомления о приеме доклада</h2>
+  <h2 id="receipt-title">{{ hasDocument() ? 'Шаблоны уведомления о приеме доклада' : 'Шаблон уведомления об оплате' }}</h2>
+  @if (hasDocument()) {
   <div #receiptTabs class="templates__tabs" role="tablist" aria-label="Шаблоны уведомления"
        (keydown)="navigateTabs($event, receiptTabs)">
     <button type="button" id="receipt-tab-letter" role="tab" aria-controls="receipt-tab-panel"
@@ -19,7 +22,9 @@
             [attr.aria-selected]="activeTab() === 'document'" [attr.tabindex]="activeTab() === 'document' ? 0 : -1"
             [disabled]="busy() || !ready()" (click)="switchTab('document')">Документ</button>
   </div>
-  <div id="receipt-tab-panel" role="tabpanel" [attr.aria-labelledby]="'receipt-tab-' + activeTab()">
+  }
+  <div id="receipt-tab-panel" [attr.role]="hasDocument() ? 'tabpanel' : null"
+       [attr.aria-labelledby]="hasDocument() ? 'receipt-tab-' + activeTab() : null">
   <div class="templates__toolbar" role="group" aria-label="Форматирование текста" [hidden]="!ready()">
     <div #colorPicker class="templates__color-picker" (mousedown)="$event.preventDefault()">
       <button #colorTrigger type="button" class="templates__insert templates__color-trigger" aria-label="Цвет текста"
@@ -224,7 +229,7 @@
       <span class="templates__spinner" role="status" aria-label="Выполняется операция"></span>
     }
     <button type="button" class="templates__save" [disabled]="busy() || !ready()"
-            (click)="saveReceipt(receiptDialog)">Сохранить</button>
+            (click)="saveTemplate(receiptDialog)">Сохранить</button>
     <button type="submit" class="templates__close" [disabled]="busy()">Закрыть</button>
   </form>
 </dialog>

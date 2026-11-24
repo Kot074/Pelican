@@ -7,6 +7,8 @@
 | GET | `/conferencesApi/info` | Проверка запуска |
 | GET | `/conferencesApi/conferences/templates/paper-receipt` | Получение общего шаблона «Прием доклада» |
 | PUT | `/conferencesApi/conferences/templates/paper-receipt` | Сохранение общего шаблона «Прием доклада» |
+| GET | `/conferencesApi/conferences/templates/payment-notification` | Получение шаблона письма об оплате |
+| PUT | `/conferencesApi/conferences/templates/payment-notification` | Сохранение шаблона письма об оплате |
 | GET | `/conferencesApi/conferences?archived=false` | Список по статусу |
 | GET | `/conferencesApi/conferences/{id}` | Название и статус конференции |
 | POST | `/conferencesApi/conferences` | Создание активной конференции с полем `name` |
@@ -34,6 +36,8 @@ GET предпросмотра возвращает операции письм�
 Обе операции с общими шаблонами требуют роли Admin. GET возвращает `operations` для сопроводительного письма, `documentOperations` для PDF в формате Quill Delta и каталог `fields` с объектами `{key, label, group}`. Пустой шаблон содержит пустой массив операций. PUT принимает один или оба массива, заменяет переданные шаблоны целиком и возвращает HTTP 204. Каждый массив операций ограничен 2 МиБ. Допустимы текстовые `insert` с атрибутами форматирования, включая атрибут `table` для ячеек, и вставки `{"paperField":"title"}` или `{"image":"data:image/png;base64,…"}` в значении `insert`. Якоря используют ключи из `fields`. Для изображений допустимы PNG, JPEG, GIF и WebP до 512 КиБ на файл.
 
 Поле `group` указывает раздел редактора: `paper` — «Доклад», `author` — «Автор», `payment` — «Оплата», `shared` — «Общие» из общего справочника.
+
+Шаблон уведомления об оплате доступен только роли Admin. GET возвращает `operations` (пустой массив до первого сохранения) и `fields`. PUT принимает массив `operations` размером до 2 МиБ, заменяет тело письма и возвращает HTTP 204. Операции документа и разрывы страниц отклоняются с HTTP 400.
 
 Только `documentOperations` принимает блочную вставку `{"insert":{"pageBreak":true}}`. Она отмечает переход на новую страницу PDF. GET `receipt/document` возвращает подставленный шаблон документа в поле `operations` и сохраняет разрывы. В карточке доклада нажмите «Уведомить», проверьте обе вкладки и нажмите «Отправить».
 
