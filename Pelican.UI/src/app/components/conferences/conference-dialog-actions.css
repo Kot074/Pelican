@@ -44,6 +44,18 @@
 .conferences__paper-actions { margin-block: .5rem; }
 .conferences__paper-heading-meta { justify-content: end; }
 
+.conferences__paid {
+  display: inline-flex;
+  gap: .4rem;
+  align-items: center;
+  padding: .3rem .65rem;
+  border-radius: .4rem;
+  background: #dcfce7;
+  color: #166534;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
 .conferences__picker-close {
   border: 0;
   background: transparent;

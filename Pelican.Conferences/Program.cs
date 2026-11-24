@@ -41,6 +41,9 @@ conferences.MapGet("/{id:guid}/papers/{paperId:guid}/receipt/document", (HttpCon
     Forward(context, clients, $"/{id}/papers/{paperId}/receipt/document"));
 conferences.MapPost("/{id:guid}/papers/{paperId:guid}/receipt/send", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>
     Forward(context, clients, $"/{id}/papers/{paperId}/receipt/send"));
+conferences.MapMethods("/{id:guid}/papers/{paperId:guid}/payment", ["POST", "DELETE"],
+    (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>
+        Forward(context, clients, $"/{id}/papers/{paperId}/payment"));
 conferences.MapPost("/{id:guid}/papers", (HttpContext context, IHttpClientFactory clients, Guid id) =>
     Forward(context, clients, $"/{id}/papers"));
 conferences.MapPut("/{id:guid}/papers/{paperId:guid}", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>

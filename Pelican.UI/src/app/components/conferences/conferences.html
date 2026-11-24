@@ -153,6 +153,13 @@
         <div class="conferences__paper-actions" role="group" aria-label="Действия с докладом">
           <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy()"
                   (click)="receiptPreview.open(item.id, paperId)">Уведомить</button>
+          @if (canWrite() && !item.archived) {
+            <button class="conferences__button" type="button" [disabled]="busy()"
+                    (click)="changePayment(item.id, paperId, !form.paidAt)">{{ form.paidAt ? 'Возврат' : 'Оплачено' }}</button>
+          }
+          @if (form.paidAt; as paidAt) {
+            <span class="conferences__paid" role="status">Оплачено <time [attr.datetime]="paidAt">{{ paymentDate(paidAt) }}</time></span>
+          }
         </div>
       }
       @if (busy()) { <span class="conferences__spinner" role="status" aria-label="Выполняется операция"></span> }

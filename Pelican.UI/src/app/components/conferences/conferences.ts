@@ -23,7 +23,7 @@ interface Details {
 }
 interface Paper {
   id: string; incomingNumber: string; authorId: string; authorName: string;
-  processorName: string; receivedAt: string; details: Details;
+  processorName: string; receivedAt: string; paidAt: string | null; details: Details;
   pricing: {pageCost: number; total: number};
 }
 type PaperColumn = 'incomingNumber' | 'title' | 'authorName' | 'receivedAt';
@@ -36,7 +36,7 @@ const LATIN_TO_CYRILLIC: Record<string, string> = {
 
 interface Draft extends Omit<Details, 'costs'> {
   id?: string; incomingNumber: string; authorId: string; authorName: string;
-  processorName: string; receivedAt: string;
+  processorName: string; receivedAt: string; paidAt: string | null;
   costs: Record<string, number | null>; suggestedIncomingNumber?: string;
 }
 
@@ -248,7 +248,7 @@ export class Conferences {
       incomingNumber, suggestedIncomingNumber: incomingNumber,
       title: '', section: '', pages: 1, phone: '', coauthors: [], costs, noPrintedCopy: false,
       authorId: '', authorName: '', processorName: this.processor(),
-      receivedAt: this.localDate(new Date()),
+      receivedAt: this.localDate(new Date()), paidAt: null,
     });
     dialog.showModal();
     for (const id of paper?.details.coauthors ?? []) {
@@ -266,6 +266,22 @@ export class Conferences {
 
   protected cancelPaper(event: Event): void {
     if (this.busy()) event.preventDefault();
+  }
+
+  protected paymentDate(value: string): string {
+    return this.datePipe.transform(value, 'dd.MM.yyyy', '+0300') ?? '';
+  }
+
+  protected changePayment(conferenceId: string, paperId: string, paid: boolean): Promise<void> {
+    return this.run(async () => {
+      const path = `${this.endpoint}/${conferenceId}/papers/${paperId}/payment`;
+      const {paidAt} = await firstValueFrom(paid
+        ? this.http.post<Pick<Paper, 'paidAt'>>(path, null)
+        : this.http.delete<Pick<Paper, 'paidAt'>>(path));
+      this.papers.update(papers => papers.map(paper => paper.id === paperId ? {...paper, paidAt} : paper));
+      this.draft.update(draft => draft?.id === paperId ? {...draft, paidAt} : draft);
+      this.toast.success(paidAt ? 'Оплата отмечена' : 'Отметка об оплате снята');
+    });
   }
 
   protected openClientPicker(dialog: HTMLDialogElement, participant: 'author' | 'coauthor'): void {

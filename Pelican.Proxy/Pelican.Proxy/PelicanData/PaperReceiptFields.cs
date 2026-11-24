@@ -48,7 +48,8 @@ internal static class PaperReceiptFields
         (new("processor", "Обработал", Paper), value => value.Paper.ProcessorName),
         (new("receivedAt", "Дата приёма", Paper), value => Date(value.Paper.ReceivedAt)),
         (new("registrationTime", "Время регистрации заявки", Paper), value => RegistrationTime(value.Paper.ReceivedAt)),
-        (new("paidAt", "Дата оплаты", Payment), value => Date(value.Paper.PaidAt)),
+        (new("paidAt", "Дата оплаты", Payment), value =>
+            Date(value.Paper.PaidAt is { } date ? MoscowTime(date) : null)),
         (new("noPrintedCopy", "Печатный вариант не требуется", Payment), value => value.Details.NoPrintedCopy ? "Да" : "Нет"),
         (new("pageCost", "Стоимость страниц", Payment), value => Money(value.Amounts.PageCost)),
         (new("total", "Итого", Payment), value => Money(value.Amounts.Total)),
@@ -113,8 +114,10 @@ internal static class PaperReceiptFields
     private static string Money(decimal value) => value.ToString("0.00", Russian);
 
     private static string RegistrationTime(DateTime receivedAt) =>
-        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(receivedAt, DateTimeKind.Utc), Moscow)
-            .ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+        MoscowTime(receivedAt).ToString("HH:mm:ss", CultureInfo.InvariantCulture);
+
+    private static DateTime MoscowTime(DateTime utc) =>
+        TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Moscow);
 
     private static string RublesAndKopecks(decimal value) =>
         value.ToString("0.00", CultureInfo.InvariantCulture).Replace(".", "руб. ") + "коп.";

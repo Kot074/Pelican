@@ -7,6 +7,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using MySql.Data.MySqlClient;
+using Pelican.Proxy.Email;
 
 namespace Pelican.Proxy.PelicanData;
 
@@ -97,15 +98,78 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
     public Task<IActionResult> UpdatePaper(Guid id, Guid paperId, PaperInput input, CancellationToken ct) =>
         SavePaper(id, paperId, input, ct);
 
+    [HttpPost("{id:guid}/papers/{paperId:guid}/payment")]
+    public Task<IActionResult> MarkPaid(Guid id, Guid paperId, [FromServices] IEmailSender sender, CancellationToken ct) =>
+        ChangePayment(id, paperId, sender, ct);
+
+    [HttpDelete("{id:guid}/papers/{paperId:guid}/payment")]
+    public Task<IActionResult> CancelPayment(Guid id, Guid paperId, CancellationToken ct) =>
+        ChangePayment(id, paperId, null, ct);
+
+    private async Task<IActionResult> ChangePayment(Guid id, Guid paperId, IEmailSender? sender, CancellationToken ct)
+    {
+        if (!CanWrite) return StatusCode(403);
+
+        await using var transaction = await database.Database.BeginTransactionAsync(ct);
+        var conference = await LockConference(id, ct);
+        if (conference is null) return NotFound();
+        if (!ConferenceRules.CanEditPapers(conference)) return Conflict("Конференция находится в архиве.");
+
+        var paper = await database.Set<ConferencePaper>()
+            .SingleOrDefaultAsync(item => item.Id == paperId && item.ConferenceId == id, ct);
+        if (paper is null) return NotFound();
+
+        if (sender is null)
+        {
+            paper.PaidAt = null;
+            await database.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
+            return Ok(new PaperPayment(null));
+        }
+
+        if (paper.PaidAt is not null) return Ok(new PaperPayment(PaymentDate(paper)));
+
+        var template = await database.Set<PaperReceiptTemplate>().AsNoTracking()
+            .Where(item => item.Id == PaperReceiptTemplate.PaymentNotificationId)
+            .Select(item => item.Operations).SingleOrDefaultAsync(ct);
+        if (template is null) return UnprocessableEntity("Шаблон уведомления об оплате пуст.");
+        var operations = JsonSerializer.Deserialize<JsonElement>(template);
+        var recipient = (await database.Set<ConsumerEntity>().AsNoTracking()
+            .Where(author => author.Id == paper.AuthorId).Select(author => author.Email)
+            .SingleOrDefaultAsync(ct))?.Trim();
+        if (string.IsNullOrEmpty(recipient) || !EmailSettings.IsMailbox(recipient))
+            return UnprocessableEntity("В карточке автора нет корректного e-mail.");
+
+        var now = DateTime.UtcNow;
+        paper.PaidAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond));
+        var fields = await PaperReceiptFields.Resolve(database, paper, conference.Name,
+            PaperReceiptContent.UsesField(operations, "coauthors"), ct);
+        var letter = PaperReceiptContent.Render(operations, fields);
+        if (!PaperReceiptEmail.HasContent(letter))
+            return UnprocessableEntity("Письмо по шаблону уведомления об оплате пусто.");
+
+        await database.SaveChangesAsync(ct);
+        try
+        {
+            await sender.SendAsync(recipient, "Уведомление об оплате", PaperReceiptEmail.CreateBody(letter), ct);
+        }
+        catch (EmailDeliveryException error)
+        {
+            return UnprocessableEntity(error.Message);
+        }
+
+        // Commit even if the client disconnects after SMTP accepts the message.
+        await transaction.CommitAsync(CancellationToken.None);
+        return Ok(new PaperPayment(PaymentDate(paper)));
+    }
+
     [HttpDelete("{id:guid}/papers/{paperId:guid}")]
     public async Task<IActionResult> DeletePaper(Guid id, Guid paperId, CancellationToken ct)
     {
         if (!CanWrite) return StatusCode(403);
 
         await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-        var conferences = await database.Set<ConferenceEntity>()
-            .FromSqlInterpolated($"SELECT * FROM pelican_conferences WHERE Id = {id} FOR UPDATE").ToListAsync(ct);
-        var conference = conferences.SingleOrDefault();
+        var conference = await LockConference(id, ct);
         if (conference is null) return NotFound();
         if (!ConferenceRules.CanEditPapers(conference)) return Conflict("Конференция находится в архиве.");
 
@@ -126,9 +190,7 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
 
         await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         // Lock the parent before checking its status so archiving and paper writes serialize.
-        var conferences = await database.Set<ConferenceEntity>()
-            .FromSqlInterpolated($"SELECT * FROM pelican_conferences WHERE Id = {id} FOR UPDATE").ToListAsync(ct);
-        var conference = conferences.SingleOrDefault();
+        var conference = await LockConference(id, ct);
         if (conference is null) return NotFound();
         if (!ConferenceRules.CanEditPapers(conference)) return Conflict("Конференция находится в архиве.");
 
@@ -191,16 +253,32 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         {
             paper.Id, paper.IncomingNumber, paper.AuthorId, paper.AuthorName, paper.ProcessorName,
             ReceivedAt = DateTime.SpecifyKind(paper.ReceivedAt, DateTimeKind.Utc),
+            PaidAt = PaymentDate(paper),
             Details = details with { Costs = details.Costs.Where(entry => ConferencePricing.Fields.Contains(entry.Key)).ToDictionary() },
             Pricing = ConferencePricing.Calculate(details.Costs, details.Pages)
         };
     }
+
+    private async Task<ConferenceEntity?> LockConference(Guid id, CancellationToken ct)
+    {
+        var conferences = database.Set<ConferenceEntity>();
+        if (database.Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite")
+            return await conferences.SingleOrDefaultAsync(item => item.Id == id, ct);
+
+        var locked = await conferences
+            .FromSqlInterpolated($"SELECT * FROM pelican_conferences WHERE Id = {id} FOR UPDATE").ToListAsync(ct);
+        return locked.SingleOrDefault();
+    }
+
+    private static DateTime? PaymentDate(ConferencePaper paper) =>
+        paper.PaidAt is { } date ? DateTime.SpecifyKind(date, DateTimeKind.Utc) : null;
 
     private static string Initial(string? value) => string.IsNullOrWhiteSpace(value) ? "" : value.Trim()[0] + ".";
 }
 
 public sealed record ConferenceName([Required, StringLength(255)] string Name);
 public sealed record ConferenceStatus(bool Archived);
+public sealed record PaperPayment(DateTime? PaidAt);
 public sealed record PaperInput(
     [StringLength(150)] string? IncomingNumber, Guid AuthorId, [Required, MaxLength(1000)] Guid[] Coauthors,
     [Required, StringLength(500)] string Title, [StringLength(255)] string? Section, [Range(1, int.MaxValue)] int Pages,
