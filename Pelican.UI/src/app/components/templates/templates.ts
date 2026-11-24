@@ -34,7 +34,7 @@ type TableSpan = 'tableColSpan' | 'tableRowSpan';
 type ClipboardAction = 'copy' | 'cut' | 'paste';
 type EditorDropdown = 'fields' | 'table';
 type TemplateTab = 'letter' | 'document';
-type TemplateKind = 'paper-receipt' | 'payment-notification';
+type TemplateKind = 'paper-receipt' | 'payment-notification' | 'certificate';
 
 interface TemplateDraft {
   operations: Op[];
@@ -77,7 +77,12 @@ export class Templates {
   private readonly tableSizeDialog = viewChild.required<ElementRef<HTMLDialogElement>>('tableSizeDialog');
   private readonly tableSizeInput = viewChild.required<ElementRef<HTMLInputElement>>('tableSizeInput');
   protected readonly templateKind = signal<TemplateKind>('paper-receipt');
-  protected readonly hasDocument = computed(() => this.templateKind() === 'paper-receipt');
+  protected readonly hasTabs = computed(() => this.templateKind() === 'paper-receipt');
+  protected readonly templateTitle = computed(() => ({
+    'paper-receipt': 'Шаблоны уведомления о приеме доклада',
+    'payment-notification': 'Шаблон уведомления об оплате',
+    'certificate': 'Шаблон справки',
+  })[this.templateKind()]);
   private readonly endpoint = computed(() => `/conferencesApi/conferences/templates/${this.templateKind()}`);
   private editor?: PaperReceiptEditor;
   private formattingCellSelection = false;
@@ -153,7 +158,7 @@ export class Templates {
     const editor = this.editor ??= this.createEditor(dialog, toolbar, editorHost);
     this.templateKind.set(kind);
     this.error.set('');
-    this.activeTab.set('letter');
+    this.activeTab.set(kind === 'certificate' ? 'document' : 'letter');
     this.resetEditorControls();
     this.ready.set(false);
     this.busy.set(true);
@@ -162,7 +167,7 @@ export class Templates {
       const {operations, documentOperations, fields} = await firstValueFrom(this.http.get<PaperReceiptDocument>(this.endpoint()));
       this.fields.set(fields ?? []);
       this.drafts = {letter: {operations}, document: {operations: documentOperations ?? []}};
-      this.loadDraft(editor, this.drafts.letter);
+      this.loadDraft(editor, this.drafts[this.activeTab()]);
       this.ready.set(true);
     } catch {
       this.error.set('Не удалось загрузить сохранённый шаблон.');
@@ -951,7 +956,7 @@ export class Templates {
     const {letter, document} = this.drafts;
     const payload: Partial<PaperReceiptDocument> = {};
     if (letter.changed) payload.operations = letter.operations;
-    if (this.hasDocument() && document.changed) payload.documentOperations = document.operations;
+    if (document.changed) payload.documentOperations = document.operations;
     const {operations, documentOperations} = payload;
     if (!operations && !documentOperations) {
       dialog.close();

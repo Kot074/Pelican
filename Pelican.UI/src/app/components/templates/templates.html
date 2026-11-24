@@ -4,6 +4,8 @@
           (click)="openTemplate('paper-receipt', receiptDialog, receiptToolbar, receiptEditor)">Прием доклада</button>
   <button class="page-actions__button" type="button" aria-haspopup="dialog"
           (click)="openTemplate('payment-notification', receiptDialog, receiptToolbar, receiptEditor)">Уведомление об оплате</button>
+  <button class="page-actions__button" type="button" aria-haspopup="dialog"
+          (click)="openTemplate('certificate', receiptDialog, receiptToolbar, receiptEditor)">Справка</button>
 </div>
 
 <dialog #receiptDialog class="templates__dialog" aria-labelledby="receipt-title" [attr.aria-busy]="busy()"
@@ -11,8 +13,8 @@
         (close)="clearCellSelection()"
         (keydown.escape)="escapeColorPalette($event, colorPicker, colorTrigger)"
         (cancel)="busy() && $event.preventDefault()">
-  <h2 id="receipt-title">{{ hasDocument() ? 'Шаблоны уведомления о приеме доклада' : 'Шаблон уведомления об оплате' }}</h2>
-  @if (hasDocument()) {
+  <h2 id="receipt-title">{{ templateTitle() }}</h2>
+  @if (hasTabs()) {
   <div #receiptTabs class="templates__tabs" role="tablist" aria-label="Шаблоны уведомления"
        (keydown)="navigateTabs($event, receiptTabs)">
     <button type="button" id="receipt-tab-letter" role="tab" aria-controls="receipt-tab-panel"
@@ -23,8 +25,8 @@
             [disabled]="busy() || !ready()" (click)="switchTab('document')">Документ</button>
   </div>
   }
-  <div id="receipt-tab-panel" [attr.role]="hasDocument() ? 'tabpanel' : null"
-       [attr.aria-labelledby]="hasDocument() ? 'receipt-tab-' + activeTab() : null">
+  <div id="receipt-tab-panel" [attr.role]="hasTabs() ? 'tabpanel' : null"
+       [attr.aria-labelledby]="hasTabs() ? 'receipt-tab-' + activeTab() : null">
   <div class="templates__toolbar" role="group" aria-label="Форматирование текста" [hidden]="!ready()">
     <div #colorPicker class="templates__color-picker" (mousedown)="$event.preventDefault()">
       <button #colorTrigger type="button" class="templates__insert templates__color-trigger" aria-label="Цвет текста"

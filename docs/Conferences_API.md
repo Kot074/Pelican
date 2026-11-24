@@ -7,6 +7,8 @@
 | GET | `/conferencesApi/info` | Проверка запуска |
 | GET | `/conferencesApi/conferences/templates/paper-receipt` | Получение общего шаблона «Прием доклада» |
 | PUT | `/conferencesApi/conferences/templates/paper-receipt` | Сохранение общего шаблона «Прием доклада» |
+| GET | `/conferencesApi/conferences/templates/certificate` | Получение шаблона документа «Справка» |
+| PUT | `/conferencesApi/conferences/templates/certificate` | Сохранение шаблона документа «Справка» |
 | GET | `/conferencesApi/conferences/templates/payment-notification` | Получение шаблона письма об оплате |
 | PUT | `/conferencesApi/conferences/templates/payment-notification` | Сохранение шаблона письма об оплате |
 | GET | `/conferencesApi/conferences?archived=false` | Список по статусу |
@@ -38,6 +40,8 @@ GET предпросмотра возвращает операции письм�
 Обе операции с общими шаблонами требуют роли Admin. GET возвращает `operations` для сопроводительного письма, `documentOperations` для PDF в формате Quill Delta и каталог `fields` с объектами `{key, label, group}`. Пустой шаблон содержит пустой массив операций. PUT принимает один или оба массива, заменяет переданные шаблоны целиком и возвращает HTTP 204. Каждый массив операций ограничен 2 МиБ. Допустимы текстовые `insert` с атрибутами форматирования, включая атрибут `table` для ячеек, и вставки `{"paperField":"title"}` или `{"image":"data:image/png;base64,…"}` в значении `insert`. Якоря используют ключи из `fields`. Для изображений допустимы PNG, JPEG, GIF и WebP до 512 КиБ на файл.
 
 Поле `group` указывает раздел редактора: `paper` — «Доклад», `author` — «Автор», `payment` — «Оплата», `shared` — «Общие» из общего справочника.
+
+Шаблон «Справка» доступен администраторам в разделе «Шаблоны». GET возвращает `documentOperations` и каталог полей. До первого сохранения используется исходный текст с полями ФИО автора, названия конференции и темы доклада. PUT принимает `documentOperations` (до 2 МиБ) и сохраняет его отдельно, включая пустой массив при очистке. В справке доступны разрывы страниц.
 
 Шаблон уведомления об оплате доступен только роли Admin. GET возвращает `operations` (пустой массив до первого сохранения) и `fields`. PUT принимает массив `operations` размером до 2 МиБ, заменяет тело письма и возвращает HTTP 204. Операции документа и разрывы страниц отклоняются с HTTP 400.
 

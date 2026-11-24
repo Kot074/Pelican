@@ -15,6 +15,8 @@ conferences.MapGet("/templates/paper-receipt", (HttpContext context, IHttpClient
     Forward(context, clients, "/templates/paper-receipt"));
 conferences.MapPut("/templates/paper-receipt", (HttpContext context, IHttpClientFactory clients) =>
     Forward(context, clients, "/templates/paper-receipt"));
+conferences.MapMethods("/templates/certificate", ["GET", "PUT"], (HttpContext context, IHttpClientFactory clients) =>
+    Forward(context, clients, "/templates/certificate"));
 conferences.MapGet("/templates/payment-notification", (HttpContext context, IHttpClientFactory clients) =>
     Forward(context, clients, "/templates/payment-notification"));
 conferences.MapPut("/templates/payment-notification", (HttpContext context, IHttpClientFactory clients) =>

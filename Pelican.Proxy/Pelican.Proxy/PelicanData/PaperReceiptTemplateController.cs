@@ -37,6 +37,19 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         return Ok(new PaperReceiptTemplateDocument(ParseOperations(operations ?? "[]"), await LoadCatalog(cancellationToken)));
     }
 
+    [HttpGet("templates/certificate")]
+    public async Task<IActionResult> GetCertificate(CancellationToken cancellationToken)
+    {
+        if (!User.IsInRole("Admin")) return StatusCode(403);
+
+        var operations = await database.Set<PaperReceiptTemplate>().AsNoTracking()
+            .Where(template => template.Id == PaperReceiptTemplate.CertificateId)
+            .Select(template => template.DocumentOperations)
+            .SingleOrDefaultAsync(cancellationToken);
+        return Ok(new PaperReceiptTemplateDocument(ParseOperations("[]"), await LoadCatalog(cancellationToken),
+            DocumentOperations: operations is null ? DefaultCertificateTemplate.Operations : ParseOperations(operations)));
+    }
+
     private async Task<IReadOnlyList<PaperReceiptField>> LoadCatalog(CancellationToken cancellationToken)
     {
         var shared = await database.Set<SharedTemplateField>().AsNoTracking().OrderBy(f => f.Label).ToListAsync(cancellationToken);
@@ -55,6 +68,11 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
     public Task<IActionResult> SavePaymentNotification(PaperReceiptTemplateDocument document, CancellationToken cancellationToken) =>
         SaveTemplate(document, PaperReceiptTemplate.PaymentNotificationId, cancellationToken);
 
+    [HttpPut("templates/certificate")]
+    [RequestSizeLimit(TemplateSizeLimit + 1024)]
+    public Task<IActionResult> SaveCertificate(PaperReceiptTemplateDocument document, CancellationToken cancellationToken) =>
+        SaveTemplate(document, PaperReceiptTemplate.CertificateId, cancellationToken);
+
     private async Task<IActionResult> SaveTemplate(PaperReceiptTemplateDocument document, int templateId,
         CancellationToken cancellationToken)
     {
@@ -63,6 +81,8 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         var pdf = document.DocumentOperations;
         if (templateId == PaperReceiptTemplate.PaymentNotificationId && pdf is not null)
             return BadRequest("Шаблон уведомления об оплате содержит только письмо.");
+        if (templateId == PaperReceiptTemplate.CertificateId && letter.ValueKind != JsonValueKind.Undefined)
+            return BadRequest("Шаблон справки содержит только документ.");
         if ((letter.ValueKind == JsonValueKind.Undefined && pdf is null) ||
             (letter.ValueKind != JsonValueKind.Undefined && !IsValidTemplate(letter, allowPageBreaks: false)) ||
             (pdf is { } operations && !IsValidTemplate(operations, allowPageBreaks: true)))
@@ -80,7 +100,7 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
             .FindAsync([templateId], cancellationToken);
         if (template is null)
         {
-            if (templateId != PaperReceiptTemplate.PaymentNotificationId) return NotFound();
+            if (templateId == PaperReceiptTemplate.SharedId) return NotFound();
             template = new PaperReceiptTemplate { Id = templateId };
             database.Add(template);
         }

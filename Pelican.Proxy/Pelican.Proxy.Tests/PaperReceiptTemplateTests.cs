@@ -16,6 +16,53 @@ public sealed class PaperReceiptTemplateTests
     private const string Pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR5sAAAAASUVORK5CYII=";
 
     [Fact]
+    public async Task CertificateStoresOnlyTheDocumentAndProtectsReferencedSharedFields()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<PelicanDataDbContext>().UseSqlite(connection).Options;
+        await using var database = new PelicanDataDbContext(options);
+        await database.Database.EnsureCreatedAsync();
+        var ct = CancellationToken.None;
+        var admin = Controller(database, "Admin");
+        var user = Controller(database, "User");
+        var directory = new SharedTemplateFieldsController(database) { ControllerContext = admin.ControllerContext };
+        var field = Assert.IsType<SharedTemplateField>(
+            Assert.IsType<OkObjectResult>(await directory.Create(new("Отдел", "Редакция"), ct)).Value);
+        var empty = JsonSerializer.Deserialize<JsonElement>("[]");
+
+        Assert.Equal(403, Assert.IsType<StatusCodeResult>(await user.GetCertificate(ct)).StatusCode);
+        Assert.Equal(403, Assert.IsType<StatusCodeResult>(await user.SaveCertificate(new(DocumentOperations: empty), ct)).StatusCode);
+        var initial = Assert.IsType<PaperReceiptTemplateDocument>(
+            Assert.IsType<OkObjectResult>(await admin.GetCertificate(ct)).Value);
+        var original = Assert.IsType<JsonElement>(initial.DocumentOperations);
+        foreach (var key in new[] { "author", "conference", "title" })
+            Assert.True(PaperReceiptContent.UsesField(original, key));
+        Assert.IsType<NoContentResult>(await admin.SaveCertificate(new(DocumentOperations: original), ct));
+        Assert.IsType<BadRequestObjectResult>(await admin.SaveCertificate(new(empty), ct));
+
+        var document = JsonSerializer.SerializeToElement(new object[]
+        {
+            new { insert = new { paperField = field.Key } },
+            new { insert = new { pageBreak = true } }
+        });
+        Assert.IsType<NoContentResult>(await admin.SaveCertificate(new(DocumentOperations: document), ct));
+        var saved = Assert.IsType<PaperReceiptTemplateDocument>(
+            Assert.IsType<OkObjectResult>(await admin.GetCertificate(ct)).Value);
+        Assert.True(JsonElement.DeepEquals(document, saved.DocumentOperations!.Value));
+        var receipt = Assert.IsType<PaperReceiptTemplateDocument>(Assert.IsType<OkObjectResult>(await admin.Get(ct)).Value);
+        Assert.Equal(0, receipt.DocumentOperations!.Value.GetArrayLength());
+        Assert.IsType<ConflictObjectResult>(await directory.Delete(field.Id, ct));
+
+        Assert.IsType<NoContentResult>(await admin.SaveCertificate(new(DocumentOperations: empty), ct));
+        var cleared = Assert.IsType<PaperReceiptTemplateDocument>(
+            Assert.IsType<OkObjectResult>(await admin.GetCertificate(ct)).Value);
+        Assert.Equal(0, cleared.DocumentOperations!.Value.GetArrayLength());
+        Assert.IsType<NoContentResult>(await directory.Delete(field.Id, ct));
+    }
+
+
+    [Fact]
     public async Task PaymentNotificationStoresOnlyTheLetterAndProtectsReferencedSharedFields()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
