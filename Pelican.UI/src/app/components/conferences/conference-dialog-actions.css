@@ -44,6 +44,18 @@
 .conferences__paper-actions { margin-block: .5rem; }
 .conferences__paper-heading-meta { justify-content: end; }
 
+.conferences__paper-heading:has(.conferences__paid) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+}
+
+@media (max-width: 480px) {
+  .conferences__paper-heading:has(.conferences__paid) .conferences__paper-heading-meta {
+    grid-column: 1 / -1;
+  }
+}
+
 .conferences__paid {
   display: inline-flex;
   gap: .4rem;

@@ -261,6 +261,37 @@ describe('Conferences', () => {
     expect(incomingNumbers(host)).toEqual(['2/10']);
   });
 
+  it('shows the payment badge in the heading and gives the refund button the primary style', async () => {
+    const paper = {...papers[0], paidAt: null, pricing: {pageCost: 0, total: 0},
+      details: {...papers[0].details, costs: {}, coauthors: [], pages: 2}};
+    const {fixture, host} = await openPapers([paper]);
+    const dialog = host.querySelector<HTMLDialogElement>('dialog.conferences__dialog')!;
+    dialog.showModal = vi.fn(() => { dialog.open = true; });
+    buttonIn(host, paper.details.title).click();
+    fixture.detectChanges();
+    const heading = dialog.querySelector('header')!;
+    const actions = dialog.querySelector('[aria-label="Действия с докладом"]')!;
+    const url = endpoint + '/conference/papers/10/payment';
+
+    const markPaid = buttonIn(actions, 'Оплачено');
+    expect(markPaid.classList.contains('conferences__button--primary')).toBe(false);
+    markPaid.click();
+    http.expectOne({method: 'POST', url}).flush({paidAt: '2026-11-23T22:00:00Z'});
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(heading.querySelector('.conferences__paid time')?.textContent).toBe('24.11.2026');
+    const refund = buttonIn(actions, 'Возврат');
+    expect(refund.classList.contains('conferences__button--primary')).toBe(true);
+    refund.click();
+    http.expectOne({method: 'DELETE', url}).flush({paidAt: null});
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(heading.querySelector('.conferences__paid')).toBeNull();
+    expect(buttonIn(actions, 'Оплачено')).toBeTruthy();
+  });
+
   it('previews the saved receipt and sends its revision after confirmation', async () => {
     const paper = {
       ...papers[0], authorId: 'author', pricing: {pageCost: 0, total: 0},
@@ -280,7 +311,7 @@ describe('Conferences', () => {
     expect(heading.nextElementSibling).toBe(actions);
     expect(buttonIn(heading, 'Сохранить доклад')).toBeTruthy();
     expect(buttonIn(heading, 'Удалить доклад')).toBeTruthy();
-    expect(Array.from(actions.querySelectorAll('button'), button => button.textContent.trim())).toEqual(['Уведомить']);
+    expect(Array.from(actions.querySelectorAll('button'), button => button.textContent.trim())).toEqual(['Уведомить', 'Оплачено']);
     buttonIn(actions, 'Уведомить').click();
     const url = endpoint + '/conference/papers/10/receipt';
     const revision = 'A'.repeat(64);

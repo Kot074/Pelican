@@ -126,8 +126,11 @@
       @let missingNumber = !form.incomingNumber.trim();
       @let missingTitle = !form.title.trim();
       @let saveBlocked = busy() || paperForm.invalid || missingNumber || missingTitle || !form.authorId;
-      <header class="conferences__picker-title">
+      <header class="conferences__picker-title conferences__paper-heading">
         <h2 id="conference-paper-title">{{ form.id ? 'Доклад' : 'Новый доклад' }}</h2>
+        @if (form.paidAt; as paidAt) {
+          <span class="conferences__paid" role="status">Оплачено <time [attr.datetime]="paidAt">{{ paymentDate(paidAt) }}</time></span>
+        }
         <div class="conferences__paper-heading-meta">
           <span class="conferences__panel">Обработал: {{ form.processorName }}</span>
           @if (canWrite() && !item.archived) {
@@ -155,10 +158,8 @@
                   (click)="receiptPreview.open(item.id, paperId)">Уведомить</button>
           @if (canWrite() && !item.archived) {
             <button class="conferences__button" type="button" [disabled]="busy()"
+                    [class.conferences__button--primary]="!!form.paidAt"
                     (click)="changePayment(item.id, paperId, !form.paidAt)">{{ form.paidAt ? 'Возврат' : 'Оплачено' }}</button>
-          }
-          @if (form.paidAt; as paidAt) {
-            <span class="conferences__paid" role="status">Оплачено <time [attr.datetime]="paidAt">{{ paymentDate(paidAt) }}</time></span>
           }
         </div>
       }
