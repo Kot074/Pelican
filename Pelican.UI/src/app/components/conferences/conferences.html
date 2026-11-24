@@ -18,7 +18,7 @@
       </label>
     }
   </header>
-  @if (busy()) { <span class="conferences__spinner" role="status" aria-label="Выполняется операция"></span> }
+  @if (busy() && !paymentPending()) { <span class="conferences__spinner" role="status" aria-label="Выполняется операция"></span> }
   @if (!conferenceId) {
     <div class="conferences__actions conferences__list-controls">
       <input class="conferences__list-search" type="search" placeholder="Поиск конференций"
@@ -157,13 +157,21 @@
           <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy()"
                   (click)="receiptPreview.open(item.id, paperId)">Уведомить</button>
           @if (canWrite() && !item.archived) {
-            <button class="conferences__button" type="button" [disabled]="busy()"
+            @let paymentLabel = form.paidAt ? 'Возврат' : 'Оплачено';
+            <button class="conferences__button conferences__button--payment" type="button" [disabled]="busy()"
                     [class.conferences__button--primary]="!!form.paidAt"
-                    (click)="changePayment(item.id, paperId, !form.paidAt)">{{ form.paidAt ? 'Возврат' : 'Оплачено' }}</button>
+                    [attr.aria-busy]="paymentPending()" [attr.aria-label]="paymentLabel"
+                    [attr.aria-haspopup]="form.paidAt ? 'dialog' : null"
+                    (click)="changePayment(item.id, paperId, !form.paidAt)">
+              <span class="conferences__payment-label">{{ paymentLabel }}</span>
+              @if (paymentPending()) {
+                <span class="conferences__spinner conferences__spinner--payment" aria-hidden="true"></span>
+              }
+            </button>
           }
         </div>
       }
-      @if (busy()) { <span class="conferences__spinner" role="status" aria-label="Выполняется операция"></span> }
+      @if (busy() && !paymentPending()) { <span class="conferences__spinner" role="status" aria-label="Выполняется операция"></span> }
       <form id="conference-paper-form" class="conferences__paper-form" #paperForm="ngForm"
             (ngSubmit)="!saveBlocked && save(editor, form, item)">
         <fieldset class="conferences__group conferences__paper-registration" [disabled]="busy() || !canWrite() || item.archived">

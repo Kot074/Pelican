@@ -65,6 +65,7 @@ export class Conferences {
   private readonly clientEndpoint = '/consumersApi/consumers';
   protected readonly canWrite = computed(() => this.user()?.role === 'Admin');
   protected readonly busy = signal(false);
+  protected readonly paymentPending = signal(false);
   protected readonly operationFailed = signal(false);
   protected readonly archived = signal(false);
   protected readonly conferences = signal<Conference[]>([]);
@@ -272,8 +273,13 @@ export class Conferences {
     return this.datePipe.transform(value, 'dd.MM.yyyy', '+0300') ?? '';
   }
 
-  protected changePayment(conferenceId: string, paperId: string, paid: boolean): Promise<void> {
-    return this.run(async () => {
+  protected async changePayment(conferenceId: string, paperId: string, paid: boolean): Promise<void> {
+    if (this.busy()) return;
+    if (!paid && !await this.confirmation.open('Снять отметку об оплате доклада?', {
+      confirmText: 'Возврат', confirmVariant: 'primary',
+    })) return;
+
+    await this.run(async () => {
       const path = `${this.endpoint}/${conferenceId}/papers/${paperId}/payment`;
       const {paidAt} = await firstValueFrom(paid
         ? this.http.post<Pick<Paper, 'paidAt'>>(path, null)
@@ -281,7 +287,7 @@ export class Conferences {
       this.papers.update(papers => papers.map(paper => paper.id === paperId ? {...paper, paidAt} : paper));
       this.draft.update(draft => draft?.id === paperId ? {...draft, paidAt} : draft);
       this.toast.success(paidAt ? 'Оплата отмечена' : 'Отметка об оплате снята');
-    });
+    }, 'payment');
   }
 
   protected openClientPicker(dialog: HTMLDialogElement, participant: 'author' | 'coauthor'): void {
@@ -385,9 +391,10 @@ export class Conferences {
     });
   }
 
-  private async run(action: () => Promise<void>): Promise<void> {
+  private async run(action: () => Promise<void>, indicator: 'default' | 'payment' = 'default'): Promise<void> {
     if (this.busy()) return;
     this.operationFailed.set(false);
+    this.paymentPending.set(indicator === 'payment');
     this.busy.set(true);
     try {
       await action();
@@ -396,6 +403,7 @@ export class Conferences {
       this.toast.error(error instanceof HttpErrorResponse && typeof error.error === 'string' && error.error
         ? error.error : 'Не удалось выполнить операцию. Проверьте данные и повторите попытку.');
     } finally {
+      this.paymentPending.set(false);
       this.busy.set(false);
     }
   }

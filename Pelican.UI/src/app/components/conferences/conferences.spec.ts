@@ -261,7 +261,7 @@ describe('Conferences', () => {
     expect(incomingNumbers(host)).toEqual(['2/10']);
   });
 
-  it('shows the payment badge in the heading and gives the refund button the primary style', async () => {
+  it('shows payment progress inside the button and only clears payment after confirmation', async () => {
     const paper = {...papers[0], paidAt: null, pricing: {pageCost: 0, total: 0},
       details: {...papers[0].details, costs: {}, coauthors: [], pages: 2}};
     const {fixture, host} = await openPapers([paper]);
@@ -272,19 +272,41 @@ describe('Conferences', () => {
     const heading = dialog.querySelector('header')!;
     const actions = dialog.querySelector('[aria-label="Действия с докладом"]')!;
     const url = endpoint + '/conference/papers/10/payment';
+    const confirm = TestBed.inject(ConfirmService);
 
     const markPaid = buttonIn(actions, 'Оплачено');
     expect(markPaid.classList.contains('conferences__button--primary')).toBe(false);
     markPaid.click();
-    http.expectOne({method: 'POST', url}).flush({paidAt: '2026-11-23T22:00:00Z'});
+    const payment = http.expectOne({method: 'POST', url});
+    fixture.detectChanges();
+    expect(markPaid.disabled).toBe(true);
+    expect(markPaid.getAttribute('aria-busy')).toBe('true');
+    expect(markPaid.querySelector('.conferences__spinner--payment')).not.toBeNull();
+    expect(host.querySelector('.conferences__spinner[aria-label="Выполняется операция"]')).toBeNull();
+    payment.flush({paidAt: '2026-11-23T22:00:00Z'});
+    await Promise.resolve();
     await fixture.whenStable();
     fixture.detectChanges();
 
     expect(heading.querySelector('.conferences__paid time')?.textContent).toBe('24.11.2026');
     const refund = buttonIn(actions, 'Возврат');
     expect(refund.classList.contains('conferences__button--primary')).toBe(true);
+    expect(refund.disabled).toBe(false);
     refund.click();
-    http.expectOne({method: 'DELETE', url}).flush({paidAt: null});
+    expect(confirm.getConfirmData()()?.message).toBe('Снять отметку об оплате доклада?');
+    http.expectNone({method: 'DELETE', url});
+    confirm.onCancel();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(heading.querySelector('.conferences__paid')).not.toBeNull();
+
+    refund.click();
+    confirm.onConfirm();
+    await fixture.whenStable();
+    const cancellation = http.expectOne({method: 'DELETE', url});
+    fixture.detectChanges();
+    expect(refund.querySelector('.conferences__spinner--payment')).not.toBeNull();
+    cancellation.flush({paidAt: null});
     await fixture.whenStable();
     fixture.detectChanges();
 
