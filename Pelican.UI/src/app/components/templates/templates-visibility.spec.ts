@@ -23,6 +23,7 @@ it('adds and removes visibility on selected text without changing its formats', 
     fields: [
       {key: 'title', label: 'Название доклада', group: 'paper'},
       {key: 'author', label: 'Автор', group: 'author'},
+      {key: 'pages', label: 'Количество страниц', group: 'paper', valueType: 'number'},
       {key: 'receivedAt', label: 'Дата приёма', group: 'paper', valueType: 'date'},
       {key: 'noPrintedCopy', label: 'Печатный вариант не требуется', group: 'paper',
         valueType: 'checkbox', options: ['Да', 'Нет']},
@@ -64,9 +65,22 @@ it('adds and removes visibility on selected text without changing its formats', 
     fixture.detectChanges();
   }
 
+  const operators = () => Array.from(operator.options, option => option.value);
   chooseField('Дата');
   expect(form.querySelector<HTMLInputElement>('[name="value-0"]')?.type).toBe('date');
+  expect(operators()).toContain('greater');
+  expect(operators()).toContain('less');
+  chooseField('Количество');
+  expect(form.querySelector<HTMLInputElement>('[name="value-0"]')?.type).toBe('number');
+  expect(operators()).toContain('greater');
+  expect(operators()).toContain('less');
+  operator.value = 'greater';
+  operator.dispatchEvent(new Event('change'));
+  fixture.detectChanges();
   chooseField('Печатный');
+  expect(operators()).not.toContain('greater');
+  expect(operators()).not.toContain('less');
+  expect(operator.value).toBe('equals');
   const options = form.querySelectorAll<HTMLOptionElement>('select[name="value-0"] option');
   expect(Array.from(options, option => option.value)).toEqual(['', 'Да', 'Нет']);
   chooseField('ДОКЛАДА');

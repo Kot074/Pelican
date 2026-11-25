@@ -278,9 +278,14 @@
                                      [panelId]="'condition-dynamic-fields-' + index" [fields]="fields()" [selected]="field"
                                      [floating]="true"
                                      (picked)="selectConditionField(index, $event)" />
+          @let type = conditionFieldsByKey().get(field)?.valueType;
           <select #operator class="templates__insert" [name]="'operator-' + index" aria-label="Проверка" (change)="operator.value">
             <option value="equals" [selected]="!check || check.operator === 'equals'">Равно</option>
             <option value="notEquals" [selected]="check?.operator === 'notEquals'">Не равно</option>
+            @if (type === 'number' || type === 'date') {
+              <option value="greater" [selected]="check?.operator === 'greater'">Больше</option>
+              <option value="less" [selected]="check?.operator === 'less'">Меньше</option>
+            }
             <option value="filled" [selected]="check?.operator === 'filled'">Не пусто</option>
             <option value="empty" [selected]="check?.operator === 'empty'">Пусто</option>
           </select>

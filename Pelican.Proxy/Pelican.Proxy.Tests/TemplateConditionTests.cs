@@ -93,4 +93,32 @@ public sealed class TemplateConditionTests
         Assert.False(new TemplateCheck(field, "notEquals", expected).Matches(fields));
         Assert.False(new TemplateCheck(field, "equals", "n/a").Matches(fields));
     }
+
+    [Theory]
+    [InlineData("total", "10,25", "2.5", "greater", true)]
+    [InlineData("total", "-2,5", "2", "less", true)]
+    [InlineData("total", "10,00", "1e1", "greater", false)]
+    [InlineData("total", "10,00", "10", "less", false)]
+    [InlineData("total", "", "10", "less", false)]
+    [InlineData("certificateDate", "25 ноября 2026 года", "2026-11-24", "greater", true)]
+    [InlineData("receivedAt", "01.02.2026", "2026-11-24", "less", true)]
+    [InlineData("receivedAt", "24.11.2026", "2026-11-24", "less", false)]
+    [InlineData("receivedAt", "", "2026-11-24", "greater", false)]
+    public void OrdersNumbersAndDatesStrictly(string field, string current, string expected, string operation, bool matches)
+    {
+        var check = new TemplateCheck(field, operation, expected);
+        Assert.True(check.IsValid(_ => true));
+        Assert.Equal(matches, check.Matches(new Dictionary<string, string> { [field] = current }));
+    }
+
+    [Theory]
+    [InlineData("title", "10")]
+    [InlineData("noPrintedCopy", "1")]
+    [InlineData("paidAt", "2026-02-31")]
+    [InlineData("total", "")]
+    public void RejectsUnsupportedOrdering(string field, string expected)
+    {
+        Assert.False(new TemplateCheck(field, "greater", expected).IsValid(_ => true));
+        Assert.False(new TemplateCheck(field, "less", expected).IsValid(_ => true));
+    }
 }

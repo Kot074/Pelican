@@ -281,7 +281,7 @@ export class Templates {
     const type = field?.valueType ?? 'text';
     const sameField = check?.field === key;
     const value = sameField ? check.value : '';
-    const wasComparison = sameField && (check.operator === 'equals' || check.operator === 'notEquals');
+    const wasComparison = sameField && check.operator !== 'empty' && check.operator !== 'filled';
     if (field?.options?.length) {
       return wasComparison && !field.options.includes(value)
         ? {type: 'text', value}
@@ -296,7 +296,7 @@ export class Templates {
     if (!value) return value;
     if (type === 'number') {
       const number = value.replace(',', '.').trim();
-      return /^[+-]?\d+(?:\.\d+)?$/.test(number) ? number.replace(/^\+/, '') : null;
+      return /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/i.test(number) ? number.replace(/^\+/, '') : null;
     }
     if (type === 'time') return /^\d{2}:\d{2}(?::\d{2})?$/.test(value) ? value : null;
     if (type !== 'date' && type !== 'month') return value;

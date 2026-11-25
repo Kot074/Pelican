@@ -29,10 +29,18 @@ internal sealed record TemplateCheck(string Field, string Operator, string Value
         }
     }
 
-    internal bool IsValid(Func<string, bool> knownField) =>
-        Field is { Length: > 0 } && knownField(Field) &&
-        Operator is "equals" or "notEquals" or "filled" or "empty" &&
-        Value is { Length: <= 2000 } && !Value.Contains('\r') && !Value.Contains('\n');
+    internal bool IsValid(Func<string, bool> knownField)
+    {
+        if (Field is not { Length: > 0 } || !knownField(Field) ||
+            Value is not { Length: <= 2000 } || Value.Contains('\r') || Value.Contains('\n')) return false;
+
+        return Operator switch
+        {
+            "equals" or "notEquals" or "filled" or "empty" => true,
+            "greater" or "less" => CompareOrdered(ValueTypes.GetValueOrDefault(Field, "text"), Value.Trim(), Value.Trim()) == 0,
+            _ => false
+        };
+    }
 
     internal bool Matches(IReadOnlyDictionary<string, string> fields)
     {
@@ -43,6 +51,8 @@ internal sealed record TemplateCheck(string Field, string Operator, string Value
         {
             "equals" => Equal(type, value, Value.Trim()),
             "notEquals" => !Equal(type, value, Value.Trim()),
+            "greater" => CompareOrdered(type, value, Value.Trim()) > 0,
+            "less" => CompareOrdered(type, value, Value.Trim()) < 0,
             "filled" => filled,
             "empty" => !filled,
             _ => false
@@ -54,17 +64,23 @@ internal sealed record TemplateCheck(string Field, string Operator, string Value
         if (string.Equals(current, expected, StringComparison.OrdinalIgnoreCase)) return true;
         return type switch
         {
-            "date" => TryDate(current, out var currentDate) && TryDate(expected, out var expectedDate) &&
-                currentDate == expectedDate,
+            "date" or "number" => CompareOrdered(type, current, expected) == 0,
             "month" => TryMonth(current, out var currentMonth) && TryMonth(expected, out var expectedMonth) &&
                 currentMonth == expectedMonth,
             "time" => TryTime(current, out var currentTime) && TryTime(expected, out var expectedTime) &&
                 currentTime == expectedTime,
-            "number" => TryNumber(current, out var currentNumber) && TryNumber(expected, out var expectedNumber) &&
-                currentNumber == expectedNumber,
             _ => false
         };
     }
+
+    private static int? CompareOrdered(string type, string current, string expected) => type switch
+    {
+        "date" when TryDate(current, out var date) && TryDate(expected, out var expectedDate) =>
+            date.CompareTo(expectedDate),
+        "number" when TryNumber(current, out var number) && TryNumber(expected, out var expectedNumber) =>
+            number.CompareTo(expectedNumber),
+        _ => null
+    };
 
     private static bool TryDate(string value, out DateOnly date) =>
         DateOnly.TryParseExact(value, ["yyyy-MM-dd", "dd.MM.yyyy", "d MMMM yyyy 'года'"],
@@ -78,6 +94,6 @@ internal sealed record TemplateCheck(string Field, string Operator, string Value
         TimeOnly.TryParseExact(value, ["HH:mm", "HH:mm:ss"], CultureInfo.InvariantCulture, DateTimeStyles.None, out time);
 
     private static bool TryNumber(string value, out decimal number) =>
-        decimal.TryParse(value.Replace(',', '.'), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint,
+        decimal.TryParse(value.Replace(',', '.'), NumberStyles.AllowLeadingSign | NumberStyles.AllowDecimalPoint | NumberStyles.AllowExponent,
             CultureInfo.InvariantCulture, out number);
 }
