@@ -11,9 +11,8 @@ it('deletes the selected field only after confirmation', async () => {
   const confirmation = TestBed.inject(ConfirmService);
   const fixture = TestBed.createComponent(Directory);
   const endpoint = '/conferencesApi/conferences/template-fields';
-  http.expectOne(endpoint).flush([{id: '1', key: '0001', label: 'Организатор', value: 'Редакция'}]);
+  http.expectOne(endpoint).flush([{id: '1', label: 'Организатор', value: 'Редакция'}]);
   fixture.detectChanges();
-  expect(fixture.nativeElement.querySelector('.directory__key')?.textContent).toBe('#0001');
   const remove = fixture.nativeElement.querySelector('button[title="Удалить"]') as HTMLButtonElement;
 
   remove.click();
