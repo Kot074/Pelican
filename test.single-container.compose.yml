@@ -27,10 +27,12 @@ services:
       - FtpService__RootPath=/
       - ASPNETCORE_URLS=http://+:7400
       - NGINX_PORT=80
+      - PELICAN_PDF_FONTS_DIR=/app/pdf-fonts
     ports:
       - "0.0.0.0:7470:80"
     volumes:
       - pelican-all-in-one-logs:/var/log/pelican
+      - pelican-pdf-fonts:/app/pdf-fonts:ro
     restart: unless-stopped
     healthcheck:
       test:
@@ -44,3 +46,5 @@ services:
 volumes:
   pelican-all-in-one-logs:
     name: pelican-test-all-in-one-logs
+  pelican-pdf-fonts:
+    name: pelican-test-pdf-fonts

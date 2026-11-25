@@ -283,8 +283,11 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
                 text.Font.Underline = Underline.Single;
             text.Font.Name = Attribute(run.Attributes, "font") switch
             {
-                "georgia" or "times" => "Liberation Serif",
-                "courier" => "Liberation Mono",
+                "arial" => "Arial",
+                "georgia" => "Georgia",
+                "times" => "Times New Roman",
+                "verdana" => "Verdana",
+                "courier" => "Courier New",
                 _ => "Liberation Sans"
             };
             if (Attribute(run.Attributes, "size") is { } size && size.EndsWith("pt", StringComparison.Ordinal) &&
@@ -347,39 +350,46 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
 
     private sealed class ReceiptFonts : IFontResolver
     {
+        private static readonly IReadOnlyDictionary<string, string[]> Files =
+            new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Arial"] = ["arial.ttf", "arialbd.ttf", "ariali.ttf", "arialbi.ttf"],
+                ["Georgia"] = ["georgia.ttf", "georgiab.ttf", "georgiai.ttf", "georgiaz.ttf"],
+                ["Times New Roman"] = ["times.ttf", "timesbd.ttf", "timesi.ttf", "timesbi.ttf"],
+                ["Verdana"] = ["verdana.ttf", "verdanab.ttf", "verdanai.ttf", "verdanaz.ttf"],
+                ["Courier New"] = ["cour.ttf", "courbd.ttf", "couri.ttf", "courbi.ttf"]
+            };
+
         public FontResolverInfo ResolveTypeface(string familyName, bool bold, bool italic)
         {
-            var family = familyName.ToUpperInvariant() switch
-            {
-                "LIBERATION SERIF" => "Serif",
-                "LIBERATION MONO" => "Mono",
-                _ => "Sans"
-            };
-            var style = (bold, italic) switch
-            {
-                (true, true) => "BoldItalic",
-                (true, false) => "Bold",
-                (false, true) => "Italic",
-                _ => "Regular"
-            };
-            return new FontResolverInfo(family + "-" + style);
+            var style = (bold ? 1 : 0) + (italic ? 2 : 0);
+            if (Files.TryGetValue(familyName, out var faces))
+                return new FontResolverInfo(faces[style]);
+
+            if (OperatingSystem.IsWindows())
+                return new FontResolverInfo(Files["Arial"][style]);
+
+            var suffix = style switch { 1 => "Bold", 2 => "Italic", 3 => "BoldItalic", _ => "Regular" };
+            return new FontResolverInfo($"LiberationSans-{suffix}.ttf");
         }
 
         public byte[] GetFont(string faceName)
         {
-            if (!OperatingSystem.IsWindows())
+            if (faceName.StartsWith("LiberationSans-", StringComparison.Ordinal))
             {
-                var file = "Liberation" + faceName + ".ttf";
-                var path = Path.Combine("/usr/share/fonts/truetype/liberation2", file);
+                var path = Path.Combine("/usr/share/fonts/truetype/liberation2", faceName);
                 return File.ReadAllBytes(File.Exists(path)
                     ? path
-                    : Path.Combine("/usr/share/fonts/truetype/liberation", file));
+                    : Path.Combine("/usr/share/fonts/truetype/liberation", faceName));
             }
 
-            var pieces = faceName.Split('-');
-            var family = pieces[0] switch { "Serif" => "times", "Mono" => "cour", _ => "arial" };
-            var suffix = pieces[1] switch { "BoldItalic" => "bi", "Bold" => "b", "Italic" => "i", _ => "" };
-            return File.ReadAllBytes(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), family + suffix + ".ttf"));
+            var location = Environment.GetEnvironmentVariable("PELICAN_PDF_FONTS_DIR");
+            if (string.IsNullOrWhiteSpace(location))
+                location = OperatingSystem.IsWindows()
+                    ? Environment.GetFolderPath(Environment.SpecialFolder.Fonts)
+                    : "/usr/share/fonts/truetype/msttcorefonts";
+
+            return File.ReadAllBytes(Path.Combine(location, faceName));
         }
     }
 }

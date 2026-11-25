@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Pelican.Proxy.PelicanData;
 using Xunit;
 
@@ -99,5 +100,40 @@ public sealed class CertificateContentTests
         var receipt = PaperReceiptPdf.CreateDocument(operations);
         Assert.Equal(16, receipt.Sections[0].PageSetup.LeftMargin.Millimeter, 6);
         Assert.Equal(16, receipt.Sections[0].PageSetup.RightMargin.Millimeter, 6);
+    }
+
+    [Theory]
+    [InlineData("arial", "Arial")]
+    [InlineData("georgia", "Georgia")]
+    [InlineData("times", "Times New Roman")]
+    [InlineData("verdana", "Verdana")]
+    [InlineData("courier", "Courier New")]
+    public async Task EmbedsEachOriginalTypeface(string font, string fontName)
+    {
+        if (!OperatingSystem.IsWindows() && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("PELICAN_PDF_FONTS_DIR")))
+            return;
+
+        var styles = new (bool Bold, bool Italic)[] { (false, false), (true, false), (false, true), (true, true) };
+        var operations = JsonSerializer.SerializeToElement(styles.Select(style =>
+            new { insert = "Справка\n", attributes = new { font, bold = style.Bold, italic = style.Italic } }));
+        var generator = new PaperReceiptPdf(Microsoft.Extensions.Logging.Abstractions.NullLogger<PaperReceiptPdf>.Instance);
+        using var stream = new MemoryStream(await generator.CreateAsync(operations, CancellationToken.None));
+        using var pdf = PdfSharp.Pdf.IO.PdfReader.Open(stream);
+        var fontResources = pdf.Pages[0].Elements.GetDictionary("/Resources")!.Elements.GetDictionary("/Font")!;
+        var embeddedNames = new HashSet<string>();
+        var observedNames = new List<string>();
+        foreach (var key in fontResources.Elements.Keys)
+        {
+            var resource = fontResources.Elements.GetDictionary(key)!;
+            var name = resource.Elements.GetName("/BaseFont").Split('+').Last().TrimStart('/');
+            observedNames.Add(name);
+            if (!name.StartsWith(fontName, StringComparison.Ordinal)) continue;
+
+            var descendant = resource.Elements.GetArray("/DescendantFonts")!.Elements.GetDictionary(0)!;
+            var descriptor = descendant.Elements.GetDictionary("/FontDescriptor")!;
+            Assert.NotNull(descriptor.Elements.GetDictionary("/FontFile2"));
+            embeddedNames.Add(name);
+        }
+        Assert.True(embeddedNames.Count == 4, string.Join(", ", observedNames));
     }
 }
