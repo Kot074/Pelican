@@ -19,6 +19,7 @@ internal static class PaperReceiptFields
     private static readonly (PaperReceiptField Field, Func<Values, string> Read)[] Definitions =
     [
         (new("conference", "Конференция", Paper), value => value.Conference),
+        (new("currentDate", "Текущая дата", Shared, "date"), _ => Date(MoscowTime(DateTime.UtcNow))),
         (new("incomingNumber", "Входящий номер", Paper), value => value.Paper.IncomingNumber),
         (new("title", "Название доклада", Paper), value => value.Details.Title),
         (new("section", "Секция", Paper), value => value.Details.Section ?? ""),

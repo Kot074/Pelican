@@ -447,6 +447,8 @@ public sealed class PaperReceiptTemplateTests
         Assert.Contains(reloaded.Fields!, field => field.Key == "authorShort" && field.Label == "Автор (инициалы)" && field.Group == "author");
         Assert.Contains(reloaded.Fields!, field => field.Key == "totalRubles" && field.Label == "Общая сумма" && field.Group == "payment");
         Assert.Contains(reloaded.Fields!, field => field.Key == "registrationTime" && field.Label == "Время регистрации заявки" && field.Group == "paper");
+        Assert.Contains(reloaded.Fields!, field => field is
+            { Key: "currentDate", Label: "Текущая дата", Group: "shared", ValueType: "date" });
         Assert.True(JsonElement.DeepEquals(operations, reloaded.Operations));
         Assert.True(JsonElement.DeepEquals(pdfOperations, reloaded.DocumentOperations!.Value));
 
@@ -509,6 +511,19 @@ public sealed class PaperReceiptTemplateTests
         await database.SaveChangesAsync();
         Assert.IsType<ConflictObjectResult>(await editor.Send(conference.Id, paper.Id, send, smtp, renderer, ct));
         Assert.Null(smtp.Body);
+
+        var dateOperations = JsonSerializer.Deserialize<JsonElement>("""
+            [{"insert":{"paperField":"currentDate"}},{"insert":"\n"}]
+            """);
+        Assert.IsType<NoContentResult>(await editor.Save(new(dateOperations, DocumentOperations: dateOperations), ct));
+        var moscow = TimeZoneInfo.FindSystemTimeZoneById("Europe/Moscow");
+        var before = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, moscow);
+        var dated = Assert.IsType<PaperReceiptTemplateDocument>(
+            Assert.IsType<OkObjectResult>(await viewer.Generate(conference.Id, paper.Id, ct)).Value);
+        var after = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, moscow);
+        var currentDate = dated.Operations[0].GetProperty("insert").GetString();
+        Assert.Contains(currentDate, new[] { before.ToString("dd.MM.yyyy"), after.ToString("dd.MM.yyyy") });
+        Assert.Equal(currentDate, dated.DocumentOperations!.Value[0].GetProperty("insert").GetString());
     }
 
     [Fact]
