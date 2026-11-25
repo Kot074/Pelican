@@ -6,7 +6,13 @@
 }
 .templates__condition::backdrop { background: rgb(18 28 38 / 58%); }
 .templates__condition form, .templates__condition label:not([hidden]) { display: grid; gap: .65rem; }
-.templates__condition input { min-width: 0; }
+.templates__condition input, .templates__condition select { min-width: 0; }
+.templates__condition-check {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  gap: .45rem;
+}
+.templates__condition .templates__condition-paragraph { display: flex; align-items: center; }
 .templates__condition fieldset { display: grid; gap: .45rem; min-width: 0; }
 .ql-editor .paper-receipt__conditional-text, .ql-editor .paper-receipt__conditional-paragraph,
 .ql-editor .paper-receipt__gender, .ql-editor .paper-receipt__indexed {

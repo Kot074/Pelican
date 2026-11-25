@@ -293,50 +293,58 @@
 <dialog #conditionDialog class="templates__condition" aria-labelledby="template-condition-title">
   <h2 id="template-condition-title">Условие</h2>
   @for (version of [conditionFormVersion()]; track version) {
-  <form (submit)="insertCondition($event, conditionDialog)">
-    <p>Выводится текст первой подходящей ветви.</p>
-    @for (index of branchIndexes(); track index) {
-      @let branch = editingCondition()?.value?.branches?.[index];
-      <fieldset>
-        <legend>{{ index === 0 ? 'Если' : 'Иначе если' }}</legend>
-        <label>Поле
-          <select [name]="'field-' + index" required>
-            <option value="">Выберите поле</option>
-            @for (field of conditionFields(); track field.key) {
-              <option [value]="field.key" [selected]="branch?.field === field.key">{{ field.label }}</option>
+    <form (submit)="insertCondition($event, conditionDialog)">
+      @for (index of branchIndexes(); track index) {
+        @let branch = editingCondition()?.value?.branches?.[index];
+        <fieldset>
+          <legend>{{ index === 0 ? 'Если' : 'Иначе если' }}</legend>
+          <div class="templates__condition-check">
+            <select #field [name]="'field-' + index" aria-label="Поле" required
+                    [attr.autofocus]="index === 0 ? '' : null" (change)="field.value">
+              <option value="">Выберите поле</option>
+              @for (item of conditionFields(); track item.key) {
+                <option [value]="item.key" [selected]="branch?.field === item.key">{{ item.label }}</option>
+              }
+            </select>
+            <select #operator [name]="'operator-' + index" aria-label="Проверка" (change)="operator.value">
+              <option value="equals" [selected]="!branch || branch.operator === 'equals'">Равно</option>
+              <option value="notEquals" [selected]="branch?.operator === 'notEquals'">Не равно</option>
+              <option value="filled" [selected]="branch?.operator === 'filled'">Заполнено</option>
+              <option value="empty" [selected]="branch?.operator === 'empty'">Пусто</option>
+            </select>
+            @if (operator.value !== 'filled' && operator.value !== 'empty') {
+              @let values = conditionValues[field.value];
+              @if (values && (!branch || values.includes(branch.value) || branch.field !== field.value)) {
+                <select [name]="'value-' + index" aria-label="Значение" required>
+                  <option value="">Выберите значение</option>
+                  @for (value of values; track value) {
+                    <option [value]="value" [selected]="branch?.value === value">{{ value }}</option>
+                  }
+                </select>
+              } @else {
+                <input [name]="'value-' + index" aria-label="Значение" placeholder="Значение"
+                       maxlength="2000" [value]="branch?.value ?? ''">
+              }
             }
-          </select>
+          </div>
+          <label>Тогда
+            <input [name]="'text-' + index" maxlength="2000" [value]="branch?.text ?? ''">
+          </label>
+        </fieldset>
+      }
+      <label>Иначе
+        <input name="otherwise" maxlength="2000" placeholder="Необязательно" [value]="editingCondition()?.value?.otherwise ?? ''">
+      </label>
+      @if (!editingCondition()) {
+        <label class="templates__condition-paragraph">
+          <input type="checkbox" name="paragraph"> Отдельным абзацем
         </label>
-        <label>Оператор
-          <select #operator [name]="'operator-' + index" (change)="operator.value">
-            <option value="equals" [selected]="branch?.operator === 'equals'">Равно</option>
-            <option value="notEquals" [selected]="branch?.operator === 'notEquals'">Не равно</option>
-            <option value="filled" [selected]="branch?.operator === 'filled'">Заполнено</option>
-            <option value="empty" [selected]="branch?.operator === 'empty'">Пусто</option>
-          </select>
-        </label>
-        <label [hidden]="operator.value === 'filled' || operator.value === 'empty'">Значение
-          <input [name]="'value-' + index" maxlength="2000" [value]="branch?.value ?? ''">
-        </label>
-        <label>Текст <input [name]="'text-' + index" maxlength="2000" [value]="branch?.text ?? ''"></label>
-      </fieldset>
-    }
-    <div class="templates__settings-actions">
-      <button type="button" class="templates__close" [disabled]="conditionBranches() <= 1" (click)="changeBranchCount(-1)">Удалить последнюю ветвь</button>
-      <button type="button" class="templates__close" [disabled]="conditionBranches() >= 12" (click)="changeBranchCount(1)">Добавить ветвь</button>
-    </div>
-    <label>Текст по умолчанию <input name="otherwise" maxlength="2000" [value]="editingCondition()?.value?.otherwise ?? ''"></label>
-    <label [hidden]="!!editingCondition()">Размещение
-      <select name="placement">
-        <option value="inline">В строке</option>
-        <option value="paragraph">Отдельным абзацем</option>
-      </select>
-    </label>
-    @if (conditionError()) { <p role="alert">{{ conditionError() }}</p> }
-    <div class="templates__settings-actions">
-      <button class="templates__close" type="button" (click)="conditionDialog.close()">Отмена</button>
-      <button class="templates__save" type="submit">{{ editingCondition() ? 'Применить' : 'Вставить' }}</button>
-    </div>
-  </form>
+      }
+      @if (conditionError()) { <p role="alert">{{ conditionError() }}</p> }
+      <div class="templates__settings-actions">
+        <button class="templates__close" type="button" (click)="conditionDialog.close()">Отмена</button>
+        <button class="templates__save" type="submit">{{ editingCondition() ? 'Применить' : 'Вставить' }}</button>
+      </div>
+    </form>
   }
 </dialog>

@@ -284,10 +284,14 @@ export class Templates {
   }
 
   protected readonly conditionFormVersion = signal(0);
-  protected readonly conditionBranches = signal(1);
-  protected readonly branchIndexes = computed(() => Array.from({length: this.conditionBranches()}, (_, index) => index));
   protected readonly conditionError = signal('');
   protected readonly editingCondition = signal<{value: TemplateCondition; paragraph: boolean} | null>(null);
+  protected readonly branchIndexes = computed(() =>
+    this.editingCondition()?.value.branches.map((_, index) => index) ?? [0]);
+  protected readonly conditionValues: Readonly<Record<string, readonly string[]>> = {
+    certificateGenderValue: ['Мужской', 'Женский'],
+    certificateIndexedValue: ['Да', 'Нет'],
+  };
   private conditionRange?: Range;
 
   protected openCondition(dialog: HTMLDialogElement): void {
@@ -296,9 +300,9 @@ export class Templates {
     this.conditionRange = range;
     this.editingCondition.set(null);
     this.activeDropdown.set(null);
-    this.conditionBranches.set(1);
     this.conditionError.set('');
     this.conditionFormVersion.update(version => version + 1);
+    this.changeDetector.detectChanges();
     dialog.showModal();
   }
 
@@ -315,14 +319,10 @@ export class Templates {
     const value = TemplateConditionalText.value(node);
     this.conditionRange = {index, length: 1};
     this.editingCondition.set({value, paragraph});
-    this.conditionBranches.set(value.branches.length);
     this.conditionError.set('');
     this.conditionFormVersion.update(version => version + 1);
+    this.changeDetector.detectChanges();
     dialog.showModal();
-  }
-
-  protected changeBranchCount(delta: number): void {
-    this.conditionBranches.update(count => Math.min(12, Math.max(1, count + delta)));
   }
 
   protected insertCondition(event: SubmitEvent, dialog: HTMLDialogElement): void {
@@ -333,7 +333,7 @@ export class Templates {
     const data = new FormData(event.target as HTMLFormElement);
     const text = (name: string) => String(data.get(name) ?? '');
     const condition: TemplateCondition = {
-      branches: Array.from({length: this.conditionBranches()}, (_, index) => ({
+      branches: this.branchIndexes().map(index => ({
         field: text('field-' + index), operator: text('operator-' + index),
         value: text('value-' + index), text: text('text-' + index),
       })),
@@ -345,7 +345,7 @@ export class Templates {
       const attributes = editor.getContents(range.index, 1).ops[0]?.attributes;
       editor.updateContents(new Delta().retain(range.index).delete(1).insert({[name]: condition}, attributes),
         Quill.sources.USER);
-    } else if (text('placement') === 'paragraph') {
+    } else if (data.has('paragraph')) {
       if ((editor.getModule('table') as Table).getTable(range)[0]) {
         this.conditionError.set('Условный абзац можно вставить вне таблицы.');
         return;
