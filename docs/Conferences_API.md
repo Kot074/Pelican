@@ -72,3 +72,13 @@ Proxy формирует PDF напрямую из операций Quill Delta 
 Попытка изменить архивный доклад или использовать занятый входящий номер возвращает HTTP 409.
 
 Общие поля шаблонов доступны администраторам через `GET /conferencesApi/conferences/template-fields`. POST принимает label и value, PUT /{id} обновляет их, DELETE /{id} удаляет свободное поле. При использовании в письме или PDF удаление возвращает 409 и сообщение с названиями шаблонов. Идентификатор сохраняется при переименовании.
+
+Печать справки для сохранённого доклада использует POST
+`/conferencesApi/conferences/{id}/papers/{paperId}/certificate`. Тело запроса включает
+`gender` (пустое значение, `male` или `female`), `number`, `date` (ISO-дата),
+`releaseMonth` (1–12), `releaseYear` и `indexed` (логическое значение).
+Ответ содержит готовые операции документа в `operations`. Изменения параметров
+действуют на текущую справку. Каталог шаблона справки включает поля
+`certificateNumber`, `certificateDate` и `certificateRelease`. В шаблоне
+`certificateGender` хранит варианты `male`, `female` и `neutral`, а
+`certificateIndexed` — текст отдельного абзаца.

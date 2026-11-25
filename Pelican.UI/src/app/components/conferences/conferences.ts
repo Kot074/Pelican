@@ -9,6 +9,7 @@ import {ConfirmService} from '../../services/confirm.service';
 import {LoginService} from '../../services/login.service';
 import {ToastService} from '../../services/toast.service';
 import {ToastContainer} from '../common/toast/toast-container';
+import {CertificatePrint} from './certificate-print/certificate-print';
 import {PaperReceiptPreview} from './paper-receipt-preview/paper-receipt-preview';
 
 interface Conference { id: string; name: string; archived: boolean; }
@@ -42,7 +43,7 @@ interface Draft extends Omit<Details, 'costs'> {
 
 @Component({
   selector: 'app-conferences',
-  imports: [FormsModule, RouterLink, ToastContainer, PaperReceiptPreview],
+  imports: [FormsModule, RouterLink, ToastContainer, PaperReceiptPreview, CertificatePrint],
   providers: [DatePipe],
   templateUrl: './conferences.html',
   styleUrls: ['./conferences.css', './conference-dialog-actions.css', './conference-list.css'],

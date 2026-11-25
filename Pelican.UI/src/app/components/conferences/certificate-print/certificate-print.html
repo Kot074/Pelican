@@ -1,0 +1,48 @@
+<dialog class="certificate-print" #dialog aria-labelledby="certificate-print-title"
+        (cancel)="busy() && $event.preventDefault()">
+  <h2 id="certificate-print-title">{{ preview() ? 'Предпросмотр справки' : 'Печать справки' }}</h2>
+  <form #form class="certificate-print__form" [hidden]="preview()" (submit)="generate($event)">
+    <label>Пол автора
+      <select #genderInput [value]="gender()" (change)="selectGender(genderInput.value)">
+        <option value="">Не указан</option>
+        <option value="male">Мужской</option>
+        <option value="female">Женский</option>
+      </select>
+    </label>
+    <label>Номер конференции
+      <input name="number" type="text" pattern="[ -~]+" maxlength="100" required>
+    </label>
+    <label>Дата конференции
+      <input name="date" type="date" min="0001-01-02" max="9999-12-31" required>
+    </label>
+    <fieldset>
+      <legend>Выход сборника запланирован на</legend>
+      <label>Месяц
+        <select name="releaseMonth" required>
+          <option value="">Выберите месяц</option>
+          @for (month of months; track month; let index = $index) {
+            <option [value]="index + 1">{{ month }}</option>
+          }
+        </select>
+      </label>
+      <label>Год <input name="releaseYear" type="number" min="1" max="9999" step="1" required></label>
+    </fieldset>
+    <label class="certificate-print__checkbox"><input name="indexed" type="checkbox"> Индексация в РИНЦ</label>
+    @if (error()) { <p role="alert">{{ error() }}</p> }
+    <div class="certificate-print__actions">
+      <button type="button" [disabled]="busy()" (click)="close()">Отмена</button>
+      <button type="submit" [disabled]="busy()" [attr.aria-busy]="busy()" aria-label="Предпросмотр">
+        <span [class.certificate-print__pending]="busy()">Предпросмотр</span>
+        @if (busy()) { <span class="certificate-print__spinner" aria-hidden="true"></span> }
+      </button>
+    </div>
+  </form>
+  <div class="certificate-print__document" [hidden]="!preview()" #document></div>
+  @if (preview()) {
+    <div class="certificate-print__actions">
+      <button type="button" (click)="preview.set(false)">К параметрам</button>
+      <button type="button" (click)="close()">Закрыть</button>
+      <button type="button" (click)="print()">Печать</button>
+    </div>
+  }
+</dialog>

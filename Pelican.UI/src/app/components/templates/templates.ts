@@ -8,6 +8,7 @@ import type Table from 'quill/modules/table.js';
 import type Toolbar from 'quill/modules/toolbar.js';
 import {firstValueFrom} from 'rxjs';
 import {
+  CertificateGender, CertificateIndexed, certificateDocumentFormats,
   isPaperReceiptImage, PaperField, paperReceiptDefaultFontSize, paperReceiptFonts, paperReceiptFontSizes, paperReceiptDocumentFormats,
   PaperReceiptImage, paperReceiptImageLimit, paperReceiptImageTypes, paperReceiptSizeLimit, paperReceiptTableAlignments,
   PaperReceiptEditor, PaperReceiptLineBreak, PaperReceiptPageBreak, paperReceiptCellParagraphs, paperReceiptTableBorders,
@@ -63,7 +64,7 @@ interface CellSelectionPointer {
 @Component({
   selector: 'app-templates',
   templateUrl: './templates.html',
-  styleUrl: './templates.css',
+  styleUrls: ['./templates.css', './template-conditions.css'],
   encapsulation: ViewEncapsulation.None,
   host: {
     '(document:selectionchange)': 'updateNativeCellSelection()',
@@ -279,6 +280,40 @@ export class Templates {
     event.stopPropagation();
     this.activeDropdown.set(null);
     trigger.focus();
+  }
+
+  protected readonly conditionKind = signal<'gender' | 'indexed'>('gender');
+  private conditionRange?: Range;
+
+  protected openCondition(dialog: HTMLDialogElement, kind: 'gender' | 'indexed'): void {
+    const editor = this.editor;
+    const range = editor?.getSelection(true);
+    if (!editor || !range) return;
+    if (kind === 'indexed' && (editor.getModule('table') as Table).getTable(range)[0]) {
+      this.error.set('Абзац РИНЦ можно вставить вне таблицы.');
+      return;
+    }
+    this.conditionRange = range;
+    this.conditionKind.set(kind);
+    (dialog.querySelector('form') as HTMLFormElement).reset();
+    dialog.showModal();
+  }
+
+  protected insertCondition(event: SubmitEvent, dialog: HTMLDialogElement): void {
+    event.preventDefault();
+    const editor = this.editor;
+    const range = this.conditionRange;
+    if (!editor || !range) return;
+    const data = new FormData(event.target as HTMLFormElement);
+    const text = (name: string) => String(data.get(name) ?? '');
+    if (this.conditionKind() === 'gender') {
+      const variants = {male: text('male'), female: text('female'), neutral: text('neutral')};
+      editor.updateContents(new Delta().retain(range.index).delete(range.length)
+        .insert({[CertificateGender.blotName]: variants}, this.getInlineFormats(editor, range)), Quill.sources.USER);
+    } else {
+      editor.insertEmbed(range.index, CertificateIndexed.blotName, text('indexed'), Quill.sources.USER);
+    }
+    dialog.close();
   }
 
   protected insertField(field: string): void {
@@ -1042,7 +1077,7 @@ export class Templates {
           ],
         },
       },
-      formats: paperReceiptDocumentFormats,
+      formats: [...paperReceiptDocumentFormats, ...certificateDocumentFormats],
       placeholder: 'Введите текст шаблона',
     });
     editor.selectedTableCells = () => this.cellSelection?.cells;

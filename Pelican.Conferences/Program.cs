@@ -37,6 +37,8 @@ conferences.MapPut("/{id:guid}/status", (HttpContext context, IHttpClientFactory
     Forward(context, clients, $"/{id}/status"));
 conferences.MapGet("/{id:guid}/papers", (HttpContext context, IHttpClientFactory clients, Guid id) =>
     Forward(context, clients, $"/{id}/papers"));
+conferences.MapPost("/{id:guid}/papers/{paperId:guid}/certificate", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>
+    Forward(context, clients, $"/{id}/papers/{paperId}/certificate"));
 conferences.MapGet("/{id:guid}/papers/{paperId:guid}/receipt", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>
     Forward(context, clients, $"/{id}/papers/{paperId}/receipt"));
 conferences.MapGet("/{id:guid}/papers/{paperId:guid}/receipt/document", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>

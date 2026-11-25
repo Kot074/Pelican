@@ -38,6 +38,51 @@ export class PaperField extends Embed {
 
 Quill.register(PaperField);
 
+export interface CertificateGenderText {
+  male: string;
+  female: string;
+  neutral: string;
+}
+
+export class CertificateGender extends Embed {
+  static override blotName = 'certificateGender';
+  static override tagName = 'span';
+  static override className = 'paper-receipt__gender';
+
+  static override create(value: CertificateGenderText): HTMLElement {
+    const node = super.create() as HTMLElement;
+    node.dataset['variants'] = JSON.stringify(value);
+    node.textContent = 'Пол автора: ' + [value.male, value.female, value.neutral].map(text => text || '—').join(' / ');
+    return node;
+  }
+
+  static override value(node: HTMLElement): CertificateGenderText {
+    return JSON.parse(node.dataset['variants']!);
+  }
+}
+
+export class CertificateIndexed extends BlockEmbed {
+  static override blotName = 'certificateIndexed';
+  static override tagName = 'div';
+  static override className = 'paper-receipt__indexed';
+
+  static override create(value: string): HTMLElement {
+    const node = super.create() as HTMLElement;
+    node.contentEditable = 'false';
+    node.dataset['paragraph'] = value;
+    node.textContent = 'Если отмечена индексация в РИНЦ: ' + value;
+    return node;
+  }
+
+  static override value(node: HTMLElement): string {
+    return node.dataset['paragraph'] ?? '';
+  }
+}
+
+Quill.register(CertificateGender);
+Quill.register(CertificateIndexed);
+export const certificateDocumentFormats = ['certificateGender', 'certificateIndexed'];
+
 const paragraphAlignments = ['left', 'center', 'right', 'justify'];
 const paragraphLists = ['ordered', 'bullet'];
 const firstLineIndentValues = ['1'];

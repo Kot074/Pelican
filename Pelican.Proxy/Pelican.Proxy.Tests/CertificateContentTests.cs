@@ -1,0 +1,41 @@
+using System.Text.Json;
+using Pelican.Proxy.PelicanData;
+using Xunit;
+
+namespace Pelican.Proxy.Tests;
+
+public sealed class CertificateContentTests
+{
+    [Theory]
+    [InlineData("female", true, "выступила")]
+    [InlineData("male", false, "выступил")]
+    [InlineData("", false, "Доклад принят")]
+    public void RendersFieldsAndConditions(string gender, bool indexed, string expected)
+    {
+        var template = JsonSerializer.Deserialize<JsonElement>("""
+            [
+              {"insert":{"paperField":"certificateNumber"}},
+              {"insert":{"paperField":"certificateDate"}},
+              {"insert":{"paperField":"certificateRelease"}},
+              {"insert":{"certificateGender":{"male":"выступил","female":"выступила","neutral":"Доклад принят"}},"attributes":{"bold":true}},
+              {"insert":"\n"},
+              {"insert":{"certificateIndexed":"Индексация в РИНЦ"}},
+              {"insert":"Следующий абзац\n"}
+            ]
+            """);
+        var request = new CertificateRequest(gender, "A-25/2026", new DateOnly(2026, 11, 24), 12, 2026, indexed);
+        Assert.True(CertificateContent.IsValid(request));
+        Assert.All(template.EnumerateArray(), operation =>
+            Assert.True(PaperReceiptContent.IsSupportedOperation(operation, certificate: true)));
+
+        var result = CertificateContent.Render(template, new Dictionary<string, string>(), request);
+        var inserts = result.EnumerateArray().Select(operation => operation.GetProperty("insert").GetString()).ToArray();
+        Assert.Equal("A-25/2026", inserts[0]);
+        Assert.Equal("24 ноября 2026 года", inserts[1]);
+        Assert.Equal("декабрь 2026 года", inserts[2]);
+        Assert.Equal(expected, inserts[3]);
+        Assert.True(result[3].GetProperty("attributes").GetProperty("bold").GetBoolean());
+        Assert.Equal(indexed, inserts.Contains("Индексация в РИНЦ"));
+        Assert.Equal(indexed ? 8 : 6, inserts.Length);
+    }
+}

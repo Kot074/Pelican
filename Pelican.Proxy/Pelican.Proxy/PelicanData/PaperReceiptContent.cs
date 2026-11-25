@@ -8,14 +8,15 @@ internal static class PaperReceiptContent
 {
     private const int MaxImageBytes = 512 * 1024;
 
-    internal static bool IsSupportedOperation(JsonElement operation, IReadOnlySet<string>? sharedKeys = null) =>
+    internal static bool IsSupportedOperation(JsonElement operation, IReadOnlySet<string>? sharedKeys = null,
+        bool certificate = false) =>
         operation.ValueKind == JsonValueKind.Object &&
         operation.TryGetProperty("insert", out var insert) &&
         operation.EnumerateObject().All(property =>
             property.NameEquals("insert") ||
             (property.NameEquals("attributes") && property.Value.ValueKind == JsonValueKind.Object
                 && property.Value.EnumerateObject().All(attribute => IsSupportedAttribute(attribute, insert, property.Value)))) &&
-        (insert.ValueKind == JsonValueKind.String || IsSupportedEmbed(insert, sharedKeys));
+        (insert.ValueKind == JsonValueKind.String || IsSupportedEmbed(insert, sharedKeys, certificate));
 
     internal static bool IsPageBreakOperation(JsonElement operation) =>
         operation.ValueKind == JsonValueKind.Object && operation.EnumerateObject().Count() == 1 &&
@@ -118,11 +119,11 @@ internal static class PaperReceiptContent
         IsLineEnding(insert)
         && attributes.TryGetProperty("table", out var table) && table.ValueKind == JsonValueKind.String;
 
-    private static bool IsSupportedEmbed(JsonElement insert, IReadOnlySet<string>? sharedKeys)
+    private static bool IsSupportedEmbed(JsonElement insert, IReadOnlySet<string>? sharedKeys, bool certificate)
     {
         if (insert.ValueKind != JsonValueKind.Object || insert.EnumerateObject().Count() != 1) return false;
-        if (IsLineBreak(insert)) return true;
-        if (GetField(insert) is { } field) return PaperReceiptFields.Contains(field) || (sharedKeys?.Contains(field) ?? Guid.TryParseExact(field, "N", out _));
+        if (IsLineBreak(insert) || (certificate && CertificateContent.IsCondition(insert))) return true;
+        if (GetField(insert) is { } field) return PaperReceiptFields.Contains(field) || (certificate && CertificateContent.Fields.Any(item => item.Key == field)) || (sharedKeys?.Contains(field) ?? Guid.TryParseExact(field, "N", out _));
         return insert.TryGetProperty("image", out var image) && image.ValueKind == JsonValueKind.String
             && IsSupportedImage(image.GetString()!);
     }

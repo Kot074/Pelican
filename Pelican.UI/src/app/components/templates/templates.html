@@ -28,6 +28,12 @@
   <div id="receipt-tab-panel" [attr.role]="hasTabs() ? 'tabpanel' : null"
        [attr.aria-labelledby]="hasTabs() ? 'receipt-tab-' + activeTab() : null">
   <div class="templates__toolbar" role="group" aria-label="Форматирование текста" [hidden]="!ready()">
+    @if (templateKind() === 'certificate') {
+      <button class="templates__insert" type="button" [disabled]="busy()" aria-haspopup="dialog"
+              (mousedown)="$event.preventDefault()" (click)="openCondition(conditionDialog, 'gender')">Формулировка по полу</button>
+      <button class="templates__insert" type="button" [disabled]="busy()" aria-haspopup="dialog"
+              (mousedown)="$event.preventDefault()" (click)="openCondition(conditionDialog, 'indexed')">Абзац РИНЦ</button>
+    }
     <div #colorPicker class="templates__color-picker" (mousedown)="$event.preventDefault()">
       <button #colorTrigger type="button" class="templates__insert templates__color-trigger" aria-label="Цвет текста"
               title="Цвет текста" aria-controls="receipt-color-palette" [attr.aria-expanded]="colorPaletteOpen()"
@@ -276,6 +282,23 @@
       <button type="button" class="templates__close" (click)="applyImageSize(imageSizeDialog)">Исходный размер</button>
       <button type="button" class="templates__close" (click)="imageSizeDialog.close()">Отмена</button>
       <button type="submit" class="templates__save">Применить</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog #conditionDialog class="templates__condition" aria-labelledby="certificate-condition-title">
+  <h2 id="certificate-condition-title">{{ conditionKind() === 'gender' ? 'Формулировка по полу автора' : 'Если отмечена индексация в РИНЦ' }}</h2>
+  <form (submit)="insertCondition($event, conditionDialog)">
+    @if (conditionKind() === 'gender') {
+      <label>Мужской <input name="male" maxlength="2000"></label>
+      <label>Женский <input name="female" maxlength="2000"></label>
+      <label>Нейтральный <input name="neutral" maxlength="2000"></label>
+    } @else {
+      <label>Текст абзаца <input name="indexed" maxlength="2000" required></label>
+    }
+    <div class="templates__actions">
+      <button class="templates__insert" type="button" (click)="conditionDialog.close()">Отмена</button>
+      <button class="templates__insert" type="submit">Вставить</button>
     </div>
   </form>
 </dialog>

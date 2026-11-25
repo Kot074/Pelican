@@ -156,6 +156,8 @@
         <div class="conferences__paper-actions" role="group" aria-label="Действия с докладом">
           <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy()"
                   (click)="receiptPreview.open(item.id, paperId)">Уведомить</button>
+          <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy()"
+                  (click)="certificatePrint.open(item.id, paperId, form.authorId)">Печать справки</button>
           @if (canWrite() && !item.archived) {
             @let paymentLabel = form.paidAt ? 'Возврат' : 'Оплачено';
             <button class="conferences__button conferences__button--payment" type="button" [disabled]="busy()"
@@ -313,6 +315,7 @@
       <app-toast-container></app-toast-container>
     }
   </dialog>
+  <app-certificate-print #certificatePrint></app-certificate-print>
   <app-paper-receipt-preview #receiptPreview [canSend]="canWrite()"
                              (receiptSent)="showReceiptSent()"></app-paper-receipt-preview>
 </section>
