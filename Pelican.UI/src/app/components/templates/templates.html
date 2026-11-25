@@ -118,14 +118,6 @@
         <input #fieldSearch class="templates__insert templates__field-search" type="search" aria-label="Поиск динамического поля"
                placeholder="Найти поле" autocomplete="off" [value]="fieldQuery()" (input)="fieldQuery.set(fieldSearch.value)">
         <div class="templates__dropdown-list">
-          @if (!normalizedFieldQuery() || 'условия добавить условие'.includes(normalizedFieldQuery())) {
-            <details class="templates__field-group" [open]="normalizedFieldQuery().length > 0">
-              <summary class="templates__field-group-label">Условия</summary>
-              <div class="templates__field-group-items">
-                <button type="button" aria-haspopup="dialog" (click)="openCondition(conditionDialog)">Добавить условие</button>
-              </div>
-            </details>
-          }
           @for (group of visibleFieldGroups(); track group.key + ':' + normalizedFieldQuery()) {
             <details class="templates__field-group" [open]="normalizedFieldQuery().length > 0">
               <summary class="templates__field-group-label">{{ group.label }}</summary>
@@ -136,8 +128,7 @@
               </div>
             </details>
           }
-          @if (!visibleFieldGroups().length && normalizedFieldQuery()
-               && !'условия добавить условие'.includes(normalizedFieldQuery())) {
+          @if (!visibleFieldGroups().length && normalizedFieldQuery()) {
             <p class="templates__dropdown-empty" role="status">Поля не найдены</p>
           }
         </div>
@@ -298,68 +289,72 @@
   </form>
 </dialog>
 
-<dialog #conditionDialog class="templates__condition" aria-labelledby="template-condition-title">
+<dialog #conditionDialog class="templates__dialog templates__condition" aria-labelledby="template-condition-title">
   <h2 id="template-condition-title">{{ visibilityMode() ? 'Отображать если' : 'Условие' }}</h2>
   @for (version of [conditionFormVersion()]; track version) {
-    <form (submit)="insertCondition($event, conditionDialog)">
+    <form class="templates__settings" (submit)="insertCondition($event, conditionDialog)">
+      <input #conditionSearch class="templates__insert" type="search" aria-label="Поиск динамического поля"
+             placeholder="Найти поле" autocomplete="off" autofocus [value]="conditionFieldQuery()"
+             (input)="conditionFieldQuery.set(conditionSearch.value)">
+      @if (!hasConditionFieldMatches()) {
+        <p class="templates__dropdown-empty" role="status">Поля не найдены</p>
+      }
       @for (index of branchIndexes(); track index) {
         @let branch = editingCondition()?.value?.branches?.[index];
         @let check = visibilityMode() ? visibilityCheck() : branch;
         <fieldset>
           <legend>{{ index === 0 ? 'Если' : 'Иначе если' }}</legend>
           <div class="templates__condition-check">
-            <select #field [name]="'field-' + index" aria-label="Поле" required
-                    [attr.autofocus]="index === 0 ? '' : null" (change)="field.value">
-              <option value="">Выберите поле</option>
-              @for (item of conditionFields(); track item.key) {
-                <option [value]="item.key" [selected]="check?.field === item.key">{{ item.label }}</option>
+            <select #conditionField class="templates__insert" [name]="'field-' + index" aria-label="Поле" required
+                    (change)="selectConditionField(index, conditionField.value)">
+              <option value="" [selected]="!selectedConditionFields()[index]">Выберите поле</option>
+              @for (group of conditionFieldGroups(index); track group.key) {
+                <optgroup [label]="group.label">
+                  @for (item of group.fields; track item.key) {
+                    <option [value]="item.key" [selected]="selectedConditionFields()[index] === item.key">{{ item.label }}</option>
+                  }
+                </optgroup>
               }
             </select>
-            <select #operator [name]="'operator-' + index" aria-label="Проверка" (change)="operator.value">
+            <select #operator class="templates__insert" [name]="'operator-' + index" aria-label="Проверка" (change)="operator.value">
               <option value="equals" [selected]="!check || check.operator === 'equals'">Равно</option>
               <option value="notEquals" [selected]="check?.operator === 'notEquals'">Не равно</option>
               <option value="filled" [selected]="check?.operator === 'filled'">Не пусто</option>
               <option value="empty" [selected]="check?.operator === 'empty'">Пусто</option>
             </select>
             @if (operator.value !== 'filled' && operator.value !== 'empty') {
-              @let values = conditionValues[field.value];
-              @if (values && (!check || values.includes(check.value) || check.field !== field.value)) {
-                <select [name]="'value-' + index" aria-label="Значение" required>
+              @let values = conditionValues[selectedConditionFields()[index]];
+              @if (values && (!check || values.includes(check.value) || check.field !== selectedConditionFields()[index])) {
+                <select class="templates__insert" [name]="'value-' + index" aria-label="Значение" required>
                   <option value="">Выберите значение</option>
                   @for (value of values; track value) {
                     <option [value]="value" [selected]="check?.value === value">{{ value }}</option>
                   }
                 </select>
               } @else {
-                <input [name]="'value-' + index" aria-label="Значение" placeholder="Значение"
+                <input class="templates__insert" [name]="'value-' + index" aria-label="Значение" placeholder="Значение"
                        maxlength="2000" [value]="check?.value ?? ''">
               }
             }
           </div>
           @if (!visibilityMode()) {
             <label>Тогда
-              <input [name]="'text-' + index" maxlength="2000" [value]="branch?.text ?? ''">
+              <input class="templates__insert" [name]="'text-' + index" maxlength="2000" [value]="branch?.text ?? ''">
             </label>
           }
         </fieldset>
       }
       @if (!visibilityMode()) {
         <label>Иначе
-          <input name="otherwise" maxlength="2000" placeholder="Необязательно" [value]="editingCondition()?.value?.otherwise ?? ''">
+          <input class="templates__insert" name="otherwise" maxlength="2000" placeholder="Необязательно" [value]="editingCondition()?.value?.otherwise ?? ''">
         </label>
       }
-      @if (!visibilityMode() && !editingCondition()) {
-        <label class="templates__condition-paragraph">
-          <input type="checkbox" name="paragraph"> Отдельным абзацем
-        </label>
-      }
-      @if (conditionError()) { <p role="alert">{{ conditionError() }}</p> }
       <div class="templates__settings-actions">
         <button class="templates__close" type="button" (click)="conditionDialog.close()">Отмена</button>
         @if (visibilityMode() && canRemoveVisibility()) {
           <button class="templates__close" type="button" (click)="applyVisibility(conditionDialog, null)">Снять условие</button>
         }
-        <button class="templates__save" type="submit">{{ visibilityMode() || editingCondition() ? 'Применить' : 'Вставить' }}</button>
+        <button class="templates__save" type="submit">Применить</button>
       </div>
     </form>
   }

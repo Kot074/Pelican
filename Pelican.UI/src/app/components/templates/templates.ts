@@ -99,17 +99,34 @@ export class Templates {
   private readonly fields = signal<PaperReceiptField[]>([]);
   protected readonly activeDropdown = signal<EditorDropdown | null>(null);
   protected readonly fieldQuery = signal('');
-  protected readonly conditionFields = this.fields.asReadonly();
-  protected readonly normalizedFieldQuery = computed(() =>
-    this.fieldQuery().trim().toLowerCase().replaceAll('ё', 'е'));
-  protected readonly visibleFieldGroups = computed(() => {
-    const query = this.normalizedFieldQuery();
-    const matches = this.fields().filter(field => field.label.toLowerCase().replaceAll('ё', 'е').includes(query));
+  protected readonly normalizedFieldQuery = computed(() => this.normalizeFieldQuery(this.fieldQuery()));
+  protected readonly visibleFieldGroups = computed(() => this.groupFields(this.normalizedFieldQuery()));
+  protected readonly conditionFieldQuery = signal('');
+  private readonly normalizedConditionFieldQuery = computed(() => this.normalizeFieldQuery(this.conditionFieldQuery()));
+  protected readonly selectedConditionFields = signal<string[]>([]);
+  protected readonly hasConditionFieldMatches = computed(() => this.groupFields(this.normalizedConditionFieldQuery()).length > 0);
+
+  private normalizeFieldQuery(query: string): string {
+    return query.trim().toLowerCase().replaceAll('ё', 'е');
+  }
+
+  private groupFields(query: string, selected = '') {
+    const matches = this.fields().filter(field =>
+      field.key === selected || this.normalizeFieldQuery(field.label).includes(query));
     return fieldGroups.map(group => ({
       ...group,
       fields: matches.filter(field => field.group === group.key),
     })).filter(group => group.fields.length > 0);
-  });
+  }
+
+  protected conditionFieldGroups(index: number) {
+    return this.groupFields(this.normalizedConditionFieldQuery(), this.selectedConditionFields()[index]);
+  }
+
+  protected selectConditionField(index: number, key: string): void {
+    this.selectedConditionFields.update(fields => fields.map((field, position) => position === index ? key : field));
+  }
+
   protected readonly inTable = signal(false);
   protected readonly editorMenuContext = signal<EditorMenuContext | null>(null);
   protected readonly tableSizing = signal<{dimension: TableDimension; range: Range} | null>(null);
@@ -285,7 +302,6 @@ export class Templates {
   }
 
   protected readonly conditionFormVersion = signal(0);
-  protected readonly conditionError = signal('');
   protected readonly visibilityMode = signal(false);
   protected readonly visibilityCheck = signal<TemplateCheck | null>(null);
   protected readonly hasVisibilitySelection = signal(false);
@@ -298,19 +314,6 @@ export class Templates {
     certificateIndexedValue: ['Да', 'Нет'],
   };
   private conditionRange?: Range;
-
-  protected openCondition(dialog: HTMLDialogElement): void {
-    const range = this.editor?.getSelection(true);
-    if (!range) return;
-    this.conditionRange = range;
-    this.visibilityMode.set(false);
-    this.editingCondition.set(null);
-    this.activeDropdown.set(null);
-    this.conditionError.set('');
-    this.conditionFormVersion.update(version => version + 1);
-    this.changeDetector.detectChanges();
-    dialog.showModal();
-  }
 
   protected editCondition(event: MouseEvent, dialog: HTMLDialogElement): void {
     const editor = this.editor;
@@ -326,10 +329,7 @@ export class Templates {
     this.conditionRange = {index, length: 1};
     this.visibilityMode.set(false);
     this.editingCondition.set({value, paragraph});
-    this.conditionError.set('');
-    this.conditionFormVersion.update(version => version + 1);
-    this.changeDetector.detectChanges();
-    dialog.showModal();
+    this.showConditionDialog(dialog, value.branches.map(branch => branch.field));
   }
 
   protected openVisibility(dialog: HTMLDialogElement): void {
@@ -345,7 +345,12 @@ export class Templates {
     this.conditionRange = range;
     this.visibilityMode.set(true);
     this.editingCondition.set(null);
-    this.conditionError.set('');
+    this.showConditionDialog(dialog, [this.visibilityCheck()?.field ?? '']);
+  }
+
+  private showConditionDialog(dialog: HTMLDialogElement, selectedFields: string[]): void {
+    this.conditionFieldQuery.set('');
+    this.selectedConditionFields.set(selectedFields);
     this.conditionFormVersion.update(version => version + 1);
     this.changeDetector.detectChanges();
     dialog.showModal();
@@ -388,26 +393,16 @@ export class Templates {
       this.applyVisibility(dialog, readCheck(0));
       return;
     }
+    const editing = this.editingCondition();
+    if (!editing) return;
     const condition: TemplateCondition = {
       branches: this.branchIndexes().map(index => ({...readCheck(index), text: text('text-' + index)})),
       otherwise: text('otherwise'),
     };
-    const editing = this.editingCondition();
-    if (editing) {
-      const name = editing.paragraph ? TemplateConditionalParagraph.blotName : TemplateConditionalText.blotName;
-      const attributes = editor.getContents(range.index, 1).ops[0]?.attributes;
-      editor.updateContents(new Delta().retain(range.index).delete(1).insert({[name]: condition}, attributes),
-        Quill.sources.USER);
-    } else if (data.has('paragraph')) {
-      if ((editor.getModule('table') as Table).getTable(range)[0]) {
-        this.conditionError.set('Условный абзац можно вставить вне таблицы.');
-        return;
-      }
-      editor.insertEmbed(range.index, TemplateConditionalParagraph.blotName, condition, Quill.sources.USER);
-    } else {
-      editor.updateContents(new Delta().retain(range.index).delete(range.length)
-        .insert({[TemplateConditionalText.blotName]: condition}, this.getInlineFormats(editor, range)), Quill.sources.USER);
-    }
+    const name = editing.paragraph ? TemplateConditionalParagraph.blotName : TemplateConditionalText.blotName;
+    const attributes = editor.getContents(range.index, 1).ops[0]?.attributes;
+    editor.updateContents(new Delta().retain(range.index).delete(1).insert({[name]: condition}, attributes),
+      Quill.sources.USER);
     dialog.close();
   }
 

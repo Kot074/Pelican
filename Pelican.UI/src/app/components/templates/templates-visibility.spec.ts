@@ -20,11 +20,16 @@ it('adds and removes visibility on selected text without changing its formats', 
   const http = TestBed.inject(HttpTestingController);
   http.expectOne('/conferencesApi/conferences/templates/paper-receipt').flush({
     operations: [{insert: 'Первый ', attributes: {bold: true}}, {insert: 'текст'}, {insert: '\n'}],
-    fields: [{key: 'title', label: 'Название доклада', group: 'paper'}],
+    fields: [
+      {key: 'title', label: 'Название доклада', group: 'paper'},
+      {key: 'author', label: 'Автор', group: 'author'},
+    ],
   });
   await fixture.whenStable();
   fixture.detectChanges();
   http.verify();
+
+  expect(host.querySelector('#receipt-dynamic-fields')?.textContent).not.toContain('Условия');
 
   const editor = Quill.find(host.querySelector('.templates__editor')!) as Quill;
   vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
@@ -41,7 +46,19 @@ it('adds and removes visibility on selected text without changing its formats', 
   const form = dialog.querySelector('form')!;
   const field = form.querySelector<HTMLSelectElement>('[name="field-0"]')!;
   const operator = form.querySelector<HTMLSelectElement>('[name="operator-0"]')!;
+  expect(Array.from(field.querySelectorAll('optgroup'), group => group.label)).toEqual(['Доклад', 'Автор']);
+  const search = form.querySelector<HTMLInputElement>('input[type="search"]')!;
+  search.value = 'ДОКЛАДА';
+  search.dispatchEvent(new Event('input'));
+  fixture.detectChanges();
+  expect(Array.from(field.querySelectorAll('optgroup'), group => group.label)).toEqual(['Доклад']);
   field.value = 'title';
+  field.dispatchEvent(new Event('change'));
+  search.value = 'Автор';
+  search.dispatchEvent(new Event('input'));
+  fixture.detectChanges();
+  expect(field.value).toBe('title');
+  expect(Array.from(field.querySelectorAll('optgroup'), group => group.label)).toEqual(['Доклад', 'Автор']);
   operator.value = 'filled';
   operator.dispatchEvent(new Event('change'));
   fixture.detectChanges();
