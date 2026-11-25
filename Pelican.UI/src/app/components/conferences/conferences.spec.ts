@@ -338,7 +338,7 @@ describe('Conferences', () => {
     expect(heading.nextElementSibling).toBe(actions);
     expect(buttonIn(heading, 'Сохранить доклад')).toBeTruthy();
     expect(buttonIn(heading, 'Удалить доклад')).toBeTruthy();
-    expect(Array.from(actions.querySelectorAll('button'), button => button.textContent.trim())).toEqual(['Уведомить', 'Оплачено']);
+    expect(Array.from(actions.querySelectorAll('button'), button => button.textContent.trim())).toEqual(['Уведомить', 'Печать справки', 'Оплачено']);
     buttonIn(actions, 'Уведомить').click();
     const url = endpoint + '/conference/papers/10/receipt';
     const revision = 'A'.repeat(64);
