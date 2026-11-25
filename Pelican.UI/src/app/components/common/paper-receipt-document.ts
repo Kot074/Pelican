@@ -38,51 +38,6 @@ export class PaperField extends Embed {
 
 Quill.register(PaperField);
 
-export interface CertificateGenderText {
-  male: string;
-  female: string;
-  neutral: string;
-}
-
-export class CertificateGender extends Embed {
-  static override blotName = 'certificateGender';
-  static override tagName = 'span';
-  static override className = 'paper-receipt__gender';
-
-  static override create(value: CertificateGenderText): HTMLElement {
-    const node = super.create() as HTMLElement;
-    node.dataset['variants'] = JSON.stringify(value);
-    node.textContent = 'Пол автора: ' + [value.male, value.female, value.neutral].map(text => text || '—').join(' / ');
-    return node;
-  }
-
-  static override value(node: HTMLElement): CertificateGenderText {
-    return JSON.parse(node.dataset['variants']!);
-  }
-}
-
-export class CertificateIndexed extends BlockEmbed {
-  static override blotName = 'certificateIndexed';
-  static override tagName = 'div';
-  static override className = 'paper-receipt__indexed';
-
-  static override create(value: string): HTMLElement {
-    const node = super.create() as HTMLElement;
-    node.contentEditable = 'false';
-    node.dataset['paragraph'] = value;
-    node.textContent = 'Если отмечена индексация в РИНЦ: ' + value;
-    return node;
-  }
-
-  static override value(node: HTMLElement): string {
-    return node.dataset['paragraph'] ?? '';
-  }
-}
-
-Quill.register(CertificateGender);
-Quill.register(CertificateIndexed);
-export const certificateDocumentFormats = ['certificateGender', 'certificateIndexed'];
-
 export const templateVisibilityFormat = 'templateVisibility';
 
 export interface TemplateCheck {
@@ -91,13 +46,15 @@ export interface TemplateCheck {
   value: string;
 }
 
-export function readTemplateCheck(value: unknown): TemplateCheck | null {
+export function readTemplateChecks(value: unknown): TemplateCheck[] | null {
   if (typeof value !== 'string') return null;
   try {
-    const check: Partial<TemplateCheck> | null = JSON.parse(value);
-    return check && typeof check.field === 'string' && typeof check.operator === 'string'
+    const parsed: unknown = JSON.parse(value);
+    const checks = Array.isArray(parsed) ? parsed : [parsed];
+    return checks.length > 0 && checks.length <= 12 && checks.every(check =>
+      check && typeof check.field === 'string' && typeof check.operator === 'string'
       && ['equals', 'notEquals', 'empty', 'filled'].includes(check.operator)
-      && typeof check.value === 'string' ? check as TemplateCheck : null;
+      && typeof check.value === 'string') ? checks as TemplateCheck[] : null;
   } catch {
     return null;
   }
@@ -105,65 +62,13 @@ export function readTemplateCheck(value: unknown): TemplateCheck | null {
 
 class TemplateVisibilityAttributor extends Parchment.Attributor {
   override canAdd(node: HTMLElement, value: unknown): boolean {
-    return readTemplateCheck(value) !== null && super.canAdd(node, value);
+    return readTemplateChecks(value) !== null && super.canAdd(node, value);
   }
 }
 
 Quill.register(new TemplateVisibilityAttributor(templateVisibilityFormat, 'data-template-visibility', {
   scope: Parchment.Scope.INLINE,
 }));
-
-export interface TemplateBranch extends TemplateCheck {
-  text: string;
-}
-
-export interface TemplateCondition {
-  branches: TemplateBranch[];
-  otherwise: string;
-}
-
-function displayTemplateCondition(node: HTMLElement, value: TemplateCondition): HTMLElement {
-  node.dataset['condition'] = JSON.stringify(value);
-  const texts = [...value.branches.map(branch => branch.text), value.otherwise].filter(Boolean);
-  node.textContent = 'Условие: ' + (texts.join(' / ') || 'пустой текст');
-  return node;
-}
-
-export class TemplateConditionalText extends Embed {
-  static override blotName = 'templateConditionalText';
-  static override tagName = 'span';
-  static override className = 'paper-receipt__conditional-text';
-
-  static override create(value: TemplateCondition): HTMLElement {
-    return displayTemplateCondition(super.create() as HTMLElement, value);
-  }
-
-  static override value(node: HTMLElement): TemplateCondition {
-    return JSON.parse(node.dataset['condition']!);
-  }
-}
-
-export class TemplateConditionalParagraph extends BlockEmbed {
-  static override blotName = 'templateConditionalParagraph';
-  static override tagName = 'div';
-  static override className = 'paper-receipt__conditional-paragraph';
-
-  static override create(value: TemplateCondition): HTMLElement {
-    const node = displayTemplateCondition(super.create() as HTMLElement, value);
-    node.contentEditable = 'false';
-    return node;
-  }
-
-  static override value(node: HTMLElement): TemplateCondition {
-    return JSON.parse(node.dataset['condition']!);
-  }
-}
-
-Quill.register(TemplateConditionalText);
-Quill.register(TemplateConditionalParagraph);
-export const templateConditionalFormats = [
-  TemplateConditionalText.blotName, TemplateConditionalParagraph.blotName, templateVisibilityFormat,
-];
 
 const paragraphAlignments = ['left', 'center', 'right', 'justify'];
 const paragraphLists = ['ordered', 'bullet'];
@@ -431,7 +336,7 @@ export class PaperReceiptEditor extends Quill {
         const length = typeof insert === 'string' ? insert.length : 1;
         const span = {index, length, attributes};
         index += length;
-        return typeof insert === 'string' || (insert && ('paperField' in insert || TemplateConditionalText.blotName in insert)) ? [span] : [];
+        return typeof insert === 'string' || (insert && 'paperField' in insert) ? [span] : [];
       });
     });
   }

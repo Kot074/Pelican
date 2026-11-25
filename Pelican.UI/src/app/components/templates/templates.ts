@@ -8,14 +8,14 @@ import type Table from 'quill/modules/table.js';
 import type Toolbar from 'quill/modules/toolbar.js';
 import {firstValueFrom} from 'rxjs';
 import {
-  certificateDocumentFormats, TemplateConditionalParagraph, TemplateConditionalText, templateConditionalFormats,
-  readTemplateCheck, templateVisibilityFormat, type TemplateCheck, type TemplateCondition,
+  readTemplateChecks, templateVisibilityFormat, type TemplateCheck,
   isPaperReceiptImage, PaperField, paperReceiptDefaultFontSize, paperReceiptFonts, paperReceiptFontSizes, paperReceiptDocumentFormats,
   PaperReceiptImage, paperReceiptImageLimit, paperReceiptImageTypes, paperReceiptSizeLimit, paperReceiptTableAlignments,
   PaperReceiptEditor, PaperReceiptLineBreak, PaperReceiptPageBreak, paperReceiptCellParagraphs, paperReceiptTableBorders,
   paperReceiptTableDimensionLimit, paperReceiptVerticalAlignments, setPaperReceiptContents,
   type PaperReceiptDocument, type PaperReceiptField,
 } from '../common/paper-receipt-document';
+import {TemplateFieldPicker} from './template-field-picker/template-field-picker';
 import {readTemplateClipboard, writeTemplateClipboard, type TemplateClipboard} from './templates-clipboard';
 
 const tableActions = {
@@ -23,18 +23,11 @@ const tableActions = {
   deleteRow: 'deleteRow', deleteColumn: 'deleteColumn', deleteTable: 'deleteTable',
 } as const;
 
-const fieldGroups = [
-  {key: 'paper', label: 'Доклад'},
-  {key: 'author', label: 'Автор'},
-  {key: 'payment', label: 'Оплата'},
-  {key: 'shared', label: 'Общие'},
-] as const;
-
 interface ImageSize { width: number; height: number; }
 type TableDimension = 'tableColumnWidth' | 'tableRowHeight';
 type TableSpan = 'tableColSpan' | 'tableRowSpan';
 type ClipboardAction = 'copy' | 'cut' | 'paste';
-type EditorDropdown = 'fields' | 'table';
+type EditorDropdown = 'table';
 type TemplateTab = 'letter' | 'document';
 type TemplateKind = 'paper-receipt' | 'payment-notification' | 'certificate';
 
@@ -65,6 +58,7 @@ interface CellSelectionPointer {
 @Component({
   selector: 'app-templates',
   templateUrl: './templates.html',
+  imports: [TemplateFieldPicker],
   styleUrls: ['./templates.css', './template-conditions.css'],
   encapsulation: ViewEncapsulation.None,
   host: {
@@ -75,6 +69,7 @@ interface CellSelectionPointer {
 })
 export class Templates {
   private readonly http = inject(HttpClient);
+  private readonly fieldPicker = viewChild<TemplateFieldPicker>('fieldPicker');
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly tableSizeDialog = viewChild.required<ElementRef<HTMLDialogElement>>('tableSizeDialog');
   private readonly tableSizeInput = viewChild.required<ElementRef<HTMLInputElement>>('tableSizeInput');
@@ -96,32 +91,9 @@ export class Templates {
   protected readonly busy = signal(false);
   protected readonly ready = signal(false);
   protected readonly error = signal('');
-  private readonly fields = signal<PaperReceiptField[]>([]);
+  protected readonly fields = signal<PaperReceiptField[]>([]);
   protected readonly activeDropdown = signal<EditorDropdown | null>(null);
-  protected readonly fieldQuery = signal('');
-  protected readonly normalizedFieldQuery = computed(() => this.normalizeFieldQuery(this.fieldQuery()));
-  protected readonly visibleFieldGroups = computed(() => this.groupFields(this.normalizedFieldQuery()));
-  protected readonly conditionFieldQuery = signal('');
-  private readonly normalizedConditionFieldQuery = computed(() => this.normalizeFieldQuery(this.conditionFieldQuery()));
   protected readonly selectedConditionFields = signal<string[]>([]);
-  protected readonly hasConditionFieldMatches = computed(() => this.groupFields(this.normalizedConditionFieldQuery()).length > 0);
-
-  private normalizeFieldQuery(query: string): string {
-    return query.trim().toLowerCase().replaceAll('ё', 'е');
-  }
-
-  private groupFields(query: string, selected = '') {
-    const matches = this.fields().filter(field =>
-      field.key === selected || this.normalizeFieldQuery(field.label).includes(query));
-    return fieldGroups.map(group => ({
-      ...group,
-      fields: matches.filter(field => field.group === group.key),
-    })).filter(group => group.fields.length > 0);
-  }
-
-  protected conditionFieldGroups(index: number) {
-    return this.groupFields(this.normalizedConditionFieldQuery(), this.selectedConditionFields()[index]);
-  }
 
   protected selectConditionField(index: number, key: string): void {
     this.selectedConditionFields.update(fields => fields.map((field, position) => position === index ? key : field));
@@ -244,6 +216,7 @@ export class Templates {
   }
 
   private resetEditorControls(): void {
+    this.fieldPicker()?.close();
     this.hasVisibilitySelection.set(false);
     this.clearCellSelection();
     this.editorMenuContext.set(null);
@@ -276,14 +249,9 @@ export class Templates {
     return true;
   }
 
-  protected toggleDropdown(dropdown: EditorDropdown, search?: HTMLInputElement): void {
-    const next = this.activeDropdown() === dropdown ? null : dropdown;
-    this.activeDropdown.set(next);
-    if (next === 'fields' && search) {
-      this.fieldQuery.set('');
-      this.changeDetector.detectChanges();
-      search.focus();
-    }
+  protected toggleDropdown(dropdown: EditorDropdown): void {
+    this.fieldPicker()?.close();
+    this.activeDropdown.set(this.activeDropdown() === dropdown ? null : dropdown);
   }
 
   protected dismissDropdown(event: MouseEvent): void {
@@ -302,35 +270,14 @@ export class Templates {
   }
 
   protected readonly conditionFormVersion = signal(0);
-  protected readonly visibilityMode = signal(false);
-  protected readonly visibilityCheck = signal<TemplateCheck | null>(null);
+  protected readonly visibilityChecks = signal<TemplateCheck[]>([]);
   protected readonly hasVisibilitySelection = signal(false);
   protected readonly canRemoveVisibility = signal(false);
-  protected readonly editingCondition = signal<{value: TemplateCondition; paragraph: boolean} | null>(null);
-  protected readonly branchIndexes = computed(() =>
-    this.editingCondition()?.value.branches.map((_, index) => index) ?? [0]);
   protected readonly conditionValues: Readonly<Record<string, readonly string[]>> = {
     certificateGenderValue: ['Мужской', 'Женский'],
     certificateIndexedValue: ['Да', 'Нет'],
   };
   private conditionRange?: Range;
-
-  protected editCondition(event: MouseEvent, dialog: HTMLDialogElement): void {
-    const editor = this.editor;
-    if (!editor || this.busy() || !(event.target instanceof Element)) return;
-    const node = event.target.closest<HTMLElement>('.paper-receipt__conditional-text, .paper-receipt__conditional-paragraph');
-    if (!node) return;
-    const blot = Quill.find(node);
-    if (!(blot instanceof TemplateConditionalText) && !(blot instanceof TemplateConditionalParagraph)) return;
-
-    const index = editor.getIndex(blot);
-    const paragraph = blot instanceof TemplateConditionalParagraph;
-    const value = TemplateConditionalText.value(node);
-    this.conditionRange = {index, length: 1};
-    this.visibilityMode.set(false);
-    this.editingCondition.set({value, paragraph});
-    this.showConditionDialog(dialog, value.branches.map(branch => branch.field));
-  }
 
   protected openVisibility(dialog: HTMLDialogElement): void {
     const editor = this.editor;
@@ -340,28 +287,22 @@ export class Templates {
     if (!ops.some(({insert}) => typeof insert === 'string' ? /[^\r\n]/.test(insert) : insert && 'paperField' in insert)) return;
 
     const format = editor.getFormat(range)[templateVisibilityFormat];
-    this.visibilityCheck.set(readTemplateCheck(format));
+    const checks = readTemplateChecks(format) ?? [];
+    this.visibilityChecks.set(checks);
     this.canRemoveVisibility.set(ops.some(({attributes}) => Boolean(attributes?.[templateVisibilityFormat])));
     this.conditionRange = range;
-    this.visibilityMode.set(true);
-    this.editingCondition.set(null);
-    this.showConditionDialog(dialog, [this.visibilityCheck()?.field ?? '']);
-  }
-
-  private showConditionDialog(dialog: HTMLDialogElement, selectedFields: string[]): void {
-    this.conditionFieldQuery.set('');
-    this.selectedConditionFields.set(selectedFields);
+    this.selectedConditionFields.set(checks.length ? checks.map(check => check.field) : ['']);
     this.conditionFormVersion.update(version => version + 1);
     this.changeDetector.detectChanges();
     dialog.showModal();
   }
 
-  protected applyVisibility(dialog: HTMLDialogElement, check: TemplateCheck | null): void {
+  protected applyVisibility(dialog: HTMLDialogElement, checks: TemplateCheck[] | null): void {
     const editor = this.editor;
     const range = this.conditionRange;
     if (!editor || !range) return;
 
-    const value = check ? JSON.stringify(check) : null;
+    const value = checks ? JSON.stringify(checks.length === 1 ? checks[0] : checks) : null;
     const change = new Delta().retain(range.index);
     for (const {insert} of editor.getContents(range.index, range.length).ops) {
       if (typeof insert === 'string') {
@@ -379,31 +320,17 @@ export class Templates {
     editor.setSelection(range, Quill.sources.SILENT);
   }
 
-  protected insertCondition(event: SubmitEvent, dialog: HTMLDialogElement): void {
+  protected submitVisibility(event: SubmitEvent, dialog: HTMLDialogElement): void {
     event.preventDefault();
-    const editor = this.editor;
-    const range = this.conditionRange;
-    if (!editor || !range) return;
+    const fields = this.selectedConditionFields();
+    if (fields.some(field => !field)) return;
     const data = new FormData(event.target as HTMLFormElement);
-    const text = (name: string) => String(data.get(name) ?? '');
-    const readCheck = (index: number): TemplateCheck => ({
-      field: text('field-' + index), operator: text('operator-' + index), value: text('value-' + index),
-    });
-    if (this.visibilityMode()) {
-      this.applyVisibility(dialog, readCheck(0));
-      return;
-    }
-    const editing = this.editingCondition();
-    if (!editing) return;
-    const condition: TemplateCondition = {
-      branches: this.branchIndexes().map(index => ({...readCheck(index), text: text('text-' + index)})),
-      otherwise: text('otherwise'),
-    };
-    const name = editing.paragraph ? TemplateConditionalParagraph.blotName : TemplateConditionalText.blotName;
-    const attributes = editor.getContents(range.index, 1).ops[0]?.attributes;
-    editor.updateContents(new Delta().retain(range.index).delete(1).insert({[name]: condition}, attributes),
-      Quill.sources.USER);
-    dialog.close();
+    const checks = fields.map((field, index): TemplateCheck => ({
+      field,
+      operator: String(data.get('operator-' + index) ?? ''),
+      value: String(data.get('value-' + index) ?? ''),
+    }));
+    this.applyVisibility(dialog, checks);
   }
 
   protected insertField(field: string): void {
@@ -1048,7 +975,7 @@ export class Templates {
     const selectedSizes = new Set<string>();
     if (range.length) {
       for (const {insert, attributes} of editor.getContents(range.index, range.length).ops) {
-        const text = typeof insert === 'string' ? /[^\n]/.test(insert) : insert && ('paperField' in insert || TemplateConditionalText.blotName in insert);
+        const text = typeof insert === 'string' ? /[^\n]/.test(insert) : insert && 'paperField' in insert;
         if (text) selectedSizes.add(String(attributes?.['size'] ?? paperReceiptDefaultFontSize));
         if (selectedSizes.size > 1) break;
       }
@@ -1167,7 +1094,7 @@ export class Templates {
           ],
         },
       },
-      formats: [...paperReceiptDocumentFormats, ...certificateDocumentFormats, ...templateConditionalFormats],
+      formats: [...paperReceiptDocumentFormats, templateVisibilityFormat],
       placeholder: 'Введите текст шаблона',
     });
     editor.selectedTableCells = () => this.cellSelection?.cells;

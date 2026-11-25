@@ -226,7 +226,7 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         database.Set<PaperReceiptTemplate>().AsNoTracking()
             .SingleAsync(template => template.Id == PaperReceiptTemplate.SharedId, cancellationToken);
 
-    private static JsonElement ParseOperations(string operations) => JsonSerializer.Deserialize<JsonElement>(operations);
+    private static JsonElement ParseOperations(string operations) => PaperReceiptContent.ReadTemplate(operations);
 
     private static bool IsValidTemplate(JsonElement operations, bool allowPageBreaks, IReadOnlySet<string>? sharedKeys = null,
         bool certificate = false) =>

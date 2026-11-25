@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Pelican.Proxy.PelicanData;
 using Xunit;
 
@@ -12,7 +11,7 @@ public sealed class CertificateContentTests
     [InlineData("", false, "Доклад принят")]
     public void RendersFieldsAndConditions(string gender, bool indexed, string expected)
     {
-        var template = JsonSerializer.Deserialize<JsonElement>("""
+        var template = PaperReceiptContent.ReadTemplate("""
             [
               {"insert":{"paperField":"certificateNumber"}},
               {"insert":{"paperField":"certificateDate"}},
@@ -25,6 +24,8 @@ public sealed class CertificateContentTests
             """);
         var request = new CertificateRequest(gender, "A-25/2026", new DateOnly(2026, 11, 24), 12, 2026, indexed);
         Assert.True(CertificateContent.IsValid(request));
+        Assert.DoesNotContain("certificateGender\"", template.GetRawText());
+        Assert.DoesNotContain("certificateIndexed\"", template.GetRawText());
         Assert.All(template.EnumerateArray(), operation =>
             Assert.True(PaperReceiptContent.IsSupportedOperation(operation, certificate: true)));
 
@@ -37,5 +38,20 @@ public sealed class CertificateContentTests
         Assert.True(result[3].GetProperty("attributes").GetProperty("bold").GetBoolean());
         Assert.Equal(indexed, inserts.Contains("Индексация в РИНЦ"));
         Assert.Equal(indexed ? 8 : 6, inserts.Length);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DefaultCertificateUsesVisibilityAndOmitsHiddenParagraph(bool indexed)
+    {
+        var template = DefaultCertificateTemplate.Operations;
+        Assert.All(template.EnumerateArray(), operation =>
+            Assert.True(PaperReceiptContent.IsSupportedOperation(operation, certificate: true)));
+        var request = new CertificateRequest("", "A-25", new DateOnly(2026, 11, 24), 12, 2026, indexed);
+        var result = CertificateContent.Render(template, new Dictionary<string, string>(), request);
+        var text = string.Concat(result.EnumerateArray().Select(operation => operation.GetProperty("insert").GetString()));
+        Assert.Equal(indexed, text.Contains("Материалы конференции внесены"));
+        Assert.Contains(indexed ? "2014 года).\n\nВыход сборника" : "с ISBN.\n\nВыход сборника", text);
     }
 }

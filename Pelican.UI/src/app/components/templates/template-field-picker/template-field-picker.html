@@ -1,0 +1,22 @@
+<button #toggle type="button" class="templates__dropdown-toggle" [attr.aria-controls]="panelId()"
+        [attr.aria-expanded]="open()" [disabled]="disabled()" (click)="togglePicker()">{{ label() }}</button>
+<div [id]="panelId()" class="templates__dropdown-panel" [hidden]="!open()">
+  <input #search class="templates__insert templates__field-search" type="search" aria-label="Поиск динамического поля"
+         placeholder="Найти поле" autocomplete="off" [value]="query()" (input)="query.set(search.value)">
+  <div class="templates__dropdown-list">
+    @for (group of visibleGroups(); track group.key + ':' + normalized()) {
+      <details class="templates__field-group" [open]="!!normalized()">
+        <summary class="templates__field-group-label">{{ group.label }}</summary>
+        <div class="templates__field-group-items">
+          @for (field of group.fields; track field.key) {
+            <button type="button" [attr.aria-current]="selected() === field.key ? 'true' : null"
+                    (click)="choose(field.key)">{{ field.label }}</button>
+          }
+        </div>
+      </details>
+    }
+    @if (!visibleGroups().length && normalized()) {
+      <p class="templates__dropdown-empty" role="status">Поля не найдены</p>
+    }
+  </div>
+</div>

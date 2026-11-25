@@ -21,13 +21,6 @@
   border: 1px solid #aeb9c4;
   border-radius: 4px;
 }
-.ql-editor .paper-receipt__conditional-text, .ql-editor .paper-receipt__conditional-paragraph,
-.ql-editor .paper-receipt__gender, .ql-editor .paper-receipt__indexed {
-  background: #e5effa;
-  color: #194e85;
-  overflow-wrap: anywhere;
-}
-
 .templates__editor [data-template-visibility] {
   background-color: #e5effa;
   text-decoration: underline dotted #2365a6;

@@ -133,7 +133,7 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
             .Where(item => item.Id == PaperReceiptTemplate.PaymentNotificationId)
             .Select(item => item.Operations).SingleOrDefaultAsync(ct);
         if (template is null) return UnprocessableEntity("Шаблон уведомления об оплате пуст.");
-        var operations = JsonSerializer.Deserialize<JsonElement>(template);
+        var operations = PaperReceiptContent.ReadTemplate(template);
         var recipient = (await database.Set<ConsumerEntity>().AsNoTracking()
             .Where(author => author.Id == paper.AuthorId).Select(author => author.Email)
             .SingleOrDefaultAsync(ct))?.Trim();

@@ -1,0 +1,7 @@
+:host { display: block; min-inline-size: 0; }
+:host(.templates__condition-field) .templates__dropdown-panel {
+  position: static;
+  inline-size: 100%;
+  box-sizing: border-box;
+}
+button[aria-current='true'] { font-weight: 600; }

@@ -17,8 +17,8 @@ internal static class PaperReceiptContent
             property.NameEquals("insert") ||
             (property.NameEquals("attributes") && property.Value.ValueKind == JsonValueKind.Object
                 && property.Value.EnumerateObject().All(attribute => attribute.NameEquals(Visibility)
-                    ? IsVisibilityTarget(insert) && TemplateCheck.Read(attribute.Value)?.IsValid(
-                        field => IsKnownField(field, sharedKeys, certificate)) == true
+                    ? IsVisibilityTarget(insert) && TemplateCheck.Read(attribute.Value) is { Length: >= 1 and <= 12 } checks &&
+                        checks.All(check => check is not null && check.IsValid(field => IsKnownField(field, sharedKeys, certificate)))
                     : IsSupportedAttribute(attribute, insert, property.Value)))) &&
         (insert.ValueKind == JsonValueKind.String || IsSupportedEmbed(insert, sharedKeys, certificate));
 
@@ -32,40 +32,59 @@ internal static class PaperReceiptContent
         insert.ValueKind == JsonValueKind.Object && insert.EnumerateObject().Count() == 1 &&
         insert.TryGetProperty("lineBreak", out var lineBreak) && lineBreak.ValueKind == JsonValueKind.True;
 
-    internal static bool UsesField(JsonElement operations, string field) => operations.EnumerateArray()
-        .Any(operation =>
-        {
-            var insert = operation.GetProperty("insert");
-            return GetField(insert) == field || GetVisibility(operation)?.Field == field ||
-                (GetCondition(insert, out var condition, out _) &&
-                    TemplateCondition.Read(condition)?.Branches.Any(branch => branch.Field == field) == true);
-        });
+    internal static JsonElement ReadTemplate(string value) =>
+        StoredTemplateUpgrade.Convert(JsonSerializer.Deserialize<JsonElement>(value));
+
+    internal static bool UsesField(JsonElement operations, string field) => operations.EnumerateArray().Any(operation =>
+        GetField(operation.GetProperty("insert")) == field ||
+        GetVisibility(operation)?.Any(check => check.Field == field) == true);
 
     internal static JsonElement Render(JsonElement operations, IReadOnlyDictionary<string, string> fields)
     {
         var rendered = new JsonArray();
+        var hiddenText = false;
+        var visibleContent = false;
         foreach (var operation in operations.EnumerateArray())
         {
             var insert = operation.GetProperty("insert");
-            if (GetCondition(insert, out var condition, out var paragraph))
+            if (GetVisibility(operation) is { } checks && checks.Any(check => !check.Matches(fields)))
             {
-                var text = TemplateCondition.Read(condition)?.Resolve(fields);
-                if (string.IsNullOrWhiteSpace(text)) continue;
-                var branch = operation.Deserialize<JsonObject>()!;
-                branch["insert"] = text;
-                rendered.Add(branch);
-                if (paragraph) rendered.Add(new JsonObject { ["insert"] = "\n" });
+                hiddenText = true;
                 continue;
             }
 
-            if (GetVisibility(operation) is { } visibility && !visibility.Matches(fields)) continue;
             var field = GetField(insert);
             var value = field is null ? null : fields.GetValueOrDefault(field, "");
             if (value == "") continue;
 
             var output = operation.Deserialize<JsonObject>()!;
+            var attributes = output["attributes"] as JsonObject;
             if (value is not null) output["insert"] = value.ReplaceLineEndings(" ");
-            if (output["attributes"] is JsonObject attributes)
+            if (output["insert"] is JsonValue inserted && inserted.TryGetValue<string>(out var text))
+            {
+                var lineEnd = text.IndexOf('\n');
+                if (lineEnd == 0 && hiddenText && !visibleContent && attributes?["table"] is null)
+                {
+                    text = text[1..];
+                    output["insert"] = text;
+                }
+                if (lineEnd >= 0)
+                {
+                    hiddenText = false;
+                    visibleContent = text[(text.LastIndexOf('\n') + 1)..].Length > 0;
+                }
+                else
+                {
+                    visibleContent |= text.Length > 0;
+                }
+                if (text.Length == 0) continue;
+            }
+            else
+            {
+                visibleContent = true;
+            }
+
+            if (attributes is not null)
             {
                 attributes.Remove("header");
                 attributes.Remove(Visibility);
@@ -77,21 +96,12 @@ internal static class PaperReceiptContent
         return JsonSerializer.SerializeToElement(rendered);
     }
 
-    private static TemplateCheck? GetVisibility(JsonElement operation) =>
+    private static TemplateCheck[]? GetVisibility(JsonElement operation) =>
         operation.TryGetProperty("attributes", out var attributes) && attributes.TryGetProperty(Visibility, out var value)
             ? TemplateCheck.Read(value) : null;
 
     private static bool IsVisibilityTarget(JsonElement insert) => GetField(insert) is not null ||
         (insert.ValueKind == JsonValueKind.String && (insert.GetString() ?? "").IndexOfAny(['\r', '\n']) < 0);
-
-    private static bool GetCondition(JsonElement insert, out JsonElement condition, out bool paragraph)
-    {
-        condition = default;
-        paragraph = false;
-        if (insert.ValueKind != JsonValueKind.Object) return false;
-        paragraph = insert.TryGetProperty("templateConditionalParagraph", out condition);
-        return paragraph || insert.TryGetProperty("templateConditionalText", out condition);
-    }
 
     private static string? GetField(JsonElement insert) =>
         insert.ValueKind == JsonValueKind.Object && insert.TryGetProperty("paperField", out var field)
@@ -165,10 +175,8 @@ internal static class PaperReceiptContent
     private static bool IsSupportedEmbed(JsonElement insert, IReadOnlySet<string>? sharedKeys, bool certificate)
     {
         if (insert.ValueKind != JsonValueKind.Object || insert.EnumerateObject().Count() != 1) return false;
-        if (IsLineBreak(insert) || (certificate && CertificateContent.IsCondition(insert))) return true;
+        if (IsLineBreak(insert)) return true;
         if (GetField(insert) is { } field) return IsKnownField(field, sharedKeys, certificate);
-        if (GetCondition(insert, out var condition, out _))
-            return TemplateCondition.Read(condition)?.IsValid(key => IsKnownField(key, sharedKeys, certificate)) == true;
         return insert.TryGetProperty("image", out var image) && image.ValueKind == JsonValueKind.String
             && IsSupportedImage(image.GetString()!);
     }

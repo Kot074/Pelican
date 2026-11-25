@@ -12,7 +12,7 @@ public sealed class TemplateConditionTests
     [InlineData("", "по умолчанию")]
     public void RendersFirstMatchingBranch(string title, string expected)
     {
-        var template = JsonSerializer.Deserialize<JsonElement>("""
+        var template = PaperReceiptContent.ReadTemplate("""
             [
               {"insert":{"templateConditionalText":{"branches":[
                 {"field":"title","operator":"equals","value":"alpha","text":"первый"},
@@ -28,6 +28,7 @@ public sealed class TemplateConditionTests
 
         Assert.All(template.EnumerateArray(), operation =>
             Assert.True(PaperReceiptContent.IsSupportedOperation(operation)));
+        Assert.DoesNotContain("templateConditional", template.GetRawText());
         Assert.True(PaperReceiptContent.UsesField(template, "title"));
         Assert.False(PaperReceiptContent.UsesField(template, "coauthors"));
 
@@ -46,14 +47,13 @@ public sealed class TemplateConditionTests
     public void ValidatesFieldAgainstTemplateCatalog()
     {
         var operation = JsonSerializer.Deserialize<JsonElement>("""
-            {"insert":{"templateConditionalText":{"branches":[
-              {"field":"certificateIndexedValue","operator":"empty","value":"","text":"Текст"}
-            ],"otherwise":""}}}
+            {"insert":"Текст","attributes":{"templateVisibility":"{\"field\":\"certificateIndexedValue\",\"operator\":\"empty\",\"value\":\"\"}"}}
             """);
 
         Assert.False(PaperReceiptContent.IsSupportedOperation(operation));
         Assert.True(PaperReceiptContent.IsSupportedOperation(operation, certificate: true));
     }
+
     [Theory]
     [InlineData("Да", "filled", "", true)]
     [InlineData("Нет", "filled", "", false)]

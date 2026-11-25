@@ -1,6 +1,5 @@
 using System.ComponentModel.DataAnnotations;
 using System.Data;
-using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -55,9 +54,9 @@ public sealed class SharedTemplateFieldsController(PelicanDataDbContext database
         if (field is null) return NotFound();
         var template = await database.Set<PaperReceiptTemplate>().AsNoTracking().SingleAsync(t => t.Id == PaperReceiptTemplate.SharedId, ct);
         var uses = new List<string>();
-        if (PaperReceiptContent.UsesField(JsonSerializer.Deserialize<JsonElement>(template.Operations), field.Key))
+        if (PaperReceiptContent.UsesField(PaperReceiptContent.ReadTemplate(template.Operations), field.Key))
             uses.Add("Сопроводительное письмо");
-        if (PaperReceiptContent.UsesField(JsonSerializer.Deserialize<JsonElement>(template.DocumentOperations ?? "[]"), field.Key))
+        if (PaperReceiptContent.UsesField(PaperReceiptContent.ReadTemplate(template.DocumentOperations ?? "[]"), field.Key))
             uses.Add("Документ (PDF)");
         if (uses.Count > 0)
             return Conflict(new { message = $"Поле используется в шаблонах «Прием доклада» — {string.Join(", ", uses)}. Сначала удалите его из указанных шаблонов." });
@@ -66,14 +65,14 @@ public sealed class SharedTemplateFieldsController(PelicanDataDbContext database
             .Select(item => item.Operations)
             .SingleOrDefaultAsync(ct);
         if (paymentOperations is not null &&
-            PaperReceiptContent.UsesField(JsonSerializer.Deserialize<JsonElement>(paymentOperations), field.Key))
+            PaperReceiptContent.UsesField(PaperReceiptContent.ReadTemplate(paymentOperations), field.Key))
             return Conflict(new { message = "Поле используется в шаблоне «Уведомление об оплате». Сначала удалите его из шаблона." });
         var certificateOperations = await database.Set<PaperReceiptTemplate>().AsNoTracking()
             .Where(item => item.Id == PaperReceiptTemplate.CertificateId)
             .Select(item => item.DocumentOperations)
             .SingleOrDefaultAsync(ct);
         if (certificateOperations is not null &&
-            PaperReceiptContent.UsesField(JsonSerializer.Deserialize<JsonElement>(certificateOperations), field.Key))
+            PaperReceiptContent.UsesField(PaperReceiptContent.ReadTemplate(certificateOperations), field.Key))
             return Conflict(new { message = "Поле используется в шаблоне «Справка». Сначала удалите его из шаблона." });
         database.Remove(field);
         await database.SaveChangesAsync(ct);
