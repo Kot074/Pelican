@@ -54,4 +54,29 @@ public sealed class TemplateConditionTests
         Assert.False(PaperReceiptContent.IsSupportedOperation(operation));
         Assert.True(PaperReceiptContent.IsSupportedOperation(operation, certificate: true));
     }
+    [Theory]
+    [InlineData("Да", "filled", "", true)]
+    [InlineData("Нет", "filled", "", false)]
+    [InlineData("Да", "empty", "", false)]
+    [InlineData("Нет", "empty", "", true)]
+    [InlineData("Нет", "equals", "Нет", true)]
+    [InlineData("Да", "notEquals", "Да", false)]
+    public void AppliesVisibilityWithoutChangingInlineFormatting(string value, string operation, string expected,
+        bool visible)
+    {
+        var attribute = JsonSerializer.Serialize(new { field = "noPrintedCopy", @operator = operation, value = expected });
+        var template = JsonSerializer.SerializeToElement(new[]
+        {
+            new { insert = "Справка", attributes = new { bold = true, templateVisibility = (string?)attribute } },
+            new { insert = "Общий текст", attributes = new { bold = true, templateVisibility = (string?)null } }
+        });
+        Assert.True(PaperReceiptContent.IsSupportedOperation(template[0]));
+        Assert.True(PaperReceiptContent.UsesField(template, "noPrintedCopy"));
+
+        var result = PaperReceiptContent.Render(template, new Dictionary<string, string> { ["noPrintedCopy"] = value });
+        Assert.Equal(visible ? 2 : 1, result.GetArrayLength());
+        Assert.Equal(visible ? "Справка" : "Общий текст", result[0].GetProperty("insert").GetString());
+        Assert.True(result[0].GetProperty("attributes").GetProperty("bold").GetBoolean());
+        Assert.False(result[0].GetProperty("attributes").TryGetProperty("templateVisibility", out _));
+    }
 }

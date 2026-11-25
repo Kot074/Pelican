@@ -9,7 +9,7 @@ import type Toolbar from 'quill/modules/toolbar.js';
 import {firstValueFrom} from 'rxjs';
 import {
   certificateDocumentFormats, TemplateConditionalParagraph, TemplateConditionalText, templateConditionalFormats,
-  type TemplateCondition,
+  readTemplateCheck, templateVisibilityFormat, type TemplateCheck, type TemplateCondition,
   isPaperReceiptImage, PaperField, paperReceiptDefaultFontSize, paperReceiptFonts, paperReceiptFontSizes, paperReceiptDocumentFormats,
   PaperReceiptImage, paperReceiptImageLimit, paperReceiptImageTypes, paperReceiptSizeLimit, paperReceiptTableAlignments,
   PaperReceiptEditor, PaperReceiptLineBreak, PaperReceiptPageBreak, paperReceiptCellParagraphs, paperReceiptTableBorders,
@@ -227,6 +227,7 @@ export class Templates {
   }
 
   private resetEditorControls(): void {
+    this.hasVisibilitySelection.set(false);
     this.clearCellSelection();
     this.editorMenuContext.set(null);
     this.inTable.set(false);
@@ -285,6 +286,10 @@ export class Templates {
 
   protected readonly conditionFormVersion = signal(0);
   protected readonly conditionError = signal('');
+  protected readonly visibilityMode = signal(false);
+  protected readonly visibilityCheck = signal<TemplateCheck | null>(null);
+  protected readonly hasVisibilitySelection = signal(false);
+  protected readonly canRemoveVisibility = signal(false);
   protected readonly editingCondition = signal<{value: TemplateCondition; paragraph: boolean} | null>(null);
   protected readonly branchIndexes = computed(() =>
     this.editingCondition()?.value.branches.map((_, index) => index) ?? [0]);
@@ -298,6 +303,7 @@ export class Templates {
     const range = this.editor?.getSelection(true);
     if (!range) return;
     this.conditionRange = range;
+    this.visibilityMode.set(false);
     this.editingCondition.set(null);
     this.activeDropdown.set(null);
     this.conditionError.set('');
@@ -318,11 +324,54 @@ export class Templates {
     const paragraph = blot instanceof TemplateConditionalParagraph;
     const value = TemplateConditionalText.value(node);
     this.conditionRange = {index, length: 1};
+    this.visibilityMode.set(false);
     this.editingCondition.set({value, paragraph});
     this.conditionError.set('');
     this.conditionFormVersion.update(version => version + 1);
     this.changeDetector.detectChanges();
     dialog.showModal();
+  }
+
+  protected openVisibility(dialog: HTMLDialogElement): void {
+    const editor = this.editor;
+    const range = editor?.getSelection(true);
+    if (!editor || !range?.length || this.busy() || this.cellSelection) return;
+    const ops = editor.getContents(range.index, range.length).ops;
+    if (!ops.some(({insert}) => typeof insert === 'string' ? /[^\r\n]/.test(insert) : insert && 'paperField' in insert)) return;
+
+    const format = editor.getFormat(range)[templateVisibilityFormat];
+    this.visibilityCheck.set(readTemplateCheck(format));
+    this.canRemoveVisibility.set(ops.some(({attributes}) => Boolean(attributes?.[templateVisibilityFormat])));
+    this.conditionRange = range;
+    this.visibilityMode.set(true);
+    this.editingCondition.set(null);
+    this.conditionError.set('');
+    this.conditionFormVersion.update(version => version + 1);
+    this.changeDetector.detectChanges();
+    dialog.showModal();
+  }
+
+  protected applyVisibility(dialog: HTMLDialogElement, check: TemplateCheck | null): void {
+    const editor = this.editor;
+    const range = this.conditionRange;
+    if (!editor || !range) return;
+
+    const value = check ? JSON.stringify(check) : null;
+    const change = new Delta().retain(range.index);
+    for (const {insert} of editor.getContents(range.index, range.length).ops) {
+      if (typeof insert === 'string') {
+        for (const part of insert.match(/[^\r\n]+|[\r\n]/g) ?? []) {
+          change.retain(part.length, /[\r\n]/.test(part) ? undefined : {[templateVisibilityFormat]: value});
+        }
+      } else {
+        change.retain(1, insert && 'paperField' in insert ? {[templateVisibilityFormat]: value} : undefined);
+      }
+    }
+    editor.history.cutoff();
+    editor.updateContents(change, Quill.sources.USER);
+    editor.history.cutoff();
+    dialog.close();
+    editor.setSelection(range, Quill.sources.SILENT);
   }
 
   protected insertCondition(event: SubmitEvent, dialog: HTMLDialogElement): void {
@@ -332,11 +381,15 @@ export class Templates {
     if (!editor || !range) return;
     const data = new FormData(event.target as HTMLFormElement);
     const text = (name: string) => String(data.get(name) ?? '');
+    const readCheck = (index: number): TemplateCheck => ({
+      field: text('field-' + index), operator: text('operator-' + index), value: text('value-' + index),
+    });
+    if (this.visibilityMode()) {
+      this.applyVisibility(dialog, readCheck(0));
+      return;
+    }
     const condition: TemplateCondition = {
-      branches: this.branchIndexes().map(index => ({
-        field: text('field-' + index), operator: text('operator-' + index),
-        value: text('value-' + index), text: text('text-' + index),
-      })),
+      branches: this.branchIndexes().map(index => ({...readCheck(index), text: text('text-' + index)})),
       otherwise: text('otherwise'),
     };
     const editing = this.editingCondition();
@@ -1137,7 +1190,10 @@ export class Templates {
       }
       const range = event === 'selection-change' && value && 'index' in value ? value
         : event === 'text-change' && source === Quill.sources.USER ? editor.selection.lastRange : null;
-      if (range) this.updateSelection(editor, range);
+      if (range) {
+        this.hasVisibilitySelection.set(range.length > 0);
+        this.updateSelection(editor, range);
+      }
     });
     editor.root.setAttribute('role', 'textbox');
     editor.root.lang = 'ru';

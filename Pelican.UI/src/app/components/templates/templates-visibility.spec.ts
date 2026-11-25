@@ -1,0 +1,66 @@
+import {provideHttpClient} from '@angular/common/http';
+import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
+import {TestBed} from '@angular/core/testing';
+import Quill from 'quill';
+import {expect, it, vi} from 'vitest';
+import {templateVisibilityFormat} from '../common/paper-receipt-document';
+import {Templates} from './templates';
+
+it('adds and removes visibility on selected text without changing its formats', async () => {
+  TestBed.configureTestingModule({
+    imports: [Templates],
+    providers: [provideHttpClient(), provideHttpClientTesting()],
+  });
+  const fixture = TestBed.createComponent(Templates);
+  fixture.detectChanges();
+  const host: HTMLElement = fixture.nativeElement;
+  const templateDialog = host.querySelector<HTMLDialogElement>('.templates__dialog')!;
+  templateDialog.showModal = vi.fn(() => { templateDialog.open = true; });
+  host.querySelector<HTMLButtonElement>('.page-actions__button')!.click();
+  const http = TestBed.inject(HttpTestingController);
+  http.expectOne('/conferencesApi/conferences/templates/paper-receipt').flush({
+    operations: [{insert: 'Первый ', attributes: {bold: true}}, {insert: 'текст'}, {insert: '\n'}],
+    fields: [{key: 'title', label: 'Название доклада', group: 'paper'}],
+  });
+  await fixture.whenStable();
+  fixture.detectChanges();
+  http.verify();
+
+  const editor = Quill.find(host.querySelector('.templates__editor')!) as Quill;
+  vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
+  editor.setSelection(0, 12, Quill.sources.SILENT);
+  fixture.detectChanges();
+  const visibility = host.querySelector<HTMLButtonElement>('button[aria-label="Отображать если"]')!;
+  expect(visibility.disabled).toBe(false);
+  const dialog = host.querySelector<HTMLDialogElement>('.templates__condition')!;
+  dialog.showModal = vi.fn(() => { dialog.open = true; });
+  dialog.close = vi.fn(() => { dialog.open = false; });
+  visibility.click();
+  fixture.detectChanges();
+
+  const form = dialog.querySelector('form')!;
+  const field = form.querySelector<HTMLSelectElement>('[name="field-0"]')!;
+  const operator = form.querySelector<HTMLSelectElement>('[name="operator-0"]')!;
+  field.value = 'title';
+  operator.value = 'filled';
+  operator.dispatchEvent(new Event('change'));
+  fixture.detectChanges();
+  expect(form.querySelector('[name="value-0"]')).toBeNull();
+  form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+
+  const check = JSON.stringify({field: 'title', operator: 'filled', value: ''});
+  expect(editor.getContents().ops).toEqual([
+    {insert: 'Первый ', attributes: {bold: true, [templateVisibilityFormat]: check}},
+    {insert: 'текст', attributes: {[templateVisibilityFormat]: check}},
+    {insert: '\n'},
+  ]);
+
+  visibility.click();
+  fixture.detectChanges();
+  const remove = Array.from(dialog.querySelectorAll('button')).find(button => button.textContent === 'Снять условие')!;
+  remove.click();
+  expect(editor.getContents().ops).toEqual([
+    {insert: 'Первый ', attributes: {bold: true}},
+    {insert: 'текст\n'},
+  ]);
+});

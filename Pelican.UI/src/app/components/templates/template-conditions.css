@@ -20,3 +20,9 @@
   color: #194e85;
   overflow-wrap: anywhere;
 }
+
+.templates__editor [data-template-visibility] {
+  background-color: #e5effa;
+  text-decoration: underline dotted #2365a6;
+  text-underline-offset: .2em;
+}

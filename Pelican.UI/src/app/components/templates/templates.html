@@ -86,6 +86,14 @@
       </span>
       <span class="ql-formats">
         <button type="button" class="ql-link" title="Ссылка" aria-label="Ссылка"></button>
+        <button type="button" title="Отображать если" aria-label="Отображать если" aria-haspopup="dialog"
+                [disabled]="busy() || !hasVisibilitySelection()" (mousedown)="$event.preventDefault()"
+                (click)="openVisibility(conditionDialog)">
+          <svg viewBox="0 0 18 18" aria-hidden="true">
+            <path class="ql-stroke" d="M2 9s2.5-4.5 7-4.5S16 9 16 9s-2.5 4.5-7 4.5S2 9 2 9Z"></path>
+            <circle class="ql-stroke" cx="9" cy="9" r="1.7"></circle>
+          </svg>
+        </button>
       </span>
       <span class="ql-formats">
         <button type="button" class="ql-table" title="Добавить таблицу" aria-label="Добавить таблицу"
@@ -291,11 +299,12 @@
 </dialog>
 
 <dialog #conditionDialog class="templates__condition" aria-labelledby="template-condition-title">
-  <h2 id="template-condition-title">Условие</h2>
+  <h2 id="template-condition-title">{{ visibilityMode() ? 'Отображать если' : 'Условие' }}</h2>
   @for (version of [conditionFormVersion()]; track version) {
     <form (submit)="insertCondition($event, conditionDialog)">
       @for (index of branchIndexes(); track index) {
         @let branch = editingCondition()?.value?.branches?.[index];
+        @let check = visibilityMode() ? visibilityCheck() : branch;
         <fieldset>
           <legend>{{ index === 0 ? 'Если' : 'Иначе если' }}</legend>
           <div class="templates__condition-check">
@@ -303,39 +312,43 @@
                     [attr.autofocus]="index === 0 ? '' : null" (change)="field.value">
               <option value="">Выберите поле</option>
               @for (item of conditionFields(); track item.key) {
-                <option [value]="item.key" [selected]="branch?.field === item.key">{{ item.label }}</option>
+                <option [value]="item.key" [selected]="check?.field === item.key">{{ item.label }}</option>
               }
             </select>
             <select #operator [name]="'operator-' + index" aria-label="Проверка" (change)="operator.value">
-              <option value="equals" [selected]="!branch || branch.operator === 'equals'">Равно</option>
-              <option value="notEquals" [selected]="branch?.operator === 'notEquals'">Не равно</option>
-              <option value="filled" [selected]="branch?.operator === 'filled'">Заполнено</option>
-              <option value="empty" [selected]="branch?.operator === 'empty'">Пусто</option>
+              <option value="equals" [selected]="!check || check.operator === 'equals'">Равно</option>
+              <option value="notEquals" [selected]="check?.operator === 'notEquals'">Не равно</option>
+              <option value="filled" [selected]="check?.operator === 'filled'">Не пусто</option>
+              <option value="empty" [selected]="check?.operator === 'empty'">Пусто</option>
             </select>
             @if (operator.value !== 'filled' && operator.value !== 'empty') {
               @let values = conditionValues[field.value];
-              @if (values && (!branch || values.includes(branch.value) || branch.field !== field.value)) {
+              @if (values && (!check || values.includes(check.value) || check.field !== field.value)) {
                 <select [name]="'value-' + index" aria-label="Значение" required>
                   <option value="">Выберите значение</option>
                   @for (value of values; track value) {
-                    <option [value]="value" [selected]="branch?.value === value">{{ value }}</option>
+                    <option [value]="value" [selected]="check?.value === value">{{ value }}</option>
                   }
                 </select>
               } @else {
                 <input [name]="'value-' + index" aria-label="Значение" placeholder="Значение"
-                       maxlength="2000" [value]="branch?.value ?? ''">
+                       maxlength="2000" [value]="check?.value ?? ''">
               }
             }
           </div>
-          <label>Тогда
-            <input [name]="'text-' + index" maxlength="2000" [value]="branch?.text ?? ''">
-          </label>
+          @if (!visibilityMode()) {
+            <label>Тогда
+              <input [name]="'text-' + index" maxlength="2000" [value]="branch?.text ?? ''">
+            </label>
+          }
         </fieldset>
       }
-      <label>Иначе
-        <input name="otherwise" maxlength="2000" placeholder="Необязательно" [value]="editingCondition()?.value?.otherwise ?? ''">
-      </label>
-      @if (!editingCondition()) {
+      @if (!visibilityMode()) {
+        <label>Иначе
+          <input name="otherwise" maxlength="2000" placeholder="Необязательно" [value]="editingCondition()?.value?.otherwise ?? ''">
+        </label>
+      }
+      @if (!visibilityMode() && !editingCondition()) {
         <label class="templates__condition-paragraph">
           <input type="checkbox" name="paragraph"> Отдельным абзацем
         </label>
@@ -343,7 +356,10 @@
       @if (conditionError()) { <p role="alert">{{ conditionError() }}</p> }
       <div class="templates__settings-actions">
         <button class="templates__close" type="button" (click)="conditionDialog.close()">Отмена</button>
-        <button class="templates__save" type="submit">{{ editingCondition() ? 'Применить' : 'Вставить' }}</button>
+        @if (visibilityMode() && canRemoveVisibility()) {
+          <button class="templates__close" type="button" (click)="applyVisibility(conditionDialog, null)">Снять условие</button>
+        }
+        <button class="templates__save" type="submit">{{ visibilityMode() || editingCondition() ? 'Применить' : 'Вставить' }}</button>
       </div>
     </form>
   }

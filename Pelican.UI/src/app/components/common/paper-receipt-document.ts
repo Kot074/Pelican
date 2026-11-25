@@ -83,10 +83,37 @@ Quill.register(CertificateGender);
 Quill.register(CertificateIndexed);
 export const certificateDocumentFormats = ['certificateGender', 'certificateIndexed'];
 
-export interface TemplateBranch {
+export const templateVisibilityFormat = 'templateVisibility';
+
+export interface TemplateCheck {
   field: string;
   operator: string;
   value: string;
+}
+
+export function readTemplateCheck(value: unknown): TemplateCheck | null {
+  if (typeof value !== 'string') return null;
+  try {
+    const check: Partial<TemplateCheck> | null = JSON.parse(value);
+    return check && typeof check.field === 'string' && typeof check.operator === 'string'
+      && ['equals', 'notEquals', 'empty', 'filled'].includes(check.operator)
+      && typeof check.value === 'string' ? check as TemplateCheck : null;
+  } catch {
+    return null;
+  }
+}
+
+class TemplateVisibilityAttributor extends Parchment.Attributor {
+  override canAdd(node: HTMLElement, value: unknown): boolean {
+    return readTemplateCheck(value) !== null && super.canAdd(node, value);
+  }
+}
+
+Quill.register(new TemplateVisibilityAttributor(templateVisibilityFormat, 'data-template-visibility', {
+  scope: Parchment.Scope.INLINE,
+}));
+
+export interface TemplateBranch extends TemplateCheck {
   text: string;
 }
 
@@ -134,7 +161,9 @@ export class TemplateConditionalParagraph extends BlockEmbed {
 
 Quill.register(TemplateConditionalText);
 Quill.register(TemplateConditionalParagraph);
-export const templateConditionalFormats = [TemplateConditionalText.blotName, TemplateConditionalParagraph.blotName];
+export const templateConditionalFormats = [
+  TemplateConditionalText.blotName, TemplateConditionalParagraph.blotName, templateVisibilityFormat,
+];
 
 const paragraphAlignments = ['left', 'center', 'right', 'justify'];
 const paragraphLists = ['ordered', 'bullet'];

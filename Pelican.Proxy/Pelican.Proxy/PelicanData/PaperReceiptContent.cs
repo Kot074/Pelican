@@ -6,6 +6,7 @@ namespace Pelican.Proxy.PelicanData;
 
 internal static class PaperReceiptContent
 {
+    private const string Visibility = "templateVisibility";
     private const int MaxImageBytes = 512 * 1024;
 
     internal static bool IsSupportedOperation(JsonElement operation, IReadOnlySet<string>? sharedKeys = null,
@@ -15,7 +16,10 @@ internal static class PaperReceiptContent
         operation.EnumerateObject().All(property =>
             property.NameEquals("insert") ||
             (property.NameEquals("attributes") && property.Value.ValueKind == JsonValueKind.Object
-                && property.Value.EnumerateObject().All(attribute => IsSupportedAttribute(attribute, insert, property.Value)))) &&
+                && property.Value.EnumerateObject().All(attribute => attribute.NameEquals(Visibility)
+                    ? IsVisibilityTarget(insert) && TemplateCheck.Read(attribute.Value)?.IsValid(
+                        field => IsKnownField(field, sharedKeys, certificate)) == true
+                    : IsSupportedAttribute(attribute, insert, property.Value)))) &&
         (insert.ValueKind == JsonValueKind.String || IsSupportedEmbed(insert, sharedKeys, certificate));
 
     internal static bool IsPageBreakOperation(JsonElement operation) =>
@@ -32,7 +36,7 @@ internal static class PaperReceiptContent
         .Any(operation =>
         {
             var insert = operation.GetProperty("insert");
-            return GetField(insert) == field ||
+            return GetField(insert) == field || GetVisibility(operation)?.Field == field ||
                 (GetCondition(insert, out var condition, out _) &&
                     TemplateCondition.Read(condition)?.Branches.Any(branch => branch.Field == field) == true);
         });
@@ -54,19 +58,31 @@ internal static class PaperReceiptContent
                 continue;
             }
 
+            if (GetVisibility(operation) is { } visibility && !visibility.Matches(fields)) continue;
             var field = GetField(insert);
             var value = field is null ? null : fields.GetValueOrDefault(field, "");
             if (value == "") continue;
 
             var output = operation.Deserialize<JsonObject>()!;
             if (value is not null) output["insert"] = value.ReplaceLineEndings(" ");
-            if (output["attributes"] is JsonObject attributes && attributes.Remove("header") && attributes.Count == 0)
-                output.Remove("attributes");
+            if (output["attributes"] is JsonObject attributes)
+            {
+                attributes.Remove("header");
+                attributes.Remove(Visibility);
+                if (attributes.Count == 0) output.Remove("attributes");
+            }
             rendered.Add(output);
         }
 
         return JsonSerializer.SerializeToElement(rendered);
     }
+
+    private static TemplateCheck? GetVisibility(JsonElement operation) =>
+        operation.TryGetProperty("attributes", out var attributes) && attributes.TryGetProperty(Visibility, out var value)
+            ? TemplateCheck.Read(value) : null;
+
+    private static bool IsVisibilityTarget(JsonElement insert) => GetField(insert) is not null ||
+        (insert.ValueKind == JsonValueKind.String && (insert.GetString() ?? "").IndexOfAny(['\r', '\n']) < 0);
 
     private static bool GetCondition(JsonElement insert, out JsonElement condition, out bool paragraph)
     {
@@ -150,15 +166,16 @@ internal static class PaperReceiptContent
     {
         if (insert.ValueKind != JsonValueKind.Object || insert.EnumerateObject().Count() != 1) return false;
         if (IsLineBreak(insert) || (certificate && CertificateContent.IsCondition(insert))) return true;
-        bool KnownField(string field) => PaperReceiptFields.Contains(field) ||
-            (certificate && CertificateContent.Fields.Any(item => item.Key == field)) ||
-            (sharedKeys?.Contains(field) ?? Guid.TryParseExact(field, "N", out _));
-        if (GetField(insert) is { } field) return KnownField(field);
+        if (GetField(insert) is { } field) return IsKnownField(field, sharedKeys, certificate);
         if (GetCondition(insert, out var condition, out _))
-            return TemplateCondition.Read(condition)?.IsValid(KnownField) == true;
+            return TemplateCondition.Read(condition)?.IsValid(key => IsKnownField(key, sharedKeys, certificate)) == true;
         return insert.TryGetProperty("image", out var image) && image.ValueKind == JsonValueKind.String
             && IsSupportedImage(image.GetString()!);
     }
+
+    private static bool IsKnownField(string field, IReadOnlySet<string>? sharedKeys, bool certificate) =>
+        PaperReceiptFields.Contains(field) || (certificate && CertificateContent.Fields.Any(item => item.Key == field)) ||
+        (sharedKeys?.Contains(field) ?? Guid.TryParseExact(field, "N", out _));
 
     private static bool IsSupportedImage(string value)
     {
