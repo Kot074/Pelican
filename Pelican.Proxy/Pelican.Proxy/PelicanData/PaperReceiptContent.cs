@@ -29,14 +29,32 @@ internal static class PaperReceiptContent
         insert.TryGetProperty("lineBreak", out var lineBreak) && lineBreak.ValueKind == JsonValueKind.True;
 
     internal static bool UsesField(JsonElement operations, string field) => operations.EnumerateArray()
-        .Any(operation => GetField(operation.GetProperty("insert")) == field);
+        .Any(operation =>
+        {
+            var insert = operation.GetProperty("insert");
+            return GetField(insert) == field ||
+                (GetCondition(insert, out var condition, out _) &&
+                    TemplateCondition.Read(condition)?.Branches.Any(branch => branch.Field == field) == true);
+        });
 
     internal static JsonElement Render(JsonElement operations, IReadOnlyDictionary<string, string> fields)
     {
         var rendered = new JsonArray();
         foreach (var operation in operations.EnumerateArray())
         {
-            var field = GetField(operation.GetProperty("insert"));
+            var insert = operation.GetProperty("insert");
+            if (GetCondition(insert, out var condition, out var paragraph))
+            {
+                var text = TemplateCondition.Read(condition)?.Resolve(fields);
+                if (string.IsNullOrWhiteSpace(text)) continue;
+                var branch = operation.Deserialize<JsonObject>()!;
+                branch["insert"] = text;
+                rendered.Add(branch);
+                if (paragraph) rendered.Add(new JsonObject { ["insert"] = "\n" });
+                continue;
+            }
+
+            var field = GetField(insert);
             var value = field is null ? null : fields.GetValueOrDefault(field, "");
             if (value == "") continue;
 
@@ -48,6 +66,15 @@ internal static class PaperReceiptContent
         }
 
         return JsonSerializer.SerializeToElement(rendered);
+    }
+
+    private static bool GetCondition(JsonElement insert, out JsonElement condition, out bool paragraph)
+    {
+        condition = default;
+        paragraph = false;
+        if (insert.ValueKind != JsonValueKind.Object) return false;
+        paragraph = insert.TryGetProperty("templateConditionalParagraph", out condition);
+        return paragraph || insert.TryGetProperty("templateConditionalText", out condition);
     }
 
     private static string? GetField(JsonElement insert) =>
@@ -123,7 +150,12 @@ internal static class PaperReceiptContent
     {
         if (insert.ValueKind != JsonValueKind.Object || insert.EnumerateObject().Count() != 1) return false;
         if (IsLineBreak(insert) || (certificate && CertificateContent.IsCondition(insert))) return true;
-        if (GetField(insert) is { } field) return PaperReceiptFields.Contains(field) || (certificate && CertificateContent.Fields.Any(item => item.Key == field)) || (sharedKeys?.Contains(field) ?? Guid.TryParseExact(field, "N", out _));
+        bool KnownField(string field) => PaperReceiptFields.Contains(field) ||
+            (certificate && CertificateContent.Fields.Any(item => item.Key == field)) ||
+            (sharedKeys?.Contains(field) ?? Guid.TryParseExact(field, "N", out _));
+        if (GetField(insert) is { } field) return KnownField(field);
+        if (GetCondition(insert, out var condition, out _))
+            return TemplateCondition.Read(condition)?.IsValid(KnownField) == true;
         return insert.TryGetProperty("image", out var image) && image.ValueKind == JsonValueKind.String
             && IsSupportedImage(image.GetString()!);
     }

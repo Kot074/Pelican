@@ -28,12 +28,6 @@
   <div id="receipt-tab-panel" [attr.role]="hasTabs() ? 'tabpanel' : null"
        [attr.aria-labelledby]="hasTabs() ? 'receipt-tab-' + activeTab() : null">
   <div class="templates__toolbar" role="group" aria-label="Форматирование текста" [hidden]="!ready()">
-    @if (templateKind() === 'certificate') {
-      <button class="templates__insert" type="button" [disabled]="busy()" aria-haspopup="dialog"
-              (mousedown)="$event.preventDefault()" (click)="openCondition(conditionDialog, 'gender')">Формулировка по полу</button>
-      <button class="templates__insert" type="button" [disabled]="busy()" aria-haspopup="dialog"
-              (mousedown)="$event.preventDefault()" (click)="openCondition(conditionDialog, 'indexed')">Абзац РИНЦ</button>
-    }
     <div #colorPicker class="templates__color-picker" (mousedown)="$event.preventDefault()">
       <button #colorTrigger type="button" class="templates__insert templates__color-trigger" aria-label="Цвет текста"
               title="Цвет текста" aria-controls="receipt-color-palette" [attr.aria-expanded]="colorPaletteOpen()"
@@ -110,12 +104,20 @@
     <div class="templates__dropdown templates__dropdown--fields"
          (keydown.escape)="closeDropdownOnEscape($event, fieldToggle, 'fields')">
       <button #fieldToggle type="button" class="templates__dropdown-toggle" aria-controls="receipt-dynamic-fields"
-              [attr.aria-expanded]="activeDropdown() === 'fields'" [disabled]="busy() || !hasFields()"
+              [attr.aria-expanded]="activeDropdown() === 'fields'" [disabled]="busy()"
               (click)="toggleDropdown('fields', fieldSearch)">Динамическое поле</button>
       <div id="receipt-dynamic-fields" class="templates__dropdown-panel" [hidden]="activeDropdown() !== 'fields'">
         <input #fieldSearch class="templates__insert templates__field-search" type="search" aria-label="Поиск динамического поля"
                placeholder="Найти поле" autocomplete="off" [value]="fieldQuery()" (input)="fieldQuery.set(fieldSearch.value)">
         <div class="templates__dropdown-list">
+          @if (!normalizedFieldQuery() || 'условия добавить условие'.includes(normalizedFieldQuery())) {
+            <details class="templates__field-group" [open]="normalizedFieldQuery().length > 0">
+              <summary class="templates__field-group-label">Условия</summary>
+              <div class="templates__field-group-items">
+                <button type="button" aria-haspopup="dialog" (click)="openCondition(conditionDialog)">Добавить условие</button>
+              </div>
+            </details>
+          }
           @for (group of visibleFieldGroups(); track group.key + ':' + normalizedFieldQuery()) {
             <details class="templates__field-group" [open]="normalizedFieldQuery().length > 0">
               <summary class="templates__field-group-label">{{ group.label }}</summary>
@@ -125,7 +127,9 @@
                 }
               </div>
             </details>
-          } @empty {
+          }
+          @if (!visibleFieldGroups().length && normalizedFieldQuery()
+               && !'условия добавить условие'.includes(normalizedFieldQuery())) {
             <p class="templates__dropdown-empty" role="status">Поля не найдены</p>
           }
         </div>
@@ -188,7 +192,7 @@
        (pointerdown)="beginPointerSelection($event)" (pointermove)="trackPointerSelection($event)"
        (pointerleave)="trackPointerSelection($event)" (keyup)="cellSelectionKeyup($event)"
        (contextmenu)="openEditorMenu($event, editorMenu)"
-       (dblclick)="openImageSizeOnDoubleClick($event, imageSizeDialog, widthInput, heightInput)"></div>
+       (dblclick)="editCondition($event, conditionDialog); openImageSizeOnDoubleClick($event, imageSizeDialog, widthInput, heightInput)"></div>
   <div #editorMenu popover="auto" class="templates__context-menu" role="group" aria-label="Действия редактора"
        (keydown)="editorMenuKeydown($event, editorMenu)">
     @let context = editorMenuContext();
@@ -286,19 +290,53 @@
   </form>
 </dialog>
 
-<dialog #conditionDialog class="templates__condition" aria-labelledby="certificate-condition-title">
-  <h2 id="certificate-condition-title">{{ conditionKind() === 'gender' ? 'Формулировка по полу автора' : 'Если отмечена индексация в РИНЦ' }}</h2>
+<dialog #conditionDialog class="templates__condition" aria-labelledby="template-condition-title">
+  <h2 id="template-condition-title">Условие</h2>
+  @for (version of [conditionFormVersion()]; track version) {
   <form (submit)="insertCondition($event, conditionDialog)">
-    @if (conditionKind() === 'gender') {
-      <label>Мужской <input name="male" maxlength="2000"></label>
-      <label>Женский <input name="female" maxlength="2000"></label>
-      <label>Нейтральный <input name="neutral" maxlength="2000"></label>
-    } @else {
-      <label>Текст абзаца <input name="indexed" maxlength="2000" required></label>
+    <p>Выводится текст первой подходящей ветви.</p>
+    @for (index of branchIndexes(); track index) {
+      @let branch = editingCondition()?.value?.branches?.[index];
+      <fieldset>
+        <legend>{{ index === 0 ? 'Если' : 'Иначе если' }}</legend>
+        <label>Поле
+          <select [name]="'field-' + index" required>
+            <option value="">Выберите поле</option>
+            @for (field of conditionFields(); track field.key) {
+              <option [value]="field.key" [selected]="branch?.field === field.key">{{ field.label }}</option>
+            }
+          </select>
+        </label>
+        <label>Оператор
+          <select #operator [name]="'operator-' + index" (change)="operator.value">
+            <option value="equals" [selected]="branch?.operator === 'equals'">Равно</option>
+            <option value="notEquals" [selected]="branch?.operator === 'notEquals'">Не равно</option>
+            <option value="filled" [selected]="branch?.operator === 'filled'">Заполнено</option>
+            <option value="empty" [selected]="branch?.operator === 'empty'">Пусто</option>
+          </select>
+        </label>
+        <label [hidden]="operator.value === 'filled' || operator.value === 'empty'">Значение
+          <input [name]="'value-' + index" maxlength="2000" [value]="branch?.value ?? ''">
+        </label>
+        <label>Текст <input [name]="'text-' + index" maxlength="2000" [value]="branch?.text ?? ''"></label>
+      </fieldset>
     }
-    <div class="templates__actions">
-      <button class="templates__insert" type="button" (click)="conditionDialog.close()">Отмена</button>
-      <button class="templates__insert" type="submit">Вставить</button>
+    <div class="templates__settings-actions">
+      <button type="button" class="templates__close" [disabled]="conditionBranches() <= 1" (click)="changeBranchCount(-1)">Удалить последнюю ветвь</button>
+      <button type="button" class="templates__close" [disabled]="conditionBranches() >= 12" (click)="changeBranchCount(1)">Добавить ветвь</button>
+    </div>
+    <label>Текст по умолчанию <input name="otherwise" maxlength="2000" [value]="editingCondition()?.value?.otherwise ?? ''"></label>
+    <label [hidden]="!!editingCondition()">Размещение
+      <select name="placement">
+        <option value="inline">В строке</option>
+        <option value="paragraph">Отдельным абзацем</option>
+      </select>
+    </label>
+    @if (conditionError()) { <p role="alert">{{ conditionError() }}</p> }
+    <div class="templates__settings-actions">
+      <button class="templates__close" type="button" (click)="conditionDialog.close()">Отмена</button>
+      <button class="templates__save" type="submit">{{ editingCondition() ? 'Применить' : 'Вставить' }}</button>
     </div>
   </form>
+  }
 </dialog>

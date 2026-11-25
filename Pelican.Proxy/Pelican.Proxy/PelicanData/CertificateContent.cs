@@ -15,7 +15,9 @@ internal static class CertificateContent
     [
         new("certificateNumber", "Номер конференции", "paper"),
         new("certificateDate", "Дата конференции", "paper"),
-        new("certificateRelease", "Выход сборника запланирован на", "paper")
+        new("certificateRelease", "Выход сборника запланирован на", "paper"),
+        new("certificateGenderValue", "Пол автора (Мужской / Женский)", "author"),
+        new("certificateIndexedValue", "Индексация в РИНЦ (Да / Нет)", "paper")
     ];
 
     internal static bool IsValid(CertificateRequest request) =>
@@ -45,6 +47,13 @@ internal static class CertificateContent
         var values = new Dictionary<string, string>(fields)
         {
             ["certificateNumber"] = request.Number!.Trim(),
+            ["certificateGenderValue"] = request.Gender switch
+            {
+                "male" => "Мужской",
+                "female" => "Женский",
+                _ => ""
+            },
+            ["certificateIndexedValue"] = request.Indexed ? "Да" : "Нет",
             ["certificateDate"] = request.Date.ToString("d MMMM yyyy 'года'", Russian),
             ["certificateRelease"] = new DateOnly(request.ReleaseYear, request.ReleaseMonth, 1)
                 .ToString("MMMM yyyy 'года'", Russian)

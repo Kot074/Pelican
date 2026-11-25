@@ -82,3 +82,11 @@ Proxy формирует PDF напрямую из операций Quill Delta 
 `certificateNumber`, `certificateDate` и `certificateRelease`. В шаблоне
 `certificateGender` хранит варианты `male`, `female` и `neutral`, а
 `certificateIndexed` — текст отдельного абзаца.
+
+В письмах и документах можно использовать условные вставки `templateConditionalText`
+и `templateConditionalParagraph`. Вставка содержит `branches` (от 1 до 12 ветвей)
+и `otherwise` (текст по умолчанию). У ветви есть `field`, `operator`, `value` и `text`.
+Операторы `equals` и `notEquals` сравнивают значения без учёта регистра и крайних
+пробелов. `filled` и `empty` проверяют наличие текста. Для справки доступны поля
+`certificateGenderValue` («Мужской», «Женский» или пустое значение) и
+`certificateIndexedValue` («Да» или «Нет»).

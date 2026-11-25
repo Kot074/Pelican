@@ -8,7 +8,8 @@ import type Table from 'quill/modules/table.js';
 import type Toolbar from 'quill/modules/toolbar.js';
 import {firstValueFrom} from 'rxjs';
 import {
-  CertificateGender, CertificateIndexed, certificateDocumentFormats,
+  certificateDocumentFormats, TemplateConditionalParagraph, TemplateConditionalText, templateConditionalFormats,
+  type TemplateCondition,
   isPaperReceiptImage, PaperField, paperReceiptDefaultFontSize, paperReceiptFonts, paperReceiptFontSizes, paperReceiptDocumentFormats,
   PaperReceiptImage, paperReceiptImageLimit, paperReceiptImageTypes, paperReceiptSizeLimit, paperReceiptTableAlignments,
   PaperReceiptEditor, PaperReceiptLineBreak, PaperReceiptPageBreak, paperReceiptCellParagraphs, paperReceiptTableBorders,
@@ -98,7 +99,7 @@ export class Templates {
   private readonly fields = signal<PaperReceiptField[]>([]);
   protected readonly activeDropdown = signal<EditorDropdown | null>(null);
   protected readonly fieldQuery = signal('');
-  protected readonly hasFields = computed(() => this.fields().length > 0);
+  protected readonly conditionFields = this.fields.asReadonly();
   protected readonly normalizedFieldQuery = computed(() =>
     this.fieldQuery().trim().toLowerCase().replaceAll('ё', 'е'));
   protected readonly visibleFieldGroups = computed(() => {
@@ -282,21 +283,46 @@ export class Templates {
     trigger.focus();
   }
 
-  protected readonly conditionKind = signal<'gender' | 'indexed'>('gender');
+  protected readonly conditionFormVersion = signal(0);
+  protected readonly conditionBranches = signal(1);
+  protected readonly branchIndexes = computed(() => Array.from({length: this.conditionBranches()}, (_, index) => index));
+  protected readonly conditionError = signal('');
+  protected readonly editingCondition = signal<{value: TemplateCondition; paragraph: boolean} | null>(null);
   private conditionRange?: Range;
 
-  protected openCondition(dialog: HTMLDialogElement, kind: 'gender' | 'indexed'): void {
-    const editor = this.editor;
-    const range = editor?.getSelection(true);
-    if (!editor || !range) return;
-    if (kind === 'indexed' && (editor.getModule('table') as Table).getTable(range)[0]) {
-      this.error.set('Абзац РИНЦ можно вставить вне таблицы.');
-      return;
-    }
+  protected openCondition(dialog: HTMLDialogElement): void {
+    const range = this.editor?.getSelection(true);
+    if (!range) return;
     this.conditionRange = range;
-    this.conditionKind.set(kind);
-    (dialog.querySelector('form') as HTMLFormElement).reset();
+    this.editingCondition.set(null);
+    this.activeDropdown.set(null);
+    this.conditionBranches.set(1);
+    this.conditionError.set('');
+    this.conditionFormVersion.update(version => version + 1);
     dialog.showModal();
+  }
+
+  protected editCondition(event: MouseEvent, dialog: HTMLDialogElement): void {
+    const editor = this.editor;
+    if (!editor || this.busy() || !(event.target instanceof Element)) return;
+    const node = event.target.closest<HTMLElement>('.paper-receipt__conditional-text, .paper-receipt__conditional-paragraph');
+    if (!node) return;
+    const blot = Quill.find(node);
+    if (!(blot instanceof TemplateConditionalText) && !(blot instanceof TemplateConditionalParagraph)) return;
+
+    const index = editor.getIndex(blot);
+    const paragraph = blot instanceof TemplateConditionalParagraph;
+    const value = TemplateConditionalText.value(node);
+    this.conditionRange = {index, length: 1};
+    this.editingCondition.set({value, paragraph});
+    this.conditionBranches.set(value.branches.length);
+    this.conditionError.set('');
+    this.conditionFormVersion.update(version => version + 1);
+    dialog.showModal();
+  }
+
+  protected changeBranchCount(delta: number): void {
+    this.conditionBranches.update(count => Math.min(12, Math.max(1, count + delta)));
   }
 
   protected insertCondition(event: SubmitEvent, dialog: HTMLDialogElement): void {
@@ -306,12 +332,28 @@ export class Templates {
     if (!editor || !range) return;
     const data = new FormData(event.target as HTMLFormElement);
     const text = (name: string) => String(data.get(name) ?? '');
-    if (this.conditionKind() === 'gender') {
-      const variants = {male: text('male'), female: text('female'), neutral: text('neutral')};
-      editor.updateContents(new Delta().retain(range.index).delete(range.length)
-        .insert({[CertificateGender.blotName]: variants}, this.getInlineFormats(editor, range)), Quill.sources.USER);
+    const condition: TemplateCondition = {
+      branches: Array.from({length: this.conditionBranches()}, (_, index) => ({
+        field: text('field-' + index), operator: text('operator-' + index),
+        value: text('value-' + index), text: text('text-' + index),
+      })),
+      otherwise: text('otherwise'),
+    };
+    const editing = this.editingCondition();
+    if (editing) {
+      const name = editing.paragraph ? TemplateConditionalParagraph.blotName : TemplateConditionalText.blotName;
+      const attributes = editor.getContents(range.index, 1).ops[0]?.attributes;
+      editor.updateContents(new Delta().retain(range.index).delete(1).insert({[name]: condition}, attributes),
+        Quill.sources.USER);
+    } else if (text('placement') === 'paragraph') {
+      if ((editor.getModule('table') as Table).getTable(range)[0]) {
+        this.conditionError.set('Условный абзац можно вставить вне таблицы.');
+        return;
+      }
+      editor.insertEmbed(range.index, TemplateConditionalParagraph.blotName, condition, Quill.sources.USER);
     } else {
-      editor.insertEmbed(range.index, CertificateIndexed.blotName, text('indexed'), Quill.sources.USER);
+      editor.updateContents(new Delta().retain(range.index).delete(range.length)
+        .insert({[TemplateConditionalText.blotName]: condition}, this.getInlineFormats(editor, range)), Quill.sources.USER);
     }
     dialog.close();
   }
@@ -958,7 +1000,7 @@ export class Templates {
     const selectedSizes = new Set<string>();
     if (range.length) {
       for (const {insert, attributes} of editor.getContents(range.index, range.length).ops) {
-        const text = typeof insert === 'string' ? /[^\n]/.test(insert) : insert && 'paperField' in insert;
+        const text = typeof insert === 'string' ? /[^\n]/.test(insert) : insert && ('paperField' in insert || TemplateConditionalText.blotName in insert);
         if (text) selectedSizes.add(String(attributes?.['size'] ?? paperReceiptDefaultFontSize));
         if (selectedSizes.size > 1) break;
       }
@@ -1077,7 +1119,7 @@ export class Templates {
           ],
         },
       },
-      formats: [...paperReceiptDocumentFormats, ...certificateDocumentFormats],
+      formats: [...paperReceiptDocumentFormats, ...certificateDocumentFormats, ...templateConditionalFormats],
       placeholder: 'Введите текст шаблона',
     });
     editor.selectedTableCells = () => this.cellSelection?.cells;

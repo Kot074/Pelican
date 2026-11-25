@@ -83,6 +83,59 @@ Quill.register(CertificateGender);
 Quill.register(CertificateIndexed);
 export const certificateDocumentFormats = ['certificateGender', 'certificateIndexed'];
 
+export interface TemplateBranch {
+  field: string;
+  operator: string;
+  value: string;
+  text: string;
+}
+
+export interface TemplateCondition {
+  branches: TemplateBranch[];
+  otherwise: string;
+}
+
+function displayTemplateCondition(node: HTMLElement, value: TemplateCondition): HTMLElement {
+  node.dataset['condition'] = JSON.stringify(value);
+  const texts = [...value.branches.map(branch => branch.text), value.otherwise].filter(Boolean);
+  node.textContent = 'Условие: ' + (texts.join(' / ') || 'пустой текст');
+  return node;
+}
+
+export class TemplateConditionalText extends Embed {
+  static override blotName = 'templateConditionalText';
+  static override tagName = 'span';
+  static override className = 'paper-receipt__conditional-text';
+
+  static override create(value: TemplateCondition): HTMLElement {
+    return displayTemplateCondition(super.create() as HTMLElement, value);
+  }
+
+  static override value(node: HTMLElement): TemplateCondition {
+    return JSON.parse(node.dataset['condition']!);
+  }
+}
+
+export class TemplateConditionalParagraph extends BlockEmbed {
+  static override blotName = 'templateConditionalParagraph';
+  static override tagName = 'div';
+  static override className = 'paper-receipt__conditional-paragraph';
+
+  static override create(value: TemplateCondition): HTMLElement {
+    const node = displayTemplateCondition(super.create() as HTMLElement, value);
+    node.contentEditable = 'false';
+    return node;
+  }
+
+  static override value(node: HTMLElement): TemplateCondition {
+    return JSON.parse(node.dataset['condition']!);
+  }
+}
+
+Quill.register(TemplateConditionalText);
+Quill.register(TemplateConditionalParagraph);
+export const templateConditionalFormats = [TemplateConditionalText.blotName, TemplateConditionalParagraph.blotName];
+
 const paragraphAlignments = ['left', 'center', 'right', 'justify'];
 const paragraphLists = ['ordered', 'bullet'];
 const firstLineIndentValues = ['1'];
@@ -349,7 +402,7 @@ export class PaperReceiptEditor extends Quill {
         const length = typeof insert === 'string' ? insert.length : 1;
         const span = {index, length, attributes};
         index += length;
-        return typeof insert === 'string' || (insert && 'paperField' in insert) ? [span] : [];
+        return typeof insert === 'string' || (insert && ('paperField' in insert || TemplateConditionalText.blotName in insert)) ? [span] : [];
       });
     });
   }
