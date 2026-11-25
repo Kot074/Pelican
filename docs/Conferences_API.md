@@ -78,7 +78,7 @@ Proxy формирует PDF напрямую из операций Quill Delta 
 `gender` (пустое значение, `male` или `female`), `number`, `date` (ISO-дата),
 `releaseMonth` (1–12), `releaseYear`, `indexed` (логическое значение) и необязательный
 `outgoingNumber` (исходящий номер, до 100 символов).
-Ответ содержит готовые операции документа в `operations`. Изменения параметров
+Ответ содержит готовые операции документа в `operations`. После формирования UI открывает диалог печати браузера. Изменения параметров
 действуют на текущую справку. Каталог шаблона справки включает поля
 `certificateNumber`, `certificateDate`, `certificateRelease` и `certificateOutgoingNumber` («Исх. номер»).
 

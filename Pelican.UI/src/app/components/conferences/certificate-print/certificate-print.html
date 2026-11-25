@@ -1,8 +1,7 @@
 <dialog class="certificate-print" #dialog aria-labelledby="certificate-print-title"
-        [class.certificate-print--preview]="preview()"
-        (cancel)="busy() && $event.preventDefault()">
-  <h2 id="certificate-print-title">{{ preview() ? 'Предпросмотр справки' : 'Печать справки' }}</h2>
-  <form #form class="certificate-print__form" [hidden]="preview()" (submit)="generate($event)">
+        (cancel)="busy() && $event.preventDefault()" (close)="clearPrintState()">
+  <h2 id="certificate-print-title">Печать справки</h2>
+  <form #form class="certificate-print__form" (submit)="printCertificate($event)">
     <label>Пол автора
       <select #genderInput [value]="gender()" (change)="selectGender(genderInput.value)">
         <option value="">Не указан</option>
@@ -27,18 +26,11 @@
     @if (error()) { <p role="alert">{{ error() }}</p> }
     <div class="certificate-print__actions">
       <button type="button" [disabled]="busy()" (click)="close()">Отмена</button>
-      <button type="submit" [disabled]="busy()" [attr.aria-busy]="busy()" aria-label="Предпросмотр">
-        <span [class.certificate-print__pending]="busy()">Предпросмотр</span>
+      <button type="submit" [disabled]="busy()" [attr.aria-busy]="busy()" aria-label="Печать">
+        <span [class.certificate-print__pending]="busy()">Печать</span>
         @if (busy()) { <span class="certificate-print__spinner" aria-hidden="true"></span> }
       </button>
     </div>
   </form>
-  <div class="certificate-print__document" [hidden]="!preview()" #document></div>
-  @if (preview()) {
-    <div class="certificate-print__actions">
-      <button type="button" (click)="preview.set(false)">К параметрам</button>
-      <button type="button" (click)="close()">Закрыть</button>
-      <button type="button" (click)="print()">Печать</button>
-    </div>
-  }
+  <div class="certificate-print__document" #document></div>
 </dialog>

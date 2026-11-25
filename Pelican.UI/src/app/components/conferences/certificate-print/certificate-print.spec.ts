@@ -4,7 +4,7 @@ import {TestBed} from '@angular/core/testing';
 import {expect, it, vi} from 'vitest';
 import {CertificatePrint} from './certificate-print';
 
-it('sends the publication period and outgoing number when previewing a certificate', async () => {
+it('opens browser printing only after certificate generation succeeds', async () => {
   TestBed.configureTestingModule({
     imports: [CertificatePrint],
     providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -25,16 +25,32 @@ it('sends the publication period and outgoing number when previewing a certifica
   form.querySelector<HTMLInputElement>('input[type="month"]')!.value = '2027-01';
   form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
 
+  const print = vi.spyOn(window, 'print').mockImplementation(() => {
+    expect(dialog.classList.contains('certificate-print--printing')).toBe(true);
+    expect(dialog.querySelector('.ql-editor')?.textContent).toBe('Справка');
+    window.dispatchEvent(new Event('afterprint'));
+  });
   const request = http.expectOne('/conferencesApi/conferences/conference/papers/paper/certificate');
   expect(request.request.method).toBe('POST');
   expect(request.request.body).toEqual({
     gender: 'female', number: 'CONF-24', date: '2026-11-24', releaseMonth: 1, releaseYear: 2027, indexed: false,
     outgoingNumber: 'Исх-17/26',
   });
-  request.flush({operations: [{insert: 'Справка\n'}]});
+  expect(print).not.toHaveBeenCalled();
+  request.flush({message: 'Документ справки пуст.'}, {status: 422, statusText: 'Unprocessable Entity'});
   await fixture.whenStable();
   fixture.detectChanges();
-  expect(dialog.classList.contains('certificate-print--preview')).toBe(true);
-  expect(dialog.querySelector('.ql-editor')?.textContent).toBe('Справка');
+  expect(dialog.querySelector('[role="alert"]')?.textContent).toBe('Документ справки пуст.');
+  expect(print).not.toHaveBeenCalled();
+
+  form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+  http.expectOne('/conferencesApi/conferences/conference/papers/paper/certificate')
+    .flush({operations: [{insert: 'Справка\n'}]});
+  await fixture.whenStable();
+  fixture.detectChanges();
+  expect(print).toHaveBeenCalledTimes(1);
+  expect(dialog.classList.contains('certificate-print--printing')).toBe(false);
+  expect(dialog.querySelector('h2')?.textContent).toBe('Печать справки');
+  print.mockRestore();
   http.verify();
 });

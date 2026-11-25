@@ -16,6 +16,7 @@ export function suggestedGender(patronymic?: string): string {
   templateUrl: './certificate-print.html',
   styleUrl: './certificate-print.css',
   encapsulation: ViewEncapsulation.None,
+  host: {'(window:afterprint)': 'clearPrintState()'},
 })
 export class CertificatePrint {
   private readonly http = inject(HttpClient);
@@ -27,7 +28,6 @@ export class CertificatePrint {
   private opening = 0;
   protected readonly gender = signal('');
   protected readonly busy = signal(false);
-  protected readonly preview = signal(false);
   protected readonly error = signal('');
 
   open(conferenceId: string, paperId: string, authorId: string): void {
@@ -37,13 +37,12 @@ export class CertificatePrint {
     this.endpoint = `/conferencesApi/conferences/${conferenceId}/papers/${paperId}/certificate`;
     this.form().nativeElement.reset();
     this.gender.set('');
-    this.preview.set(false);
     this.error.set('');
     dialog.showModal();
 
     this.http.get<{patronymic?: string}>(`/consumersApi/consumers/${authorId}`).subscribe({
       next: ({patronymic}) => {
-        if (dialog.open && opening === this.opening && !this.busy() && !this.preview()) {
+        if (dialog.open && opening === this.opening && !this.busy()) {
           this.gender.set(suggestedGender(patronymic));
         }
       },
@@ -56,7 +55,7 @@ export class CertificatePrint {
     this.gender.set(value);
   }
 
-  protected async generate(event: SubmitEvent): Promise<void> {
+  protected async printCertificate(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     if (this.busy()) return;
     ++this.opening;
@@ -75,6 +74,7 @@ export class CertificatePrint {
     const [, releaseYear, releaseMonth] = releasePeriod;
 
     this.error.set('');
+    this.clearPrintState();
     this.busy.set(true);
     try {
       const {operations} = await firstValueFrom(this.http.post<PaperReceiptDocument>(this.endpoint, {
@@ -86,8 +86,11 @@ export class CertificatePrint {
         readOnly: true, formats: paperReceiptDocumentFormats, modules: {toolbar: false, table: true},
       });
       setPaperReceiptContents(this.viewer, operations);
-      this.preview.set(true);
+      await Promise.allSettled(Array.from(this.viewer.root.querySelectorAll('img'), image => image.decode()));
+      this.dialog().nativeElement.classList.add('certificate-print--printing');
+      window.print();
     } catch (error) {
+      this.clearPrintState();
       this.error.set(error instanceof HttpErrorResponse && typeof error.error?.message === 'string'
         ? error.error.message : 'Не удалось сформировать справку. Проверьте параметры и повторите попытку.');
     } finally {
@@ -99,7 +102,7 @@ export class CertificatePrint {
     this.dialog().nativeElement.close();
   }
 
-  protected print(): void {
-    window.print();
+  protected clearPrintState(): void {
+    this.dialog().nativeElement.classList.remove('certificate-print--printing');
   }
 }
