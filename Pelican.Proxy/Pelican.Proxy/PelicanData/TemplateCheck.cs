@@ -37,6 +37,7 @@ internal sealed record TemplateCheck(string Field, string Operator, string Value
         return Operator switch
         {
             "equals" or "notEquals" or "filled" or "empty" => true,
+            "contains" => ValueTypes.GetValueOrDefault(Field, "text") == "text" && !string.IsNullOrWhiteSpace(Value),
             "greater" or "less" => CompareOrdered(ValueTypes.GetValueOrDefault(Field, "text"), Value.Trim(), Value.Trim()) == 0,
             _ => false
         };
@@ -51,6 +52,8 @@ internal sealed record TemplateCheck(string Field, string Operator, string Value
         {
             "equals" => Equal(type, value, Value.Trim()),
             "notEquals" => !Equal(type, value, Value.Trim()),
+            "contains" => type == "text" && !string.IsNullOrWhiteSpace(Value) &&
+                value.Contains(Value.Trim(), StringComparison.OrdinalIgnoreCase),
             "greater" => CompareOrdered(type, value, Value.Trim()) > 0,
             "less" => CompareOrdered(type, value, Value.Trim()) < 0,
             "filled" => filled,

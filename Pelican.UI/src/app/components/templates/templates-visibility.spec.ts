@@ -68,6 +68,7 @@ it('adds and removes visibility on selected text without changing its formats', 
   const operators = () => Array.from(operator.options, option => option.value);
   chooseField('Дата');
   expect(form.querySelector<HTMLInputElement>('[name="value-0"]')?.type).toBe('date');
+  expect(operators()).not.toContain('contains');
   expect(operators()).toContain('greater');
   expect(operators()).toContain('less');
   chooseField('Количество');
@@ -85,13 +86,22 @@ it('adds and removes visibility on selected text without changing its formats', 
   expect(Array.from(options, option => option.value)).toEqual(['', 'Да', 'Нет']);
   chooseField('ДОКЛАДА');
   expect(trigger.textContent).toContain('Название доклада');
+  expect(operators()).toContain('contains');
   operator.value = 'filled';
   operator.dispatchEvent(new Event('change'));
   fixture.detectChanges();
   expect(form.querySelector('[name="value-0"]')).toBeNull();
+  operator.value = 'contains';
+  operator.dispatchEvent(new Event('change'));
+  fixture.detectChanges();
+  const value = form.querySelector<HTMLInputElement>('[name="value-0"]')!;
+  value.value = '   ';
+  expect(value.checkValidity()).toBe(false);
+  value.value = 'тема';
+  expect(value.checkValidity()).toBe(true);
   form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
 
-  const check = JSON.stringify({field: 'title', operator: 'filled', value: ''});
+  const check = JSON.stringify({field: 'title', operator: 'contains', value: 'тема'});
   expect(editor.getContents().ops).toEqual([
     {insert: 'Первый ', attributes: {bold: true, [templateVisibilityFormat]: check}},
     {insert: 'текст', attributes: {[templateVisibilityFormat]: check}},

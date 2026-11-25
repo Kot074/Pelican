@@ -282,6 +282,9 @@
           <select #operator class="templates__insert" [name]="'operator-' + index" aria-label="Проверка" (change)="operator.value">
             <option value="equals" [selected]="!check || check.operator === 'equals'">Равно</option>
             <option value="notEquals" [selected]="check?.operator === 'notEquals'">Не равно</option>
+            @if (field && (!type || type === 'text')) {
+              <option value="contains" [selected]="check?.operator === 'contains'">Содержит</option>
+            }
             @if (type === 'number' || type === 'date') {
               <option value="greater" [selected]="check?.operator === 'greater'">Больше</option>
               <option value="less" [selected]="check?.operator === 'less'">Меньше</option>
@@ -302,7 +305,9 @@
               } @else {
                 <input class="templates__insert" [name]="'value-' + index" aria-label="Значение" placeholder="Значение"
                        [type]="input.type" [attr.step]="input.type === 'time' ? '1' : input.type === 'number' ? 'any' : null"
-                       [required]="input.type !== 'text'" maxlength="2000" [value]="input.value">
+                       [required]="input.type !== 'text' || operator.value === 'contains'"
+                       [attr.pattern]="operator.value === 'contains' ? containsValuePattern : null"
+                       maxlength="2000" [value]="input.value">
               }
             }
           }

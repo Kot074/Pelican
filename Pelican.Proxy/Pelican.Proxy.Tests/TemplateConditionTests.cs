@@ -121,4 +121,18 @@ public sealed class TemplateConditionTests
         Assert.False(new TemplateCheck(field, "greater", expected).IsValid(_ => true));
         Assert.False(new TemplateCheck(field, "less", expected).IsValid(_ => true));
     }
+
+    [Theory]
+    [InlineData("title", "Научная конференция", "КОНФЕРЕНЦ", true, true)]
+    [InlineData("title", "Научная конференция", "форум", true, false)]
+    [InlineData("title", "", "а", true, false)]
+    [InlineData("title", "Название", "   ", false, false)]
+    [InlineData("total", "10", "1", false, false)]
+    [InlineData("noPrintedCopy", "Да", "д", false, false)]
+    public void SearchesForSubstringOnlyInTextFields(string field, string current, string expected, bool valid, bool matches)
+    {
+        var check = new TemplateCheck(field, "contains", expected);
+        Assert.Equal(valid, check.IsValid(_ => true));
+        Assert.Equal(matches, check.Matches(new Dictionary<string, string> { [field] = current }));
+    }
 }

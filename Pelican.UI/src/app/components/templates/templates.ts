@@ -273,6 +273,7 @@ export class Templates {
   protected readonly visibilityChecks = signal<TemplateCheck[]>([]);
   protected readonly hasVisibilitySelection = signal(false);
   protected readonly canRemoveVisibility = signal(false);
+  protected readonly containsValuePattern = '.*\\S.*';
   protected readonly conditionFieldsByKey = computed(() =>
     new Map(this.fields().map(field => [field.key, field])));
 

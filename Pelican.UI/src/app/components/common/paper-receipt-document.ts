@@ -55,7 +55,7 @@ export function readTemplateChecks(value: unknown): TemplateCheck[] | null {
     const checks = Array.isArray(parsed) ? parsed : [parsed];
     return checks.length > 0 && checks.length <= 12 && checks.every(check =>
       check && typeof check.field === 'string' && typeof check.operator === 'string'
-      && ['equals', 'notEquals', 'greater', 'less', 'empty', 'filled'].includes(check.operator)
+      && ['equals', 'notEquals', 'contains', 'greater', 'less', 'empty', 'filled'].includes(check.operator)
       && typeof check.value === 'string') ? checks as TemplateCheck[] : null;
   } catch {
     return null;
