@@ -76,10 +76,11 @@ Proxy формирует PDF напрямую из операций Quill Delta 
 Печать справки для сохранённого доклада использует POST
 `/conferencesApi/conferences/{id}/papers/{paperId}/certificate`. Тело запроса включает
 `gender` (пустое значение, `male` или `female`), `number`, `date` (ISO-дата),
-`releaseMonth` (1–12), `releaseYear` и `indexed` (логическое значение).
+`releaseMonth` (1–12), `releaseYear`, `indexed` (логическое значение) и необязательный
+`outgoingNumber` (исходящий номер, до 100 символов).
 Ответ содержит готовые операции документа в `operations`. Изменения параметров
 действуют на текущую справку. Каталог шаблона справки включает поля
-`certificateNumber`, `certificateDate` и `certificateRelease`.
+`certificateNumber`, `certificateDate`, `certificateRelease` и `certificateOutgoingNumber` («Исх. номер»).
 
 Пол доступен через `certificateGenderValue` («Мужской», «Женский» или пустое
 значение), индексация — через `certificateIndexedValue` («Да» или «Нет»).

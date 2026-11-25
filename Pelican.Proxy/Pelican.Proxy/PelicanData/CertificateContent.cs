@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace Pelican.Proxy.PelicanData;
 
 public sealed record CertificateRequest(string? Gender, string? Number, DateOnly Date, int ReleaseMonth,
-    int ReleaseYear, bool Indexed);
+    int ReleaseYear, bool Indexed, string? OutgoingNumber = null);
 
 internal static class CertificateContent
 {
@@ -13,6 +13,7 @@ internal static class CertificateContent
     internal static IReadOnlyList<PaperReceiptField> Fields { get; } =
     [
         new("certificateNumber", "Номер конференции", "paper"),
+        new("certificateOutgoingNumber", "Исх. номер", "paper"),
         new("certificateDate", "Дата конференции", "paper", "date"),
         new("certificateRelease", "Выход сборника запланирован на", "paper", "month"),
         new("certificateGenderValue", "Пол автора (Мужской / Женский)", "author", "choice", ["Мужской", "Женский"]),
@@ -24,7 +25,8 @@ internal static class CertificateContent
         request.Number is { Length: >= 1 and <= 100 } number && !string.IsNullOrWhiteSpace(number) &&
         number.All(character => character is >= ' ' and <= '~') &&
         request.Date != default && request.ReleaseMonth is >= 1 and <= 12 &&
-        request.ReleaseYear is >= 1 and <= 9999;
+        request.ReleaseYear is >= 1 and <= 9999 &&
+        (request.OutgoingNumber is null || request.OutgoingNumber.Length <= 100 && !request.OutgoingNumber.Any(char.IsControl));
 
     internal static JsonElement Render(JsonElement template, IReadOnlyDictionary<string, string> fields,
         CertificateRequest request)
@@ -32,6 +34,7 @@ internal static class CertificateContent
         var values = new Dictionary<string, string>(fields)
         {
             ["certificateNumber"] = request.Number!.Trim(),
+            ["certificateOutgoingNumber"] = request.OutgoingNumber?.Trim() ?? "",
             ["certificateGenderValue"] = request.Gender switch
             {
                 "male" => "Мужской",

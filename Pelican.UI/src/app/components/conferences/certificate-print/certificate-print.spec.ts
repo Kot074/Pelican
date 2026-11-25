@@ -4,7 +4,7 @@ import {TestBed} from '@angular/core/testing';
 import {expect, it, vi} from 'vitest';
 import {CertificatePrint} from './certificate-print';
 
-it('sends the month and year selected in a single field when previewing a certificate', async () => {
+it('sends the publication period and outgoing number when previewing a certificate', async () => {
   TestBed.configureTestingModule({
     imports: [CertificatePrint],
     providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -20,6 +20,7 @@ it('sends the month and year selected in a single field when previewing a certif
   http.expectOne('/consumersApi/consumers/author').flush({patronymic: 'Али кызы'});
   const form = dialog.querySelector('form')!;
   form.querySelector<HTMLInputElement>('input[name="number"]')!.value = 'CONF-24';
+  form.querySelector<HTMLInputElement>('input[name="outgoingNumber"]')!.value = 'Исх-17/26';
   form.querySelector<HTMLInputElement>('input[name="date"]')!.value = '2026-11-24';
   form.querySelector<HTMLInputElement>('input[type="month"]')!.value = '2027-01';
   form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
@@ -28,6 +29,7 @@ it('sends the month and year selected in a single field when previewing a certif
   expect(request.request.method).toBe('POST');
   expect(request.request.body).toEqual({
     gender: 'female', number: 'CONF-24', date: '2026-11-24', releaseMonth: 1, releaseYear: 2027, indexed: false,
+    outgoingNumber: 'Исх-17/26',
   });
   request.flush({operations: [{insert: 'Справка\n'}]});
   await fixture.whenStable();

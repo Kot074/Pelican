@@ -80,6 +80,7 @@ export class CertificatePrint {
       const {operations} = await firstValueFrom(this.http.post<PaperReceiptDocument>(this.endpoint, {
         gender: this.gender(), number, date: data.get('date'), releaseMonth: Number(releaseMonth),
         releaseYear: Number(releaseYear), indexed: data.has('indexed'),
+        outgoingNumber: String(data.get('outgoingNumber') ?? '').trim(),
       }));
       this.viewer ??= new Quill(this.document().nativeElement, {
         readOnly: true, formats: paperReceiptDocumentFormats, modules: {toolbar: false, table: true},

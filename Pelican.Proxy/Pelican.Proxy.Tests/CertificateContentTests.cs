@@ -54,4 +54,27 @@ public sealed class CertificateContentTests
         Assert.Equal(indexed, text.Contains("Материалы конференции внесены"));
         Assert.Contains(indexed ? "2014 года).\n\nВыход сборника" : "с ISBN.\n\nВыход сборника", text);
     }
+
+    [Theory]
+    [InlineData(" Исх-17/26 ", "Исх-17/26")]
+    [InlineData("   ", null)]
+    [InlineData(null, null)]
+    public void RendersOptionalOutgoingNumber(string? outgoingNumber, string? expected)
+    {
+        var template = PaperReceiptContent.ReadTemplate("""
+            [{"insert":{"paperField":"certificateOutgoingNumber"}}]
+            """);
+        Assert.Contains(CertificateContent.Fields, field =>
+            field.Key == "certificateOutgoingNumber" && field.Label == "Исх. номер");
+        Assert.True(PaperReceiptContent.IsSupportedOperation(template[0], certificate: true));
+        Assert.False(PaperReceiptContent.IsSupportedOperation(template[0]));
+
+        var request = new CertificateRequest("", "A-25", new DateOnly(2026, 11, 24), 12, 2026, false, outgoingNumber);
+        Assert.True(CertificateContent.IsValid(request));
+        var result = CertificateContent.Render(template, new Dictionary<string, string>(), request);
+        if (expected is null)
+            Assert.Empty(result.EnumerateArray());
+        else
+            Assert.Equal(expected, Assert.Single(result.EnumerateArray()).GetProperty("insert").GetString());
+    }
 }
