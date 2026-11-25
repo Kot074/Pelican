@@ -21,14 +21,6 @@
   overflow-wrap: anywhere;
   text-align: start;
 }
-.templates__condition fieldset {
-  display: grid;
-  gap: .65rem;
-  min-inline-size: 0;
-  margin: 0;
-  border: 1px solid #aeb9c4;
-  border-radius: 4px;
-}
 .templates__editor [data-template-visibility] {
   background-color: #e5effa;
   text-decoration: underline dotted #2365a6;

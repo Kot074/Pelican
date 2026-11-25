@@ -1,7 +1,11 @@
 :host { display: block; min-inline-size: 0; }
-:host(.templates__condition-field) .templates__dropdown-panel {
-  position: static;
-  inline-size: 100%;
+.templates__dropdown-panel--floating {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  border: 0;
   box-sizing: border-box;
+  inline-size: min(19rem, calc(100vw - 1rem));
+  overflow: auto;
 }
 button[aria-current='true'] { font-weight: 600; }

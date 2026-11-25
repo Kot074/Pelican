@@ -273,34 +273,32 @@
     <form class="templates__settings" (submit)="submitVisibility($event, conditionDialog)">
       @for (field of selectedConditionFields(); track $index; let index = $index) {
         @let check = visibilityChecks()[index];
-        <fieldset>
-          <legend>{{ index === 0 ? 'Если' : 'И одновременно' }}</legend>
-          <div class="templates__condition-check">
-            <app-template-field-picker class="templates__dropdown templates__condition-field"
-                                       [panelId]="'condition-dynamic-fields-' + index" [fields]="fields()" [selected]="field"
-                                       (picked)="selectConditionField(index, $event)" />
-            <select #operator class="templates__insert" [name]="'operator-' + index" aria-label="Проверка" (change)="operator.value">
-              <option value="equals" [selected]="!check || check.operator === 'equals'">Равно</option>
-              <option value="notEquals" [selected]="check?.operator === 'notEquals'">Не равно</option>
-              <option value="filled" [selected]="check?.operator === 'filled'">Не пусто</option>
-              <option value="empty" [selected]="check?.operator === 'empty'">Пусто</option>
-            </select>
-            @if (operator.value !== 'filled' && operator.value !== 'empty') {
-              @let values = conditionValues[field];
-              @if (values && (!check || values.includes(check.value) || check.field !== field)) {
-                <select class="templates__insert" [name]="'value-' + index" aria-label="Значение" required>
-                  <option value="">Выберите значение</option>
-                  @for (value of values; track value) {
-                    <option [value]="value" [selected]="check?.value === value">{{ value }}</option>
-                  }
-                </select>
-              } @else {
-                <input class="templates__insert" [name]="'value-' + index" aria-label="Значение" placeholder="Значение"
-                       maxlength="2000" [value]="check?.value ?? ''">
-              }
+        <div class="templates__condition-check">
+          <app-template-field-picker class="templates__dropdown templates__condition-field"
+                                     [panelId]="'condition-dynamic-fields-' + index" [fields]="fields()" [selected]="field"
+                                     [floating]="true"
+                                     (picked)="selectConditionField(index, $event)" />
+          <select #operator class="templates__insert" [name]="'operator-' + index" aria-label="Проверка" (change)="operator.value">
+            <option value="equals" [selected]="!check || check.operator === 'equals'">Равно</option>
+            <option value="notEquals" [selected]="check?.operator === 'notEquals'">Не равно</option>
+            <option value="filled" [selected]="check?.operator === 'filled'">Не пусто</option>
+            <option value="empty" [selected]="check?.operator === 'empty'">Пусто</option>
+          </select>
+          @if (operator.value !== 'filled' && operator.value !== 'empty') {
+            @let values = conditionValues[field];
+            @if (values && (!check || values.includes(check.value) || check.field !== field)) {
+              <select class="templates__insert" [name]="'value-' + index" aria-label="Значение" required>
+                <option value="">Выберите значение</option>
+                @for (value of values; track value) {
+                  <option [value]="value" [selected]="check?.value === value">{{ value }}</option>
+                }
+              </select>
+            } @else {
+              <input class="templates__insert" [name]="'value-' + index" aria-label="Значение" placeholder="Значение"
+                     maxlength="2000" [value]="check?.value ?? ''">
             }
-          </div>
-        </fieldset>
+          }
+        </div>
       }
       <div class="templates__settings-actions">
         <button class="templates__close" type="button" (click)="conditionDialog.close()">Отмена</button>

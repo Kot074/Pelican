@@ -1,6 +1,7 @@
 <button #toggle type="button" class="templates__dropdown-toggle" [attr.aria-controls]="panelId()"
         [attr.aria-expanded]="open()" [disabled]="disabled()" (click)="togglePicker()">{{ label() }}</button>
-<div [id]="panelId()" class="templates__dropdown-panel" [hidden]="!open()">
+<div #panel [id]="panelId()" class="templates__dropdown-panel" [class.templates__dropdown-panel--floating]="floating()"
+     [attr.popover]="floating() && supportsPopover ? 'manual' : null" [hidden]="!open()">
   <input #search class="templates__insert templates__field-search" type="search" aria-label="Поиск динамического поля"
          placeholder="Найти поле" autocomplete="off" [value]="query()" (input)="query.set(search.value)">
   <div class="templates__dropdown-list">

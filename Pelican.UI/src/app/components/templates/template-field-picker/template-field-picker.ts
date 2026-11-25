@@ -12,13 +12,15 @@ const groups = [
   selector: 'app-template-field-picker',
   templateUrl: './template-field-picker.html',
   styleUrl: './template-field-picker.css',
-  host: {'(document:click)': 'dismissOutside($event)', '(keydown.escape)': 'dismissOnEscape($event)'},
+  host: {'(document:click)': 'dismissOutside($event)', '(keydown.escape)': 'dismissOnEscape($event)', '(window:resize)': 'closeFloatingPanel()'},
 })
 export class TemplateFieldPicker {
   readonly fields = input.required<readonly PaperReceiptField[]>();
   readonly panelId = input.required<string>();
   readonly selected = input('');
   readonly disabled = input(false);
+  readonly floating = input(false);
+  protected readonly supportsPopover = typeof HTMLElement.prototype.showPopover === 'function';
   readonly picked = output<string>();
   readonly opened = output<void>();
   protected readonly open = signal(false);
@@ -33,6 +35,7 @@ export class TemplateFieldPicker {
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly search = viewChild<ElementRef<HTMLInputElement>>('search');
+  private readonly panel = viewChild.required<ElementRef<HTMLElement>>('panel');
   private readonly toggle = viewChild.required<ElementRef<HTMLButtonElement>>('toggle');
 
   protected togglePicker(): void {
@@ -44,6 +47,11 @@ export class TemplateFieldPicker {
     this.open.set(true);
     this.opened.emit();
     this.changeDetector.detectChanges();
+    if (this.floating()) {
+      const panel = this.panel().nativeElement;
+      if (this.supportsPopover) panel.showPopover();
+      this.positionPanel(panel);
+    }
     this.search()?.nativeElement.focus();
   }
 
@@ -54,7 +62,26 @@ export class TemplateFieldPicker {
   }
 
   close(): void {
+    if (!this.open()) return;
+    if (this.floating() && this.supportsPopover) this.panel().nativeElement.hidePopover();
     this.open.set(false);
+  }
+
+  protected closeFloatingPanel(): void {
+    if (this.floating()) this.close();
+  }
+
+  private positionPanel(panel: HTMLElement): void {
+    const anchor = this.toggle().nativeElement.getBoundingClientRect();
+    const viewport = panel.ownerDocument.documentElement;
+    const margin = 8;
+    const below = viewport.clientHeight - anchor.bottom - margin;
+    const above = anchor.top - margin;
+    const opensAbove = below < 240 && above > below;
+    panel.style.left = Math.max(margin, Math.min(anchor.left, viewport.clientWidth - panel.offsetWidth - margin)) + 'px';
+    panel.style.top = opensAbove ? 'auto' : anchor.bottom + 'px';
+    panel.style.bottom = opensAbove ? viewport.clientHeight - anchor.top + 'px' : 'auto';
+    panel.style.maxHeight = Math.max(0, opensAbove ? above : below) + 'px';
   }
 
   protected dismissOutside(event: MouseEvent): void {
