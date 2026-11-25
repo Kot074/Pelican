@@ -285,17 +285,20 @@
             <option value="empty" [selected]="check?.operator === 'empty'">Пусто</option>
           </select>
           @if (operator.value !== 'filled' && operator.value !== 'empty') {
-            @let values = conditionValues[field];
-            @if (values && (!check || values.includes(check.value) || check.field !== field)) {
-              <select class="templates__insert" [name]="'value-' + index" aria-label="Значение" required>
-                <option value="">Выберите значение</option>
-                @for (value of values; track value) {
-                  <option [value]="value" [selected]="check?.value === value">{{ value }}</option>
-                }
-              </select>
-            } @else {
-              <input class="templates__insert" [name]="'value-' + index" aria-label="Значение" placeholder="Значение"
-                     maxlength="2000" [value]="check?.value ?? ''">
+            @for (key of [field]; track key) {
+              @let input = conditionInput(check, key);
+              @if (input.options; as options) {
+                <select class="templates__insert" [name]="'value-' + index" aria-label="Значение" required>
+                  <option value="">Выберите значение</option>
+                  @for (value of options; track value) {
+                    <option [value]="value" [selected]="input.value === value">{{ value }}</option>
+                  }
+                </select>
+              } @else {
+                <input class="templates__insert" [name]="'value-' + index" aria-label="Значение" placeholder="Значение"
+                       [type]="input.type" [attr.step]="input.type === 'time' ? '1' : input.type === 'number' ? 'any' : null"
+                       [required]="input.type !== 'text'" maxlength="2000" [value]="input.value">
+              }
             }
           }
         </div>

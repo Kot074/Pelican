@@ -273,10 +273,53 @@ export class Templates {
   protected readonly visibilityChecks = signal<TemplateCheck[]>([]);
   protected readonly hasVisibilitySelection = signal(false);
   protected readonly canRemoveVisibility = signal(false);
-  protected readonly conditionValues: Readonly<Record<string, readonly string[]>> = {
-    certificateGenderValue: ['Мужской', 'Женский'],
-    certificateIndexedValue: ['Да', 'Нет'],
-  };
+  protected readonly conditionFieldsByKey = computed(() =>
+    new Map(this.fields().map(field => [field.key, field])));
+
+  protected conditionInput(check: TemplateCheck | undefined, key: string): {type: string; value: string; options?: readonly string[]} {
+    const field = this.conditionFieldsByKey().get(key);
+    const type = field?.valueType ?? 'text';
+    const sameField = check?.field === key;
+    const value = sameField ? check.value : '';
+    const wasComparison = sameField && (check.operator === 'equals' || check.operator === 'notEquals');
+    if (field?.options?.length) {
+      return wasComparison && !field.options.includes(value)
+        ? {type: 'text', value}
+        : {type: 'select', value, options: field.options};
+    }
+
+    const portable = this.conditionInputValue(type, value);
+    return portable === null ? {type: 'text', value} : {type, value: portable};
+  }
+
+  private conditionInputValue(type: string, value: string): string | null {
+    if (!value) return value;
+    if (type === 'number') {
+      const number = value.replace(',', '.').trim();
+      return /^[+-]?\d+(?:\.\d+)?$/.test(number) ? number.replace(/^\+/, '') : null;
+    }
+    if (type === 'time') return /^\d{2}:\d{2}(?::\d{2})?$/.test(value) ? value : null;
+    if (type !== 'date' && type !== 'month') return value;
+    if (type === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value;
+    if (type === 'month' && /^\d{4}-\d{2}$/.test(value)) return value;
+
+    const dottedDate = type === 'date' && /^(\d{2})\.(\d{2})\.(\d{4})$/.exec(value);
+    if (dottedDate) return `${dottedDate[3]}-${dottedDate[2]}-${dottedDate[1]}`;
+    const russianDate = /^(?:(\d{1,2}) )?([а-яё]+) (\d{4}) года$/iu.exec(value);
+    if (!russianDate || (type === 'date') !== Boolean(russianDate[1])) return null;
+
+    const monthFormat = new Intl.DateTimeFormat('ru-RU', {
+      month: 'long', ...(type === 'date' ? {day: 'numeric'} : {}), timeZone: 'UTC',
+    });
+    const month = Array.from({length: 12}, (_, index) =>
+      monthFormat.formatToParts(Date.UTC(2000, index, 1)).find(part => part.type === 'month')?.value)
+      .indexOf(russianDate[2].toLowerCase()) + 1;
+    if (!month) return null;
+
+    const yearMonth = `${russianDate[3]}-${String(month).padStart(2, '0')}`;
+    return type === 'month' ? yearMonth : `${yearMonth}-${russianDate[1].padStart(2, '0')}`;
+  }
+
   private conditionRange?: Range;
 
   protected openVisibility(dialog: HTMLDialogElement): void {

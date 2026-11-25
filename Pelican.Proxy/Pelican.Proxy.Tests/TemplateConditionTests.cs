@@ -79,4 +79,18 @@ public sealed class TemplateConditionTests
         Assert.True(result[0].GetProperty("attributes").GetProperty("bold").GetBoolean());
         Assert.False(result[0].GetProperty("attributes").TryGetProperty("templateVisibility", out _));
     }
+
+    [Theory]
+    [InlineData("receivedAt", "24.11.2026", "2026-11-24")]
+    [InlineData("certificateDate", "24 ноября 2026 года", "2026-11-24")]
+    [InlineData("certificateRelease", "декабрь 2026 года", "2026-12")]
+    [InlineData("registrationTime", "09:10:00", "09:10")]
+    [InlineData("total", "15,50", "15.5")]
+    public void ComparesTypedValuesIndependentlyOfDisplay(string field, string displayed, string expected)
+    {
+        var fields = new Dictionary<string, string> { [field] = displayed };
+        Assert.True(new TemplateCheck(field, "equals", expected).Matches(fields));
+        Assert.False(new TemplateCheck(field, "notEquals", expected).Matches(fields));
+        Assert.False(new TemplateCheck(field, "equals", "n/a").Matches(fields));
+    }
 }

@@ -10,6 +10,8 @@ export interface PaperReceiptField {
   key: string;
   label: string;
   group: 'paper' | 'author' | 'payment' | 'shared';
+  valueType?: 'text' | 'date' | 'month' | 'time' | 'number' | 'checkbox' | 'choice';
+  options?: readonly string[] | null;
 }
 
 export interface PaperReceiptDocument {

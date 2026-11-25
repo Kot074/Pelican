@@ -13,10 +13,10 @@ internal static class CertificateContent
     internal static IReadOnlyList<PaperReceiptField> Fields { get; } =
     [
         new("certificateNumber", "Номер конференции", "paper"),
-        new("certificateDate", "Дата конференции", "paper"),
-        new("certificateRelease", "Выход сборника запланирован на", "paper"),
-        new("certificateGenderValue", "Пол автора (Мужской / Женский)", "author"),
-        new("certificateIndexedValue", "Индексация в РИНЦ (Да / Нет)", "paper")
+        new("certificateDate", "Дата конференции", "paper", "date"),
+        new("certificateRelease", "Выход сборника запланирован на", "paper", "month"),
+        new("certificateGenderValue", "Пол автора (Мужской / Женский)", "author", "choice", ["Мужской", "Женский"]),
+        new("certificateIndexedValue", "Индексация в РИНЦ (Да / Нет)", "paper", "checkbox", ["Да", "Нет"])
     ];
 
     internal static bool IsValid(CertificateRequest request) =>

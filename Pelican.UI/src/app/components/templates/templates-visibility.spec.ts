@@ -23,6 +23,9 @@ it('adds and removes visibility on selected text without changing its formats', 
     fields: [
       {key: 'title', label: 'Название доклада', group: 'paper'},
       {key: 'author', label: 'Автор', group: 'author'},
+      {key: 'receivedAt', label: 'Дата приёма', group: 'paper', valueType: 'date'},
+      {key: 'noPrintedCopy', label: 'Печатный вариант не требуется', group: 'paper',
+        valueType: 'checkbox', options: ['Да', 'Нет']},
     ],
   });
   await fixture.whenStable();
@@ -47,17 +50,26 @@ it('adds and removes visibility on selected text without changing its formats', 
   const picker = form.querySelector('app-template-field-picker')!;
   const trigger = picker.querySelector('button')!;
   const operator = form.querySelector<HTMLSelectElement>('[name="operator-0"]')!;
-  trigger.click();
-  fixture.detectChanges();
   const groups = () => Array.from(picker.querySelectorAll('summary'), group => group.textContent.trim());
-  expect(groups()).toEqual(['Доклад', 'Автор']);
   const search = picker.querySelector<HTMLInputElement>('input[type="search"]')!;
-  search.value = 'ДОКЛАДА';
-  search.dispatchEvent(new Event('input'));
-  fixture.detectChanges();
-  expect(groups()).toEqual(['Доклад']);
-  picker.querySelector<HTMLButtonElement>('.templates__field-group-items button')!.click();
-  fixture.detectChanges();
+  function chooseField(query: string): void {
+    trigger.click();
+    fixture.detectChanges();
+    expect(groups()).toEqual(['Доклад', 'Автор']);
+    search.value = query;
+    search.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(groups()).toEqual(['Доклад']);
+    picker.querySelector<HTMLButtonElement>('.templates__field-group-items button')!.click();
+    fixture.detectChanges();
+  }
+
+  chooseField('Дата');
+  expect(form.querySelector<HTMLInputElement>('[name="value-0"]')?.type).toBe('date');
+  chooseField('Печатный');
+  const options = form.querySelectorAll<HTMLOptionElement>('select[name="value-0"] option');
+  expect(Array.from(options, option => option.value)).toEqual(['', 'Да', 'Нет']);
+  chooseField('ДОКЛАДА');
   expect(trigger.textContent).toContain('Название доклада');
   operator.value = 'filled';
   operator.dispatchEvent(new Event('change'));

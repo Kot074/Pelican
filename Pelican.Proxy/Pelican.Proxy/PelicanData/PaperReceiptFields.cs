@@ -4,7 +4,8 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Pelican.Proxy.PelicanData;
 
-public sealed record PaperReceiptField(string Key, string Label, string Group);
+public sealed record PaperReceiptField(string Key, string Label, string Group, string ValueType = "text",
+    IReadOnlyList<string>? Options = null);
 
 internal static class PaperReceiptFields
 {
@@ -44,15 +45,15 @@ internal static class PaperReceiptFields
         (new("authorPhones", "Все телефоны из карточки автора", Author), value => string.Join(", ", value.AuthorPhones)),
         (new("coauthors", "Соавторы", Author), value => value.Coauthors),
         (new("phone", "Телефон автора", Author), value => value.Details.Phone),
-        (new("pages", "Количество страниц", Paper), value => value.Details.Pages.ToString(Russian)),
+        (new("pages", "Количество страниц", Paper, "number"), value => value.Details.Pages.ToString(Russian)),
         (new("processor", "Обработал", Paper), value => value.Paper.ProcessorName),
-        (new("receivedAt", "Дата приёма", Paper), value => Date(value.Paper.ReceivedAt)),
-        (new("registrationTime", "Время регистрации заявки", Paper), value => RegistrationTime(value.Paper.ReceivedAt)),
-        (new("paidAt", "Дата оплаты", Payment), value =>
+        (new("receivedAt", "Дата приёма", Paper, "date"), value => Date(value.Paper.ReceivedAt)),
+        (new("registrationTime", "Время регистрации заявки", Paper, "time"), value => RegistrationTime(value.Paper.ReceivedAt)),
+        (new("paidAt", "Дата оплаты", Payment, "date"), value =>
             Date(value.Paper.PaidAt is { } date ? MoscowTime(date) : null)),
-        (new("noPrintedCopy", "Печатный вариант не требуется", Payment), value => value.Details.NoPrintedCopy ? "Да" : "Нет"),
-        (new("pageCost", "Стоимость страниц", Payment), value => Money(value.Amounts.PageCost)),
-        (new("total", "Итого", Payment), value => Money(value.Amounts.Total)),
+        (new("noPrintedCopy", "Печатный вариант не требуется", Payment, "checkbox", ["Да", "Нет"]), value => value.Details.NoPrintedCopy ? "Да" : "Нет"),
+        (new("pageCost", "Стоимость страниц", Payment, "number"), value => Money(value.Amounts.PageCost)),
+        (new("total", "Итого", Payment, "number"), value => Money(value.Amounts.Total)),
         (new("totalRubles", "Общая сумма", Payment), value => RublesAndKopecks(value.Amounts.Total)),
         Cost("payment2", "за страницу"),
         Cost("certificate", "справки"),
@@ -107,7 +108,7 @@ internal static class PaperReceiptFields
     }
 
     private static (PaperReceiptField, Func<Values, string>) Cost(string key, string labelSuffix) =>
-        (new(key, $"Стоимость {labelSuffix}", Payment), value => Money(value.Details.Costs.GetValueOrDefault(key)));
+        (new(key, $"Стоимость {labelSuffix}", Payment, "number"), value => Money(value.Details.Costs.GetValueOrDefault(key)));
 
     private static string Date(DateTime? value) => value?.ToString("dd.MM.yyyy", Russian) ?? "";
 
