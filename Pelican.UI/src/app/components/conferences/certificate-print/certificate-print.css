@@ -47,7 +47,7 @@
   background: white;
   color: #194e85;
 }
-.certificate-print__actions button:last-child { background: #2365a6; color: white; }
+.certificate-print__actions button[type='submit'] { background: #2365a6; color: white; }
 .certificate-print__pending { visibility: hidden; }
 .certificate-print__spinner {
   position: absolute;
