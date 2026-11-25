@@ -35,6 +35,30 @@ internal static class PaperReceiptContent
     internal static JsonElement ReadTemplate(string value) =>
         StoredTemplateUpgrade.Convert(JsonSerializer.Deserialize<JsonElement>(value));
 
+    internal static JsonElement WithSharedFieldKeys(JsonElement operations, IReadOnlyDictionary<string, string> aliases)
+    {
+        if (aliases.Count == 0) return operations;
+
+        var result = new JsonArray();
+        foreach (var operation in operations.EnumerateArray())
+        {
+            var output = operation.Deserialize<JsonObject>()!;
+            var field = GetField(operation.GetProperty("insert"));
+            if (field is not null && aliases.TryGetValue(field, out var key))
+                output["insert"] = new JsonObject { ["paperField"] = key };
+            if (GetVisibility(operation) is { } checks && checks.Any(check => aliases.ContainsKey(check.Field)))
+            {
+                var updated = checks.Select(check => aliases.TryGetValue(check.Field, out var shortKey)
+                    ? check with { Field = shortKey } : check).ToArray();
+                output["attributes"]![Visibility] = updated.Length == 1
+                    ? JsonSerializer.Serialize(updated[0], JsonSerializerOptions.Web)
+                    : JsonSerializer.Serialize(updated, JsonSerializerOptions.Web);
+            }
+            result.Add(output);
+        }
+        return JsonSerializer.SerializeToElement(result);
+    }
+
     internal static bool UsesField(JsonElement operations, string field) => operations.EnumerateArray().Any(operation =>
         GetField(operation.GetProperty("insert")) == field ||
         GetVisibility(operation)?.Any(check => check.Field == field) == true);
@@ -183,7 +207,8 @@ internal static class PaperReceiptContent
 
     private static bool IsKnownField(string field, IReadOnlySet<string>? sharedKeys, bool certificate) =>
         PaperReceiptFields.Contains(field) || (certificate && CertificateContent.Fields.Any(item => item.Key == field)) ||
-        (sharedKeys?.Contains(field) ?? Guid.TryParseExact(field, "N", out _));
+        (sharedKeys?.Contains(field) ?? (Guid.TryParseExact(field, "N", out _) ||
+            (field.Length == 4 && field.All(char.IsAsciiDigit))));
 
     private static bool IsSupportedImage(string value)
     {

@@ -49,3 +49,5 @@
 @media (max-width: 45rem) {
   .directory__form { grid-template-columns: minmax(0, 1fr); }
 }
+
+.directory__key { margin-inline-start: .5rem; color: #526577; }

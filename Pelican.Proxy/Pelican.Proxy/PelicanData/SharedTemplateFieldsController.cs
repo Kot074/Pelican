@@ -1,7 +1,9 @@
 using System.ComponentModel.DataAnnotations;
 using System.Data;
+using System.Globalization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using MySql.Data.MySqlClient;
 
 namespace Pelican.Proxy.PelicanData;
 
@@ -10,7 +12,8 @@ public sealed class SharedTemplateField
     public Guid Id { get; set; }
     public string Label { get; set; } = "";
     public string Value { get; set; } = "";
-    public string Key => Id.ToString("N");
+    public string Key { get; set; } = "";
+    internal string LegacyKey => Id.ToString("N");
 }
 
 public sealed record SharedFieldInput([Required, MaxLength(160)] string Label, [Required, MaxLength(4096)] string Value);
@@ -40,9 +43,32 @@ public sealed class SharedTemplateFieldsController(PelicanDataDbContext database
         if (field is null) return NotFound();
         field.Label = input.Label.Trim();
         field.Value = input.Value;
-        if (!id.HasValue) database.Add(field);
-        await database.SaveChangesAsync(ct);
-        return Ok(field);
+        if (id.HasValue)
+        {
+            await database.SaveChangesAsync(ct);
+            return Ok(field);
+        }
+
+        var assigned = (await database.Set<SharedTemplateField>().Select(item => item.Key).ToListAsync(ct)).ToHashSet();
+        database.Add(field);
+        for (var number = 1; number <= 9999; number++)
+        {
+            var key = number.ToString("D4", CultureInfo.InvariantCulture);
+            if (assigned.Contains(key)) continue;
+
+            field.Key = key;
+            try
+            {
+                await database.SaveChangesAsync(ct);
+                return Ok(field);
+            }
+            catch (DbUpdateException error) when (error.InnerException is MySqlException { Number: 1062 })
+            {
+                // Another request may have reserved this candidate after the initial read.
+            }
+        }
+
+        return Conflict(new { message = "Свободных технических ключей для полей справочника нет." });
     }
 
     [HttpDelete("{id:guid}")]
@@ -53,10 +79,17 @@ public sealed class SharedTemplateFieldsController(PelicanDataDbContext database
         var field = await database.Set<SharedTemplateField>().FindAsync([id], ct);
         if (field is null) return NotFound();
         var template = await database.Set<PaperReceiptTemplate>().AsNoTracking().SingleAsync(t => t.Id == PaperReceiptTemplate.SharedId, ct);
+        bool UsesField(string operations)
+        {
+            var parsed = PaperReceiptContent.ReadTemplate(operations);
+            return PaperReceiptContent.UsesField(parsed, field.Key) ||
+                PaperReceiptContent.UsesField(parsed, field.LegacyKey);
+        }
+
         var uses = new List<string>();
-        if (PaperReceiptContent.UsesField(PaperReceiptContent.ReadTemplate(template.Operations), field.Key))
+        if (UsesField(template.Operations))
             uses.Add("Сопроводительное письмо");
-        if (PaperReceiptContent.UsesField(PaperReceiptContent.ReadTemplate(template.DocumentOperations ?? "[]"), field.Key))
+        if (UsesField(template.DocumentOperations ?? "[]"))
             uses.Add("Документ (PDF)");
         if (uses.Count > 0)
             return Conflict(new { message = $"Поле используется в шаблонах «Прием доклада» — {string.Join(", ", uses)}. Сначала удалите его из указанных шаблонов." });
@@ -65,14 +98,14 @@ public sealed class SharedTemplateFieldsController(PelicanDataDbContext database
             .Select(item => item.Operations)
             .SingleOrDefaultAsync(ct);
         if (paymentOperations is not null &&
-            PaperReceiptContent.UsesField(PaperReceiptContent.ReadTemplate(paymentOperations), field.Key))
+            UsesField(paymentOperations))
             return Conflict(new { message = "Поле используется в шаблоне «Уведомление об оплате». Сначала удалите его из шаблона." });
         var certificateOperations = await database.Set<PaperReceiptTemplate>().AsNoTracking()
             .Where(item => item.Id == PaperReceiptTemplate.CertificateId)
             .Select(item => item.DocumentOperations)
             .SingleOrDefaultAsync(ct);
         if (certificateOperations is not null &&
-            PaperReceiptContent.UsesField(PaperReceiptContent.ReadTemplate(certificateOperations), field.Key))
+            UsesField(certificateOperations))
             return Conflict(new { message = "Поле используется в шаблоне «Справка». Сначала удалите его из шаблона." });
         database.Remove(field);
         await database.SaveChangesAsync(ct);

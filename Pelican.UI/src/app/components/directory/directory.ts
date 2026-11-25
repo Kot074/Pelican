@@ -9,6 +9,7 @@ import {ToastService} from '../../services/toast.service';
 
 interface Field {
   id: string;
+  key: string;
   label: string;
   value: string;
 }

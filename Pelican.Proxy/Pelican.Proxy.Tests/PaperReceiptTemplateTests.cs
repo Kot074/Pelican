@@ -114,12 +114,29 @@ public sealed class PaperReceiptTemplateTests
         var directory = new SharedTemplateFieldsController(database) { ControllerContext = editor.ControllerContext };
         var created = Assert.IsType<OkObjectResult>(await directory.Create(new("Отдел", "Редакция"), ct));
         var field = Assert.IsType<SharedTemplateField>(created.Value);
+        Assert.Equal("0001", field.Key);
+        var second = Assert.IsType<SharedTemplateField>(
+            Assert.IsType<OkObjectResult>(await directory.Create(new("Город", "Таганрог"), ct)).Value);
+        Assert.Equal("0002", second.Key);
+
         var ops = JsonSerializer.SerializeToElement(new[] { new { insert = new { paperField = field.Key } } });
+        var legacy = field.Id.ToString("N");
+        var visibility = JsonSerializer.Serialize(new { field = legacy, @operator = "filled", value = "" });
+        var legacyDocument = JsonSerializer.SerializeToElement(new object[]
+        {
+            new { insert = new { paperField = legacy } },
+            new { insert = "Данные", attributes = new { templateVisibility = visibility } }
+        });
         var empty = JsonSerializer.Deserialize<JsonElement>("[]");
-        Assert.IsType<NoContentResult>(await editor.Save(new(ops, DocumentOperations: ops), ct));
+        Assert.IsType<NoContentResult>(await editor.Save(new(ops, DocumentOperations: legacyDocument), ct));
         Assert.IsType<OkObjectResult>(await directory.Update(field.Id, new("Организатор", "Издательство"), ct));
         var loaded = Assert.IsType<PaperReceiptTemplateDocument>(Assert.IsType<OkObjectResult>(await editor.Get(ct)).Value);
-        Assert.Contains(loaded.Fields!, f => f.Key == field.Key && f.Label == "Организатор" && f.Group == "shared");
+        Assert.Contains(loaded.Fields!, f => f.Key == "0001" && f.Label == "Организатор" && f.Group == "shared");
+        var normalized = loaded.DocumentOperations!.Value;
+        Assert.Equal(field.Key, normalized[0].GetProperty("insert").GetProperty("paperField").GetString());
+        Assert.True(PaperReceiptContent.UsesField(normalized, field.Key));
+        Assert.False(PaperReceiptContent.UsesField(normalized, legacy));
+        Assert.Contains(field.Key, normalized[1].GetProperty("attributes").GetProperty("templateVisibility").GetString());
         var conflict = Assert.IsType<ConflictObjectResult>(await directory.Delete(field.Id, ct));
         var message = JsonSerializer.SerializeToElement(conflict.Value).GetProperty("message").GetString();
         Assert.Contains("Сопроводительное письмо", message);

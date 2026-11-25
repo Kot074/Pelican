@@ -85,7 +85,10 @@ internal static class PaperReceiptFields
             author, authorPhones);
         var result = Definitions.ToDictionary(item => item.Field.Key, item => item.Read(values));
         foreach (var field in await database.Set<SharedTemplateField>().AsNoTracking().ToListAsync(cancellationToken))
+        {
             result.Add(field.Key, field.Value);
+            result.Add(field.LegacyKey, field.Value);
+        }
         return result;
     }
 

@@ -16,6 +16,8 @@ public sealed class PelicanDataDbContext(DbContextOptions<PelicanDataDbContext> 
         modelBuilder.Entity<SharedTemplateField>(entity =>
         {
             entity.ToTable("pelican_shared_template_fields");
+            entity.Property(f => f.Key).HasMaxLength(4);
+            entity.HasIndex(f => f.Key).IsUnique();
             entity.Property(f => f.Label).HasMaxLength(160).ForMySQLHasCharset("utf8mb4");
             entity.Property(f => f.Value).HasMaxLength(4096).ForMySQLHasCharset("utf8mb4");
         });

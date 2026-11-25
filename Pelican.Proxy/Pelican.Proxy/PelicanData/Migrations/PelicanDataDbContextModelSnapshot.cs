@@ -423,6 +423,11 @@ namespace Pelican.Proxy.PelicanData.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
 
+                    b.Property<string>("Key")
+                        .IsRequired()
+                        .HasMaxLength(4)
+                        .HasColumnType("varchar(4)");
+
                     b.Property<string>("Label")
                         .IsRequired()
                         .HasMaxLength(160)
@@ -436,6 +441,9 @@ namespace Pelican.Proxy.PelicanData.Migrations
                         .HasAnnotation("MySQL:Charset", "utf8mb4");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Key")
+                        .IsUnique();
 
                     b.ToTable("pelican_shared_template_fields", (string)null);
                 });

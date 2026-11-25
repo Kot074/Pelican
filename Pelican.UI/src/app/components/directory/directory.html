@@ -15,7 +15,11 @@
     <section class="directory__list" aria-labelledby="directory-fields" tabindex="0">
       @for (field of fields(); track field.id) {
         <article class="directory__row">
-          <div><strong>{{ field.label }}</strong><p>{{ field.value }}</p></div>
+          <div>
+            <strong>{{ field.label }}</strong>
+            @if (field.key) { <code class="directory__key" title="Технический ключ">{{ field.key }}</code> }
+            <p>{{ field.value }}</p>
+          </div>
           <div class="directory__actions">
             <button class="page-actions__button directory__icon" type="button" (click)="edit(field)" [disabled]="busy()"
                     title="Изменить" [attr.aria-label]="'Изменить поле «' + field.label + '»'">✎</button>

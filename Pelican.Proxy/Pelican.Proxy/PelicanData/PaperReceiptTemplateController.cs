@@ -21,8 +21,10 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         if (!User.IsInRole("Admin")) return StatusCode(403);
 
         var template = await LoadTemplate(cancellationToken);
-        return Ok(new PaperReceiptTemplateDocument(ParseOperations(template.Operations), await LoadCatalog(cancellationToken),
-            DocumentOperations: ParseOperations(template.DocumentOperations ?? "[]")));
+        var (fields, aliases) = await LoadCatalog(cancellationToken);
+        return Ok(new PaperReceiptTemplateDocument(
+            PaperReceiptContent.WithSharedFieldKeys(ParseOperations(template.Operations), aliases), fields,
+            DocumentOperations: PaperReceiptContent.WithSharedFieldKeys(ParseOperations(template.DocumentOperations ?? "[]"), aliases)));
     }
 
     [HttpGet("templates/payment-notification")]
@@ -34,7 +36,9 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
             .Where(template => template.Id == PaperReceiptTemplate.PaymentNotificationId)
             .Select(template => template.Operations)
             .SingleOrDefaultAsync(cancellationToken);
-        return Ok(new PaperReceiptTemplateDocument(ParseOperations(operations ?? "[]"), await LoadCatalog(cancellationToken)));
+        var (fields, aliases) = await LoadCatalog(cancellationToken);
+        return Ok(new PaperReceiptTemplateDocument(
+            PaperReceiptContent.WithSharedFieldKeys(ParseOperations(operations ?? "[]"), aliases), fields));
     }
 
     [HttpGet("templates/certificate")]
@@ -42,9 +46,10 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
     {
         if (!User.IsInRole("Admin")) return StatusCode(403);
 
+        var (fields, aliases) = await LoadCatalog(cancellationToken);
         return Ok(new PaperReceiptTemplateDocument(ParseOperations("[]"),
-            (await LoadCatalog(cancellationToken)).Concat(CertificateContent.Fields).ToArray(),
-            DocumentOperations: await LoadCertificate(cancellationToken)));
+            fields.Concat(CertificateContent.Fields).ToArray(),
+            DocumentOperations: PaperReceiptContent.WithSharedFieldKeys(await LoadCertificate(cancellationToken), aliases)));
     }
 
     private async Task<JsonElement> LoadCertificate(CancellationToken cancellationToken)
@@ -56,12 +61,14 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         return operations is null ? DefaultCertificateTemplate.Operations : ParseOperations(operations);
     }
 
-    private async Task<IReadOnlyList<PaperReceiptField>> LoadCatalog(CancellationToken cancellationToken)
+    private async Task<(IReadOnlyList<PaperReceiptField> Fields, IReadOnlyDictionary<string, string> Aliases)> LoadCatalog(
+        CancellationToken cancellationToken)
     {
         var shared = await database.Set<SharedTemplateField>().AsNoTracking().OrderBy(f => f.Label).ToListAsync(cancellationToken);
-        return PaperReceiptFields.Catalog
+        var fields = PaperReceiptFields.Catalog
             .Concat(shared.Select(field => new PaperReceiptField(field.Key, field.Label, PaperReceiptFields.Shared)))
             .ToArray();
+        return (fields, shared.ToDictionary(field => field.LegacyKey, field => field.Key));
     }
 
     [HttpPut("templates/paper-receipt")]
@@ -98,8 +105,8 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         }
 
         await using var transaction = await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable, cancellationToken);
-        var ids = await database.Set<SharedTemplateField>().Select(f => f.Id).ToListAsync(cancellationToken);
-        var keys = ids.Select(id => id.ToString("N")).ToHashSet();
+        var shared = await database.Set<SharedTemplateField>().AsNoTracking().ToListAsync(cancellationToken);
+        var keys = shared.SelectMany(field => new[] { field.Key, field.LegacyKey }).ToHashSet();
         if ((letter.ValueKind != JsonValueKind.Undefined && !IsValidTemplate(letter, false, keys)) ||
             (pdf is { } doc && !IsValidTemplate(doc, true, keys, isCertificate)))
             return BadRequest("Одно из полей удалено из справочника. Обновите шаблон.");
