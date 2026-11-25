@@ -22,6 +22,7 @@ public interface IPaperReceiptPdf
 
 internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperReceiptPdf
 {
+    private const string DefaultFontName = "Times New Roman";
     private const double DefaultFontSize = 12;
     private const double A4WidthMillimeters = 210;
 
@@ -64,7 +65,7 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
         PaperPdfLayout layout = PaperPdfLayout.Receipt)
     {
         var document = new Document();
-        document.Styles["Normal"]!.Font.Name = "Liberation Sans";
+        document.Styles["Normal"]!.Font.Name = DefaultFontName;
         document.Styles["Normal"]!.Font.Size = DefaultFontSize;
         var section = document.AddSection();
         section.PageSetup.PageFormat = PageFormat.A4;
@@ -285,10 +286,9 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
             {
                 "arial" => "Arial",
                 "georgia" => "Georgia",
-                "times" => "Times New Roman",
                 "verdana" => "Verdana",
                 "courier" => "Courier New",
-                _ => "Liberation Sans"
+                _ => DefaultFontName
             };
             if (Attribute(run.Attributes, "size") is { } size && size.EndsWith("pt", StringComparison.Ordinal) &&
                 int.TryParse(size.AsSpan(0, size.Length - 2), out var points) && points is >= 8 and <= 72)
@@ -355,7 +355,7 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
             {
                 ["Arial"] = ["arial.ttf", "arialbd.ttf", "ariali.ttf", "arialbi.ttf"],
                 ["Georgia"] = ["georgia.ttf", "georgiab.ttf", "georgiai.ttf", "georgiaz.ttf"],
-                ["Times New Roman"] = ["times.ttf", "timesbd.ttf", "timesi.ttf", "timesbi.ttf"],
+                [DefaultFontName] = ["times.ttf", "timesbd.ttf", "timesi.ttf", "timesbi.ttf"],
                 ["Verdana"] = ["verdana.ttf", "verdanab.ttf", "verdanai.ttf", "verdanaz.ttf"],
                 ["Courier New"] = ["cour.ttf", "courbd.ttf", "couri.ttf", "courbi.ttf"]
             };
@@ -363,26 +363,11 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
         public FontResolverInfo ResolveTypeface(string familyName, bool bold, bool italic)
         {
             var style = (bold ? 1 : 0) + (italic ? 2 : 0);
-            if (Files.TryGetValue(familyName, out var faces))
-                return new FontResolverInfo(faces[style]);
-
-            if (OperatingSystem.IsWindows())
-                return new FontResolverInfo(Files["Arial"][style]);
-
-            var suffix = style switch { 1 => "Bold", 2 => "Italic", 3 => "BoldItalic", _ => "Regular" };
-            return new FontResolverInfo($"LiberationSans-{suffix}.ttf");
+            return new FontResolverInfo(Files[familyName][style]);
         }
 
         public byte[] GetFont(string faceName)
         {
-            if (faceName.StartsWith("LiberationSans-", StringComparison.Ordinal))
-            {
-                var path = Path.Combine("/usr/share/fonts/truetype/liberation2", faceName);
-                return File.ReadAllBytes(File.Exists(path)
-                    ? path
-                    : Path.Combine("/usr/share/fonts/truetype/liberation", faceName));
-            }
-
             var location = Environment.GetEnvironmentVariable("PELICAN_PDF_FONTS_DIR");
             if (string.IsNullOrWhiteSpace(location))
                 location = OperatingSystem.IsWindows()

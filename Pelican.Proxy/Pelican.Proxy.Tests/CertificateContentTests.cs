@@ -106,16 +106,18 @@ public sealed class CertificateContentTests
     [InlineData("arial", "Arial")]
     [InlineData("georgia", "Georgia")]
     [InlineData("times", "Times New Roman")]
+    [InlineData(null, "Times New Roman")]
     [InlineData("verdana", "Verdana")]
     [InlineData("courier", "Courier New")]
-    public async Task EmbedsEachOriginalTypeface(string font, string fontName)
+    public async Task EmbedsEachOriginalTypeface(string? font, string fontName)
     {
         if (!OperatingSystem.IsWindows() && string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("PELICAN_PDF_FONTS_DIR")))
             return;
 
         var styles = new (bool Bold, bool Italic)[] { (false, false), (true, false), (false, true), (true, true) };
         var operations = JsonSerializer.SerializeToElement(styles.Select(style =>
-            new { insert = "Справка\n", attributes = new { font, bold = style.Bold, italic = style.Italic } }));
+            new { insert = "Справка\n", attributes = new { font, bold = style.Bold, italic = style.Italic } }),
+            new JsonSerializerOptions { DefaultIgnoreCondition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull });
         var generator = new PaperReceiptPdf(Microsoft.Extensions.Logging.Abstractions.NullLogger<PaperReceiptPdf>.Instance);
         using var stream = new MemoryStream(await generator.CreateAsync(operations, CancellationToken.None));
         using var pdf = PdfSharp.Pdf.IO.PdfReader.Open(stream);
