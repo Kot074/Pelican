@@ -29,8 +29,6 @@ export class CertificatePrint {
   protected readonly busy = signal(false);
   protected readonly preview = signal(false);
   protected readonly error = signal('');
-  protected readonly months = Array.from({length: 12}, (_, month) =>
-    new Intl.DateTimeFormat('ru', {month: 'long', timeZone: 'UTC'}).format(new Date(Date.UTC(2000, month))));
 
   open(conferenceId: string, paperId: string, authorId: string): void {
     const dialog = this.dialog().nativeElement;
@@ -69,12 +67,19 @@ export class CertificatePrint {
       return;
     }
 
+    const releasePeriod = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(String(data.get('releasePeriod') ?? ''));
+    if (!releasePeriod || releasePeriod[1] === '0000') {
+      this.error.set('Укажите месяц и год выхода сборника.');
+      return;
+    }
+    const [, releaseYear, releaseMonth] = releasePeriod;
+
     this.error.set('');
     this.busy.set(true);
     try {
       const {operations} = await firstValueFrom(this.http.post<PaperReceiptDocument>(this.endpoint, {
-        gender: this.gender(), number, date: data.get('date'), releaseMonth: Number(data.get('releaseMonth')),
-        releaseYear: Number(data.get('releaseYear')), indexed: data.has('indexed'),
+        gender: this.gender(), number, date: data.get('date'), releaseMonth: Number(releaseMonth),
+        releaseYear: Number(releaseYear), indexed: data.has('indexed'),
       }));
       this.viewer ??= new Quill(this.document().nativeElement, {
         readOnly: true, formats: paperReceiptDocumentFormats, modules: {toolbar: false, table: true},

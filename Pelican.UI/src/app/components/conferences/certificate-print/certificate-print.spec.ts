@@ -1,0 +1,38 @@
+import {provideHttpClient} from '@angular/common/http';
+import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
+import {TestBed} from '@angular/core/testing';
+import {expect, it, vi} from 'vitest';
+import {CertificatePrint} from './certificate-print';
+
+it('sends the month and year selected in a single field when previewing a certificate', async () => {
+  TestBed.configureTestingModule({
+    imports: [CertificatePrint],
+    providers: [provideHttpClient(), provideHttpClientTesting()],
+  });
+  const fixture = TestBed.createComponent(CertificatePrint);
+  fixture.detectChanges();
+  const host: HTMLElement = fixture.nativeElement;
+  const dialog = host.querySelector('dialog')!;
+  dialog.showModal = vi.fn(() => { dialog.open = true; });
+  fixture.componentInstance.open('conference', 'paper', 'author');
+
+  const http = TestBed.inject(HttpTestingController);
+  http.expectOne('/consumersApi/consumers/author').flush({patronymic: 'Али кызы'});
+  const form = dialog.querySelector('form')!;
+  form.querySelector<HTMLInputElement>('input[name="number"]')!.value = 'CONF-24';
+  form.querySelector<HTMLInputElement>('input[name="date"]')!.value = '2026-11-24';
+  form.querySelector<HTMLInputElement>('input[type="month"]')!.value = '2027-01';
+  form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+
+  const request = http.expectOne('/conferencesApi/conferences/conference/papers/paper/certificate');
+  expect(request.request.method).toBe('POST');
+  expect(request.request.body).toEqual({
+    gender: 'female', number: 'CONF-24', date: '2026-11-24', releaseMonth: 1, releaseYear: 2027, indexed: false,
+  });
+  request.flush({operations: [{insert: 'Справка\n'}]});
+  await fixture.whenStable();
+  fixture.detectChanges();
+  expect(dialog.classList.contains('certificate-print--preview')).toBe(true);
+  expect(dialog.querySelector('.ql-editor')?.textContent).toBe('Справка');
+  http.verify();
+});
