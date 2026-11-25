@@ -9,9 +9,17 @@
 .templates__condition label { display: grid; gap: .35rem; }
 .templates__condition .templates__insert { min-inline-size: 0; inline-size: 100%; box-sizing: border-box; }
 .templates__condition-check {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
   gap: .45rem;
+}
+.templates__condition-check > .templates__insert { flex: 1 1 8rem; }
+.templates__condition-field { flex: 2 1 12rem; }
+.templates__condition-field .templates__dropdown-toggle {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+  text-align: start;
 }
 .templates__condition fieldset {
   display: grid;

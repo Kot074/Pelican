@@ -275,10 +275,10 @@
         @let check = visibilityChecks()[index];
         <fieldset>
           <legend>{{ index === 0 ? 'Если' : 'И одновременно' }}</legend>
-          <app-template-field-picker class="templates__dropdown templates__condition-field"
-                                     [panelId]="'condition-dynamic-fields-' + index" [fields]="fields()" [selected]="field"
-                                     (picked)="selectConditionField(index, $event)" />
           <div class="templates__condition-check">
+            <app-template-field-picker class="templates__dropdown templates__condition-field"
+                                       [panelId]="'condition-dynamic-fields-' + index" [fields]="fields()" [selected]="field"
+                                       (picked)="selectConditionField(index, $event)" />
             <select #operator class="templates__insert" [name]="'operator-' + index" aria-label="Проверка" (change)="operator.value">
               <option value="equals" [selected]="!check || check.operator === 'equals'">Равно</option>
               <option value="notEquals" [selected]="check?.operator === 'notEquals'">Не равно</option>
