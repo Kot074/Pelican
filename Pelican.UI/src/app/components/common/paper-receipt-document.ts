@@ -29,7 +29,7 @@ export class PaperField extends Embed {
   static override create(key: string): HTMLElement {
     const node = super.create(key) as HTMLElement;
     node.dataset['paperField'] = key;
-    node.textContent = `{{${key}}}`;
+    node.textContent = `{{${/^\d{4}$/.test(key) ? '#' + key : key}}}`;
     return node;
   }
 

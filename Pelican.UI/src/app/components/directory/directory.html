@@ -17,7 +17,7 @@
         <article class="directory__row">
           <div>
             <strong>{{ field.label }}</strong>
-            @if (field.key) { <code class="directory__key" title="Технический ключ">{{ field.key }}</code> }
+            @if (field.key) { <code class="directory__key" title="Технический ключ">#{{ field.key }}</code> }
             <p>{{ field.value }}</p>
           </div>
           <div class="directory__actions">
