@@ -547,6 +547,11 @@ public sealed class PaperReceiptTemplateTests
             """);
         Assert.IsType<NoContentResult>(await editor.SaveCertificate(new(DocumentOperations: certificate), ct));
         var parameters = new CertificateRequest("", "A-25", new DateOnly(2026, 11, 24), 12, 2026, false, "Исх-17");
+        var capturedCertificate = new CapturingPdfRenderer();
+        Assert.IsType<FileContentResult>(
+            await viewer.GenerateCertificatePdf(conference.Id, paper.Id, parameters, capturedCertificate, ct));
+        Assert.Equal(PaperPdfLayout.Certificate, capturedCertificate.Layout);
+
         var pdfGenerator = new PaperReceiptPdf(Microsoft.Extensions.Logging.Abstractions.NullLogger<PaperReceiptPdf>.Instance);
         var file = Assert.IsType<FileContentResult>(
             await viewer.GenerateCertificatePdf(conference.Id, paper.Id, parameters, pdfGenerator, ct));
@@ -622,11 +627,14 @@ public sealed class PaperReceiptTemplateTests
         internal static readonly byte[] Bytes = "%PDF-1.7\n"u8.ToArray();
         internal JsonElement? Operations { get; private set; }
         internal bool Fail { get; set; }
+        internal PaperPdfLayout Layout { get; private set; }
 
-        public Task<byte[]> CreateAsync(JsonElement operations, CancellationToken cancellationToken)
+        public Task<byte[]> CreateAsync(JsonElement operations, CancellationToken cancellationToken,
+            PaperPdfLayout layout = PaperPdfLayout.Receipt)
         {
             if (Fail) throw new PaperReceiptPdfException(new InvalidOperationException());
             Operations = operations;
+            Layout = layout;
             return Task.FromResult(Bytes);
         }
     }

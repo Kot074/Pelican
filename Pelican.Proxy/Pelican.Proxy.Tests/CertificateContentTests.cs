@@ -77,4 +77,27 @@ public sealed class CertificateContentTests
         else
             Assert.Equal(expected, Assert.Single(result.EnumerateArray()).GetProperty("insert").GetString());
     }
+
+    [Fact]
+    public void CertificatePdfUsesRequestedMarginsAndFitsTableWithinThem()
+    {
+        var operations = PaperReceiptContent.ReadTemplate("""
+            [{"insert":"СПРАВКА"},{"insert":"\n","attributes":{"table":"row-1"}}]
+            """);
+        var document = PaperReceiptPdf.CreateDocument(operations, layout: PaperPdfLayout.Certificate);
+        var section = document.Sections[0];
+        Assert.Equal(MigraDoc.DocumentObjectModel.PageFormat.A4, section.PageSetup.PageFormat);
+        Assert.Equal(20, section.PageSetup.LeftMargin.Millimeter, 6);
+        Assert.Equal(10, section.PageSetup.RightMargin.Millimeter, 6);
+        Assert.Equal(10, section.PageSetup.TopMargin.Millimeter, 6);
+        Assert.Equal(10, section.PageSetup.BottomMargin.Millimeter, 6);
+
+        var table = Assert.IsType<MigraDoc.DocumentObjectModel.Tables.Table>(section.Elements[0]);
+        Assert.Equal(0, table.Rows.LeftIndent.Millimeter, 6);
+        Assert.Equal(180, table.Columns[0].Width.Millimeter, 6);
+
+        var receipt = PaperReceiptPdf.CreateDocument(operations);
+        Assert.Equal(16, receipt.Sections[0].PageSetup.LeftMargin.Millimeter, 6);
+        Assert.Equal(16, receipt.Sections[0].PageSetup.RightMargin.Millimeter, 6);
+    }
 }

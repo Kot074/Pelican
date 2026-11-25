@@ -8,14 +8,22 @@ using SkiaSharp;
 
 namespace Pelican.Proxy.PelicanData;
 
+public enum PaperPdfLayout
+{
+    Receipt,
+    Certificate
+}
+
 public interface IPaperReceiptPdf
 {
-    Task<byte[]> CreateAsync(JsonElement operations, CancellationToken cancellationToken);
+    Task<byte[]> CreateAsync(JsonElement operations, CancellationToken cancellationToken,
+        PaperPdfLayout layout = PaperPdfLayout.Receipt);
 }
 
 internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperReceiptPdf
 {
     private const double DefaultFontSize = 12;
+    private const double A4WidthMillimeters = 210;
 
     private static readonly Lazy<bool> FontSetup = new(() =>
     {
@@ -23,7 +31,8 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
         return true;
     });
 
-    public async Task<byte[]> CreateAsync(JsonElement operations, CancellationToken cancellationToken)
+    public async Task<byte[]> CreateAsync(JsonElement operations, CancellationToken cancellationToken,
+        PaperPdfLayout layout = PaperPdfLayout.Receipt)
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -35,7 +44,7 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
             return await Task.Run(() =>
             {
                 _ = FontSetup.Value;
-                var renderer = new PdfDocumentRenderer { Document = CreateDocument(input, token) };
+                var renderer = new PdfDocumentRenderer { Document = CreateDocument(input, token, layout) };
                 token.ThrowIfCancellationRequested();
                 renderer.RenderDocument();
                 using var pdf = renderer.PdfDocument;
@@ -51,15 +60,21 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
         }
     }
 
-    internal static Document CreateDocument(JsonElement operations, CancellationToken cancellationToken = default)
+    internal static Document CreateDocument(JsonElement operations, CancellationToken cancellationToken = default,
+        PaperPdfLayout layout = PaperPdfLayout.Receipt)
     {
         var document = new Document();
         document.Styles["Normal"]!.Font.Name = "Liberation Sans";
         document.Styles["Normal"]!.Font.Size = DefaultFontSize;
         var section = document.AddSection();
         section.PageSetup.PageFormat = PageFormat.A4;
+        var certificate = layout == PaperPdfLayout.Certificate;
+        var sideMargin = certificate ? 10 : 16;
+        var leftMargin = certificate ? 20 : sideMargin;
         section.PageSetup.TopMargin = section.PageSetup.BottomMargin =
-            section.PageSetup.LeftMargin = section.PageSetup.RightMargin = Unit.FromMillimeter(16);
+            section.PageSetup.RightMargin = Unit.FromMillimeter(sideMargin);
+        section.PageSetup.LeftMargin = Unit.FromMillimeter(leftMargin);
+        var contentWidth = A4WidthMillimeters - leftMargin - sideMargin;
 
         var lines = ReadLines(operations, cancellationToken).ToArray();
         var ordered = 0;
@@ -77,12 +92,12 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
                 var start = index - 1;
                 while (index < lines.Length && Attribute(lines[index].Attributes, "table") is not null)
                     index++;
-                AddTable(section, lines[start..index], cancellationToken);
+                AddTable(section, lines[start..index], contentWidth, certificate, cancellationToken);
                 ordered = 0;
             }
             else
             {
-                AddLine(section.AddParagraph, line, 178, ref ordered);
+                AddLine(section.AddParagraph, line, contentWidth, ref ordered);
             }
         }
         return document;
@@ -126,7 +141,8 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
             yield return new Line(runs, default);
     }
 
-    private static void AddTable(Section section, Line[] lines, CancellationToken cancellationToken)
+    private static void AddTable(Section section, Line[] lines, double contentWidth, bool alignTableBorder,
+        CancellationToken cancellationToken)
     {
         var rows = new List<List<Line>>();
         string? previous = null;
@@ -140,6 +156,7 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
         }
 
         var table = section.AddTable();
+        if (alignTableBorder) table.Rows.LeftIndent = Unit.Zero;
         table.Rows.Alignment = Attribute(lines[0].Attributes, "tableAlignment") switch
         {
             "center" => RowAlignment.Center,
@@ -152,10 +169,10 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
             .Select(row => TablePixels(row[column].Attributes, "tableColumnWidth") * 25.4 / 96)
             .FirstOrDefault(width => width > 0)).ToArray();
         var unspecified = widths.Count(width => width == 0);
-        var fallback = Math.Max(178 - widths.Sum(), 178.0 * unspecified / count) / Math.Max(1, unspecified);
+        var fallback = Math.Max(contentWidth - widths.Sum(), contentWidth * unspecified / count) / Math.Max(1, unspecified);
         for (var column = 0; column < count; column++)
             if (widths[column] == 0) widths[column] = fallback;
-        var scale = Math.Min(1, 178 / widths.Sum());
+        var scale = Math.Min(1, contentWidth / widths.Sum());
         foreach (var width in widths)
             table.AddColumn(Unit.FromMillimeter(width * scale));
 
