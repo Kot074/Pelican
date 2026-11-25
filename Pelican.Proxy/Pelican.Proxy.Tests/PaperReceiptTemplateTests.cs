@@ -541,6 +541,19 @@ public sealed class PaperReceiptTemplateTests
         var currentDate = dated.Operations[0].GetProperty("insert").GetString();
         Assert.Contains(currentDate, new[] { before.ToString("dd.MM.yyyy"), after.ToString("dd.MM.yyyy") });
         Assert.Equal(currentDate, dated.DocumentOperations!.Value[0].GetProperty("insert").GetString());
+
+        var certificate = PaperReceiptContent.ReadTemplate("""
+            [{"insert":"Исходящий номер "},{"insert":{"paperField":"certificateOutgoingNumber"}},{"insert":"\n"}]
+            """);
+        Assert.IsType<NoContentResult>(await editor.SaveCertificate(new(DocumentOperations: certificate), ct));
+        var parameters = new CertificateRequest("", "A-25", new DateOnly(2026, 11, 24), 12, 2026, false, "Исх-17");
+        var pdfGenerator = new PaperReceiptPdf(Microsoft.Extensions.Logging.Abstractions.NullLogger<PaperReceiptPdf>.Instance);
+        var file = Assert.IsType<FileContentResult>(
+            await viewer.GenerateCertificatePdf(conference.Id, paper.Id, parameters, pdfGenerator, ct));
+        Assert.Equal("application/pdf", file.ContentType);
+        using var certificateStream = new MemoryStream(file.FileContents);
+        using var certificatePdf = PdfSharp.Pdf.IO.PdfReader.Open(certificateStream);
+        Assert.Equal(1, certificatePdf.PageCount);
     }
 
     [Fact]

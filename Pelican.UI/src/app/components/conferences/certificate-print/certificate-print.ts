@@ -1,8 +1,6 @@
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
-import {Component, ElementRef, inject, signal, viewChild, ViewEncapsulation} from '@angular/core';
-import Quill from 'quill';
+import {Component, ElementRef, inject, signal, viewChild} from '@angular/core';
 import {firstValueFrom} from 'rxjs';
-import {paperReceiptDocumentFormats, setPaperReceiptContents, type PaperReceiptDocument} from '../../common/paper-receipt-document';
 
 export function suggestedGender(patronymic?: string): string {
   const last = patronymic?.trim().toLowerCase().split(/[\s-]+/u).at(-1) ?? '';
@@ -15,15 +13,11 @@ export function suggestedGender(patronymic?: string): string {
   selector: 'app-certificate-print',
   templateUrl: './certificate-print.html',
   styleUrl: './certificate-print.css',
-  encapsulation: ViewEncapsulation.None,
-  host: {'(window:afterprint)': 'clearPrintState()'},
 })
 export class CertificatePrint {
   private readonly http = inject(HttpClient);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly form = viewChild.required<ElementRef<HTMLFormElement>>('form');
-  private readonly document = viewChild.required<ElementRef<HTMLElement>>('document');
-  private viewer?: Quill;
   private endpoint = '';
   private opening = 0;
   protected readonly gender = signal('');
@@ -34,7 +28,7 @@ export class CertificatePrint {
     const dialog = this.dialog().nativeElement;
     if (dialog.open) return;
     const opening = ++this.opening;
-    this.endpoint = `/conferencesApi/conferences/${conferenceId}/papers/${paperId}/certificate`;
+    this.endpoint = `/conferencesApi/conferences/${conferenceId}/papers/${paperId}/certificate/pdf`;
     this.form().nativeElement.reset();
     this.gender.set('');
     this.error.set('');
@@ -55,7 +49,7 @@ export class CertificatePrint {
     this.gender.set(value);
   }
 
-  protected async printCertificate(event: SubmitEvent): Promise<void> {
+  protected async openPdf(event: SubmitEvent): Promise<void> {
     event.preventDefault();
     if (this.busy()) return;
     ++this.opening;
@@ -73,36 +67,56 @@ export class CertificatePrint {
     }
     const [, releaseYear, releaseMonth] = releasePeriod;
 
+    const tab = window.open('about:blank', '_blank');
+    if (!tab) {
+      this.error.set('Браузер заблокировал вкладку. Разрешите всплывающие окна и повторите попытку.');
+      return;
+    }
+
+    tab.opener = null;
     this.error.set('');
-    this.clearPrintState();
     this.busy.set(true);
+    let url: string | undefined;
     try {
-      const {operations} = await firstValueFrom(this.http.post<PaperReceiptDocument>(this.endpoint, {
+      const pdf = await firstValueFrom(this.http.post(this.endpoint, {
         gender: this.gender(), number, date: data.get('date'), releaseMonth: Number(releaseMonth),
         releaseYear: Number(releaseYear), indexed: data.has('indexed'),
         outgoingNumber: String(data.get('outgoingNumber') ?? '').trim(),
-      }));
-      this.viewer ??= new Quill(this.document().nativeElement, {
-        readOnly: true, formats: paperReceiptDocumentFormats, modules: {toolbar: false, table: true},
-      });
-      setPaperReceiptContents(this.viewer, operations);
-      await Promise.allSettled(Array.from(this.viewer.root.querySelectorAll('img'), image => image.decode()));
-      this.dialog().nativeElement.classList.add('certificate-print--printing');
-      window.print();
+      }, {responseType: 'blob'}));
+      if (tab.closed) return;
+
+      const pdfUrl = URL.createObjectURL(pdf);
+      url = pdfUrl;
+      tab.location.replace(pdfUrl);
+      const release = window.setInterval(() => {
+        if (!tab.closed) return;
+        window.clearInterval(release);
+        URL.revokeObjectURL(pdfUrl);
+      }, 2000);
     } catch (error) {
-      this.clearPrintState();
-      this.error.set(error instanceof HttpErrorResponse && typeof error.error?.message === 'string'
-        ? error.error.message : 'Не удалось сформировать справку. Проверьте параметры и повторите попытку.');
+      if (url) URL.revokeObjectURL(url);
+      if (!tab.closed) tab.close();
+      this.error.set(await this.pdfError(error));
     } finally {
       this.busy.set(false);
     }
   }
 
-  protected close(): void {
-    this.dialog().nativeElement.close();
+  private async pdfError(error: unknown): Promise<string> {
+    if (error instanceof HttpErrorResponse && error.error instanceof Blob) {
+      try {
+        const body: unknown = JSON.parse(await error.error.text());
+        if (body && typeof body === 'object' && 'message' in body && typeof body.message === 'string') {
+          return body.message;
+        }
+      } catch {
+        // The server can return an empty or non-JSON error response.
+      }
+    }
+    return 'Не удалось сформировать PDF справки. Проверьте параметры и повторите попытку.';
   }
 
-  protected clearPrintState(): void {
-    this.dialog().nativeElement.classList.remove('certificate-print--printing');
+  protected close(): void {
+    this.dialog().nativeElement.close();
   }
 }

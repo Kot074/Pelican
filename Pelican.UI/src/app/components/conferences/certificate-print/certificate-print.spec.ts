@@ -4,7 +4,7 @@ import {TestBed} from '@angular/core/testing';
 import {expect, it, vi} from 'vitest';
 import {CertificatePrint} from './certificate-print';
 
-it('opens browser printing only after certificate generation succeeds', async () => {
+it('opens the generated PDF in a new tab and closes that tab on failure', async () => {
   TestBed.configureTestingModule({
     imports: [CertificatePrint],
     providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -23,34 +23,44 @@ it('opens browser printing only after certificate generation succeeds', async ()
   form.querySelector<HTMLInputElement>('input[name="outgoingNumber"]')!.value = 'Исх-17/26';
   form.querySelector<HTMLInputElement>('input[name="date"]')!.value = '2026-11-24';
   form.querySelector<HTMLInputElement>('input[type="month"]')!.value = '2027-01';
-  form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
 
-  const print = vi.spyOn(window, 'print').mockImplementation(() => {
-    expect(dialog.classList.contains('certificate-print--printing')).toBe(true);
-    expect(dialog.querySelector('.ql-editor')?.textContent).toBe('Справка');
-    window.dispatchEvent(new Event('afterprint'));
-  });
-  const request = http.expectOne('/conferencesApi/conferences/conference/papers/paper/certificate');
-  expect(request.request.method).toBe('POST');
-  expect(request.request.body).toEqual({
-    gender: 'female', number: 'CONF-24', date: '2026-11-24', releaseMonth: 1, releaseYear: 2027, indexed: false,
-    outgoingNumber: 'Исх-17/26',
-  });
-  expect(print).not.toHaveBeenCalled();
-  request.flush({message: 'Документ справки пуст.'}, {status: 422, statusText: 'Unprocessable Entity'});
-  await fixture.whenStable();
-  fixture.detectChanges();
-  expect(dialog.querySelector('[role="alert"]')?.textContent).toBe('Документ справки пуст.');
-  expect(print).not.toHaveBeenCalled();
+  const makeTab = () => ({closed: false, opener: window, location: {replace: vi.fn()}, close: vi.fn()});
+  const failedTab = makeTab();
+  const pdfTab = makeTab();
+  const open = vi.spyOn(window, 'open')
+    .mockReturnValueOnce(failedTab as unknown as Window)
+    .mockReturnValueOnce(pdfTab as unknown as Window);
+  const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:certificate');
+  const setInterval = vi.spyOn(window, 'setInterval').mockReturnValue(1);
+  try {
+    form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+    expect(open).toHaveBeenCalledWith('about:blank', '_blank');
+    const url = '/conferencesApi/conferences/conference/papers/paper/certificate/pdf';
+    const request = http.expectOne(url);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.responseType).toBe('blob');
+    expect(request.request.body).toEqual({
+      gender: 'female', number: 'CONF-24', date: '2026-11-24', releaseMonth: 1, releaseYear: 2027, indexed: false,
+      outgoingNumber: 'Исх-17/26',
+    });
+    request.flush(new Blob(), {status: 422, statusText: 'Unprocessable Entity'});
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(failedTab.close).toHaveBeenCalledOnce();
+    expect(dialog.querySelector('[role="alert"]')?.textContent).toContain('Не удалось сформировать PDF');
 
-  form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
-  http.expectOne('/conferencesApi/conferences/conference/papers/paper/certificate')
-    .flush({operations: [{insert: 'Справка\n'}]});
-  await fixture.whenStable();
-  fixture.detectChanges();
-  expect(print).toHaveBeenCalledTimes(1);
-  expect(dialog.classList.contains('certificate-print--printing')).toBe(false);
-  expect(dialog.querySelector('h2')?.textContent).toBe('Печать справки');
-  print.mockRestore();
-  http.verify();
+    form.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+    const pdf = new Blob(['%PDF-1.7'], {type: 'application/pdf'});
+    http.expectOne(url).flush(pdf);
+    await fixture.whenStable();
+    expect(pdfTab.opener).toBeNull();
+    expect(createUrl).toHaveBeenCalledWith(pdf);
+    expect(pdfTab.location.replace).toHaveBeenCalledWith('blob:certificate');
+    expect(pdfTab.close).not.toHaveBeenCalled();
+    http.verify();
+  } finally {
+    open.mockRestore();
+    createUrl.mockRestore();
+    setInterval.mockRestore();
+  }
 });

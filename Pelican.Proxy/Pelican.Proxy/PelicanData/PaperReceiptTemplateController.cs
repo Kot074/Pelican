@@ -131,21 +131,49 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         CancellationToken cancellationToken)
     {
         if (!CertificateContent.IsValid(request)) return BadRequest("Проверьте параметры справки.");
+        var document = await PrepareCertificate(id, paperId, request, cancellationToken);
+        if (document is null) return NotFound();
+        return PaperReceiptEmail.HasContent(document.Value)
+            ? Ok(new PaperReceiptTemplateDocument(document.Value))
+            : UnprocessableEntity(new { message = "Документ справки пуст." });
+    }
+
+    [HttpPost("{id:guid}/papers/{paperId:guid}/certificate/pdf")]
+    [RequestSizeLimit(4096)]
+    public async Task<IActionResult> GenerateCertificatePdf(Guid id, Guid paperId, CertificateRequest request,
+        [FromServices] IPaperReceiptPdf pdf, CancellationToken cancellationToken)
+    {
+        if (!CertificateContent.IsValid(request)) return BadRequest("Проверьте параметры справки.");
+        var document = await PrepareCertificate(id, paperId, request, cancellationToken);
+        if (document is null) return NotFound();
+        if (!PaperReceiptEmail.HasContent(document.Value))
+            return UnprocessableEntity(new { message = "Документ справки пуст." });
+
+        try
+        {
+            return File(await pdf.CreateAsync(document.Value, cancellationToken), "application/pdf");
+        }
+        catch (PaperReceiptPdfException)
+        {
+            return UnprocessableEntity(new { message = "Не удалось сформировать PDF справки." });
+        }
+    }
+
+    private async Task<JsonElement?> PrepareCertificate(Guid id, Guid paperId, CertificateRequest request,
+        CancellationToken cancellationToken)
+    {
         var source = await (from paper in database.Set<ConferencePaper>().AsNoTracking()
                             join conference in database.Set<ConferenceEntity>().AsNoTracking()
                                 on paper.ConferenceId equals conference.Id
                             where conference.Id == id && paper.Id == paperId
                             select new { Paper = paper, Conference = conference.Name })
             .SingleOrDefaultAsync(cancellationToken);
-        if (source is null) return NotFound();
+        if (source is null) return null;
 
         var template = await LoadCertificate(cancellationToken);
         var fields = await PaperReceiptFields.Resolve(database, source.Paper, source.Conference,
             PaperReceiptContent.UsesField(template, "coauthors"), cancellationToken);
-        var document = CertificateContent.Render(template, fields, request);
-        return PaperReceiptEmail.HasContent(document)
-            ? Ok(new PaperReceiptTemplateDocument(document))
-            : UnprocessableEntity(new { message = "Документ справки пуст." });
+        return CertificateContent.Render(template, fields, request);
     }
 
     [HttpGet("{id:guid}/papers/{paperId:guid}/receipt")]
