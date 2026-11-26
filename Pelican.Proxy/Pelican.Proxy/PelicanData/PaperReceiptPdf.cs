@@ -243,11 +243,12 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
         var indentAttribute = Attribute(line.Attributes, "table") is null ? "firstLineIndent" : "cellFirstLineIndent";
         AddParagraph(add(), paragraph, Attribute(line.Attributes, "cellAlign") ?? Attribute(line.Attributes, "align"),
             Attribute(line.Attributes, "cellList") ?? Attribute(line.Attributes, "list"),
-            Attribute(line.Attributes, indentAttribute) == "1", width, ref ordered);
+            Attribute(line.Attributes, indentAttribute) == "1", width, ref ordered,
+            PaperReceiptContent.ListNumber(Attribute(line.Attributes, "listNumber")));
     }
 
     private static void AddParagraph(Paragraph paragraph, List<Run> runs, string? alignment, string? list,
-        bool firstLineIndented, double width, ref int ordered)
+        bool firstLineIndented, double width, ref int ordered, int? listNumber = null)
     {
         if (firstLineIndented)
             paragraph.Format.FirstLineIndent = Unit.FromPoint(DefaultFontSize * 1.5);
@@ -259,7 +260,7 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
             "justify" => ParagraphAlignment.Justify,
             _ => ParagraphAlignment.Left
         };
-        ordered = list == "ordered" ? ordered + 1 : 0;
+        ordered = list == "ordered" ? listNumber ?? ordered + 1 : 0;
         if (list == "ordered")
             paragraph.AddText($"{ordered}. ");
         else if (list == "bullet")

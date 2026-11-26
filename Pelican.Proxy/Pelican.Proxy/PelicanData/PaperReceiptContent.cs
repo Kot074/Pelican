@@ -173,11 +173,18 @@ internal static class PaperReceiptContent
         "paragraphFirstLineIndent" => IsLineBreak(insert) && IsFirstLineIndent(property.Value),
         "firstLineIndent" => IsLineEnding(insert) && !attributes.TryGetProperty("table", out _)
             && IsFirstLineIndent(property.Value),
+        "listNumber" => IsLineEnding(insert) && attributes.TryGetProperty("list", out var list) &&
+            list.ValueKind == JsonValueKind.String && list.GetString() == "ordered" &&
+            property.Value.ValueKind == JsonValueKind.String && ListNumber(property.Value.GetString()) is not null,
         "table" or "list" or "link" or "align" or "alt" => property.Value.ValueKind == JsonValueKind.String,
         "width" or "height" => property.Value.ValueKind is JsonValueKind.Number or JsonValueKind.String,
         "header" => property.Value.ValueKind == JsonValueKind.Number,
         _ => false
     };
+
+    internal static int? ListNumber(string? value) =>
+        value is { Length: >= 1 and <= 9 } && value[0] != '0' &&
+        int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0 ? number : null;
 
     private static bool IsParagraphAlignment(JsonElement value) =>
         value.ValueKind == JsonValueKind.String && value.GetString() is "left" or "center" or "right" or "justify";

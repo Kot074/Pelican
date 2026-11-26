@@ -62,3 +62,10 @@
   text-indent: 0;
   content: attr(data-marker);
 }
+.ql-editor li[data-list="ordered"][data-list-number] {
+  counter-set: list-0 var(--paper-receipt-list-number);
+}
+
+.ql-editor li[data-list="ordered"][data-list-number] > .ql-ui::before {
+  content: attr(data-list-number) '. ';
+}

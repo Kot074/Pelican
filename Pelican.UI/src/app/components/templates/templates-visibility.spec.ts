@@ -25,11 +25,25 @@ it('saves Word colors and supported images while omitting unsupported clipboard 
   fixture.detectChanges();
 
   const editor = Quill.find(host.querySelector('.templates__editor')!) as Quill;
+  vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
+  editor.setText('7.');
+  editor.setSelection(2, 0, Quill.sources.SILENT);
+  editor.root.dispatchEvent(new KeyboardEvent('keydown', {key: ' ', bubbles: true, cancelable: true}));
+  expect(editor.getContents().ops).toEqual([{insert: '\n', attributes: {list: 'ordered', listNumber: '7'}}]);
+  editor.insertText(0, 'Пункт');
+  editor.setSelection(5, 0, Quill.sources.SILENT);
+  editor.root.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+  expect(editor.getContents().ops).toEqual([
+    {insert: 'Пункт'},
+    {insert: '\n', attributes: {list: 'ordered', listNumber: '7'}},
+    {insert: '\n', attributes: {list: 'ordered'}},
+  ]);
   const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1sAAAAASUVORK5CYII=';
   editor.clipboard.dangerouslyPasteHTML(
     `<p class="MsoNormal"><b style="color:black">Условия договора</b>
        <span style="color:blue">Ссылка</span><span style="color:rgba(0,0,0,0.5)">Дата</span></p>
-     <p><img src="data:image/png;base64,0M8R4KGxGuE="><img src="${png}"></p>`,
+     <p><img src="data:image/png;base64,0M8R4KGxGuE="><img src="${png}"></p>
+     <ol start="7"><li>Первый пункт</li><li value="10">Второй пункт</li></ol>`,
     Quill.sources.USER,
   );
   fixture.detectChanges();
@@ -43,7 +57,10 @@ it('saves Word colors and supported images while omitting unsupported clipboard 
     {insert: 'Дата'},
     {insert: '\n'},
     {insert: {image: png}},
-    {insert: '\n'},
+    {insert: '\nПервый пункт'},
+    {insert: '\n', attributes: {list: 'ordered', listNumber: '7'}},
+    {insert: 'Второй пункт'},
+    {insert: '\n', attributes: {list: 'ordered', listNumber: '10'}},
   ]);
   request.flush(null);
   await fixture.whenStable();

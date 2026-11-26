@@ -3,6 +3,7 @@ import {ChangeDetectorRef, Component, computed, ElementRef, inject, signal, view
 import Quill, {Delta, type Op, type Range} from 'quill';
 import {TableCell, type TableContainer, type TableRow} from 'quill/formats/table.js';
 import type Clipboard from 'quill/modules/clipboard.js';
+import Keyboard, {type Context as KeyboardContext} from 'quill/modules/keyboard.js';
 import {deleteRange} from 'quill/modules/keyboard.js';
 import type Table from 'quill/modules/table.js';
 import type Toolbar from 'quill/modules/toolbar.js';
@@ -10,6 +11,7 @@ import {firstValueFrom} from 'rxjs';
 import {
   readTemplateChecks, templateVisibilityFormat, type TemplateCheck,
   isPaperReceiptImage, PaperField, paperReceiptDefaultFontSize, paperReceiptFonts, paperReceiptFontSizes, paperReceiptDocumentFormats,
+  paperReceiptListNumber,
   PaperReceiptImage, paperReceiptImageLimit, paperReceiptImageTypes, paperReceiptSizeLimit, paperReceiptTableAlignments,
   PaperReceiptEditor, PaperReceiptLineBreak, PaperReceiptPageBreak, paperReceiptCellParagraphs, paperReceiptTableBorders,
   paperReceiptTableDimensionLimit, paperReceiptVerticalAlignments, setPaperReceiptContents,
@@ -200,9 +202,13 @@ export class Templates {
     const draft = this.drafts[this.activeTab()];
     const contents = editor.getContents();
     draft.operations = contents.ops.map(operation => {
-      if (operation.attributes?.['color'] !== '') return operation;
+      const emptyColor = operation.attributes?.['color'] === '';
+      const obsoleteNumber = operation.attributes?.['listNumber'] !== undefined
+        && (operation.attributes['list'] !== 'ordered' || !operation.attributes['listNumber']);
+      if (!emptyColor && !obsoleteNumber) return operation;
       const attributes = {...operation.attributes};
-      delete attributes['color'];
+      if (emptyColor) delete attributes['color'];
+      if (obsoleteNumber) delete attributes['listNumber'];
       return Object.keys(attributes).length ? {...operation, attributes} : {insert: operation.insert};
     });
     draft.changed = Boolean(draft.baseline?.diff(contents).ops.length);
@@ -1086,6 +1092,7 @@ export class Templates {
   }
 
   private createEditor(dialog: HTMLDialogElement, toolbar: HTMLElement, host: HTMLElement): PaperReceiptEditor {
+    const listAutofill = Keyboard.DEFAULTS.bindings['list autofill'];
     const editor = new PaperReceiptEditor(host, {
       theme: 'snow',
       bounds: dialog,
@@ -1106,6 +1113,38 @@ export class Templates {
         table: true,
         keyboard: {
           bindings: {
+            'list autofill': {
+              ...(typeof listAutofill === 'object' ? listAutofill : {key: ' '}),
+              handler: (range: Range, context: KeyboardContext, binding: Keyboard['bindings'][string][number]) => {
+                const {prefix, offset} = context;
+                const number = prefix.trim().slice(0, -1);
+                if (!prefix.endsWith('.') || !paperReceiptListNumber.test(number)) {
+                  return typeof listAutofill === 'object'
+                    ? listAutofill.handler?.call({quill: editor}, range, context, binding) : true;
+                }
+                if (offset !== prefix.length) return true;
+                const start = range.index - offset;
+                editor.history.cutoff();
+                editor.deleteText(start, offset, Quill.sources.USER);
+                editor.formatLine(start, 1, 'list', 'ordered', Quill.sources.USER);
+                editor.formatLine(start, 1, 'listNumber', number, Quill.sources.USER);
+                editor.setSelection(start, 0, Quill.sources.SILENT);
+                editor.history.cutoff();
+                return false;
+              },
+            },
+            'continue explicit list number': {
+              key: 'Enter', shiftKey: false, collapsed: true, format: ['listNumber'],
+              handler: (range: Range) => {
+                const [line, offset] = editor.getLine(range.index);
+                if (!line || line.length() <= 1) return true;
+                const formats = line.formats();
+                editor.updateContents(new Delta().retain(range.index).insert('\n', formats)
+                  .retain(line.length() - offset - 1).retain(1, {listNumber: null}), Quill.sources.USER);
+                editor.setSelection(range.index + 1, 0, Quill.sources.SILENT);
+                return false;
+              },
+            },
             'table delete': {
               key: 'Delete', handler: (range: Range) => this.deleteInTable(editor, range),
             },
@@ -1137,6 +1176,13 @@ export class Templates {
         },
         clipboard: {
           matchers: [
+            ['LI', (node: HTMLLIElement, delta: Delta) => {
+              const list = node.parentElement;
+              if (list?.tagName !== 'OL' || node.dataset['list'] === 'bullet') return delta;
+              const number = node.getAttribute('data-list-number') ?? node.getAttribute('value')
+                ?? (list.firstElementChild === node ? list.getAttribute('start') : null);
+              return this.pasteListNumber(delta, number);
+            }],
             ['IMG', (node: HTMLImageElement, delta: Delta) =>
               isPaperReceiptImage(node.getAttribute('src') ?? '') ? delta : new Delta()],
             ['div.paper-receipt__page-break', (_node: HTMLElement, delta: Delta) =>
@@ -1172,6 +1218,27 @@ export class Templates {
     editor.root.setAttribute('aria-multiline', 'true');
     editor.root.setAttribute('aria-label', 'Текст шаблона');
     return editor;
+  }
+
+  private pasteListNumber(delta: Delta, number: string | null): Delta {
+    if (!number || !paperReceiptListNumber.test(number) || delta.length() === 0) return delta;
+    return delta.compose(new Delta().retain(delta.length() - 1).retain(1, {list: 'ordered', listNumber: number}));
+  }
+
+  protected changeListNumber(): void {
+    const editor = this.editor;
+    const range = editor?.getSelection(true);
+    if (!editor || !range || this.busy() || editor.getFormat(range.index, 0)['list'] !== 'ordered') return;
+    const current = editor.getFormat(range.index, 0)['listNumber'];
+    const number = window.prompt('Номер пункта (пустое значение — автоматическая нумерация)', String(current ?? ''));
+    if (number === null) return;
+    const value = number.trim();
+    if (value && !paperReceiptListNumber.test(value)) {
+      this.error.set('Введите целый номер пункта от 1 до 999999999.');
+      return;
+    }
+    this.error.set('');
+    editor.formatLine(range.index, 1, 'listNumber', value || false, Quill.sources.USER);
   }
 
   private formatKeepingCellSelection(editor: Quill, format: string, value: unknown): void {

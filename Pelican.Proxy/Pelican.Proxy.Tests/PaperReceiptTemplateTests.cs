@@ -640,6 +640,29 @@ public sealed class PaperReceiptTemplateTests
     }
 
     [Fact]
+    public void PreservesExplicitListNumberInHtmlAndPdf()
+    {
+        var operations = JsonSerializer.Deserialize<JsonElement>("""
+            [{"insert":"First"},{"insert":"\n","attributes":{"list":"ordered","listNumber":"7"}},
+             {"insert":"Second"},{"insert":"\n","attributes":{"list":"ordered"}}]
+            """);
+        Assert.All(operations.EnumerateArray(), operation => Assert.True(PaperReceiptContent.IsSupportedOperation(operation)));
+
+        var html = Assert.IsType<TextPart>(PaperReceiptEmail.CreateBody(operations)).Text;
+        Assert.Contains("<ol><li value=\"7\"", html);
+
+        var paragraphs = PaperReceiptPdf.CreateDocument(operations).Sections[0].Elements;
+        Assert.Equal("7. ", NumberPrefix(paragraphs[0]));
+        Assert.Equal("8. ", NumberPrefix(paragraphs[1]));
+
+        static string NumberPrefix(object element)
+        {
+            var paragraph = Assert.IsType<MigraDoc.DocumentObjectModel.Paragraph>(element);
+            return Assert.IsType<MigraDoc.DocumentObjectModel.Text>(paragraph.Elements[0]).Content;
+        }
+    }
+
+    [Fact]
     public void RendersListAndAlignmentAndOnlyIncludesSafeLinks()
     {
         var operations = JsonSerializer.Deserialize<JsonElement>("""

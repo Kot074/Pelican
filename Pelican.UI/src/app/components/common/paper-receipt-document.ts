@@ -189,6 +189,28 @@ Quill.register(new Parchment.ClassAttributor('font', 'ql-font', {
 export const paperReceiptFontSizes = [8, 9, 10, 11, 12, 14, 16, 18, 20, 22, 24, 26, 28, 36, 48, 72].map(size => `${size}pt`);
 export const paperReceiptDefaultFontSize = '12pt';
 
+export const paperReceiptListNumber = /^[1-9]\d{0,8}$/;
+
+class PaperReceiptListNumber extends Parchment.Attributor {
+  override canAdd(node: HTMLElement, value: unknown): boolean {
+    return node.matches('li[data-list="ordered"]') && typeof value === 'string'
+      && paperReceiptListNumber.test(value) && super.canAdd(node, value);
+  }
+
+  override add(node: HTMLElement, value: string): boolean {
+    if (!super.add(node, value)) return false;
+    node.style.setProperty('--paper-receipt-list-number', value);
+    return true;
+  }
+
+  override remove(node: HTMLElement): void {
+    super.remove(node);
+    node.style.removeProperty('--paper-receipt-list-number');
+  }
+}
+
+Quill.register(new PaperReceiptListNumber('listNumber', 'data-list-number', {scope: Parchment.Scope.BLOCK}));
+
 Quill.register(new Parchment.StyleAttributor('size', 'font-size', {
   scope: Parchment.Scope.INLINE,
   whitelist: paperReceiptFontSizes,
@@ -579,7 +601,7 @@ Quill.register('formats/table-container', PaperReceiptTable, true);
 
 export const paperReceiptFormats = [
   'bold', 'italic', 'underline', 'font', 'size', 'color', 'list', 'align', 'link', 'table', 'tableBorder', 'image', 'paperField',
-  'table-container', 'tableColumnWidth', 'tableRowHeight', 'tableAlignment', 'tableVerticalAlign', 'tableColSpan', 'tableRowSpan',
+  'listNumber', 'table-container', 'tableColumnWidth', 'tableRowHeight', 'tableAlignment', 'tableVerticalAlign', 'tableColSpan', 'tableRowSpan',
   PaperReceiptLineBreak.blotName,
   PaperReceiptParagraph.blotName, 'cellAlign', 'cellList', 'firstLineIndent', 'cellFirstLineIndent',
 ];

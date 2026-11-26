@@ -245,6 +245,9 @@ internal static class PaperReceiptEmail
         int columns = 1, int rows = 1)
     {
         html.Append('<').Append(tag);
+        if (tag == "li" && line.ListTag == "ol" &&
+            PaperReceiptContent.ListNumber(Attribute(line.Attributes, "listNumber")) is { } number)
+            html.Append(" value=\"").Append(number).Append('"');
         if (columns > 1) html.Append(" colspan=\"").Append(columns).Append('"');
         if (rows > 1) html.Append(" rowspan=\"").Append(rows).Append('"');
         html.Append(" style=\"white-space:pre-wrap;").Append(style);

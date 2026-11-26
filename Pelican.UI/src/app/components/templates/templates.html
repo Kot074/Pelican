@@ -72,6 +72,9 @@
       </span>
       <span class="ql-formats" (pointerdown)="keepFormattingSelection($event)">
         <button type="button" class="ql-list" value="ordered" title="Нумерованный список" aria-label="Нумерованный список"></button>
+        <button type="button" class="templates__insert" title="Изменить номер пункта списка"
+                aria-label="Изменить номер пункта списка" (mousedown)="$event.preventDefault()"
+                (click)="changeListNumber()">№</button>
         <button type="button" class="ql-list" value="bullet" title="Маркированный список" aria-label="Маркированный список"></button>
       </span>
       <span class="ql-formats" (pointerdown)="keepFormattingSelection($event)">
