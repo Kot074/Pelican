@@ -75,6 +75,12 @@
         <button type="button" class="templates__insert" title="Изменить номер пункта списка"
                 aria-label="Изменить номер пункта списка" (mousedown)="$event.preventDefault()"
                 (click)="changeListNumber()">№</button>
+        <button type="button" class="templates__insert" title="На первый уровень списка"
+                aria-label="На первый уровень списка" [disabled]="!orderedListSelected() || busy()"
+                (mousedown)="$event.preventDefault()" (click)="changeListLevel(false)">←</button>
+        <button type="button" class="templates__insert" title="На второй уровень списка"
+                aria-label="На второй уровень списка" [disabled]="!orderedListSelected() || busy()"
+                (mousedown)="$event.preventDefault()" (click)="changeListLevel(true)">→</button>
         <button type="button" class="ql-list" value="bullet" title="Маркированный список" aria-label="Маркированный список"></button>
       </span>
       <span class="ql-formats" (pointerdown)="keepFormattingSelection($event)">

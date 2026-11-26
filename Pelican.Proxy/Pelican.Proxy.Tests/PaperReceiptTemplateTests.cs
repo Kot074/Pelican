@@ -644,16 +644,25 @@ public sealed class PaperReceiptTemplateTests
     {
         var operations = JsonSerializer.Deserialize<JsonElement>("""
             [{"insert":"First"},{"insert":"\n","attributes":{"list":"ordered","listNumber":"7"}},
-             {"insert":"Second"},{"insert":"\n","attributes":{"list":"ordered"}}]
+             {"insert":"Child"},{"insert":"\n","attributes":{"list":"ordered","listLevel":"2"}},
+             {"insert":"Next child"},{"insert":"\n","attributes":{"list":"ordered","listLevel":"2"}},
+             {"insert":"Second"},{"insert":"\n","attributes":{"list":"ordered"}},
+             {"insert":"Other child"},{"insert":"\n","attributes":{"list":"ordered","listLevel":"2"}}]
             """);
         Assert.All(operations.EnumerateArray(), operation => Assert.True(PaperReceiptContent.IsSupportedOperation(operation)));
 
         var html = Assert.IsType<TextPart>(PaperReceiptEmail.CreateBody(operations)).Text;
         Assert.Contains("<ol><li value=\"7\"", html);
+        Assert.Contains("7.1. Child", html);
+        Assert.Contains("7.2. Next child", html);
+        Assert.Contains("8.1. Other child", html);
 
         var paragraphs = PaperReceiptPdf.CreateDocument(operations).Sections[0].Elements;
         Assert.Equal("7. ", NumberPrefix(paragraphs[0]));
-        Assert.Equal("8. ", NumberPrefix(paragraphs[1]));
+        Assert.Equal("7.1. ", NumberPrefix(paragraphs[1]));
+        Assert.Equal("7.2. ", NumberPrefix(paragraphs[2]));
+        Assert.Equal("8. ", NumberPrefix(paragraphs[3]));
+        Assert.Equal("8.1. ", NumberPrefix(paragraphs[4]));
 
         static string NumberPrefix(object element)
         {

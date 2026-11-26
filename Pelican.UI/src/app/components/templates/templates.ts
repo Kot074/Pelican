@@ -12,6 +12,7 @@ import {
   readTemplateChecks, templateVisibilityFormat, type TemplateCheck,
   isPaperReceiptImage, PaperField, paperReceiptDefaultFontSize, paperReceiptFonts, paperReceiptFontSizes, paperReceiptDocumentFormats,
   paperReceiptListNumber,
+  updatePaperReceiptListMarkers,
   PaperReceiptImage, paperReceiptImageLimit, paperReceiptImageTypes, paperReceiptSizeLimit, paperReceiptTableAlignments,
   PaperReceiptEditor, PaperReceiptLineBreak, PaperReceiptPageBreak, paperReceiptCellParagraphs, paperReceiptTableBorders,
   paperReceiptTableDimensionLimit, paperReceiptVerticalAlignments, setPaperReceiptContents,
@@ -103,6 +104,7 @@ export class Templates {
   }
 
   protected readonly inTable = signal(false);
+  protected readonly orderedListSelected = signal(false);
   protected readonly editorMenuContext = signal<EditorMenuContext | null>(null);
   protected readonly tableSizing = signal<{dimension: TableDimension; range: Range} | null>(null);
   protected readonly maxTableDimension = paperReceiptTableDimensionLimit;
@@ -205,10 +207,13 @@ export class Templates {
       const emptyColor = operation.attributes?.['color'] === '';
       const obsoleteNumber = operation.attributes?.['listNumber'] !== undefined
         && (operation.attributes['list'] !== 'ordered' || !operation.attributes['listNumber']);
-      if (!emptyColor && !obsoleteNumber) return operation;
+      const obsoleteLevel = operation.attributes?.['listLevel'] !== undefined
+        && operation.attributes['list'] !== 'ordered';
+      if (!emptyColor && !obsoleteNumber && !obsoleteLevel) return operation;
       const attributes = {...operation.attributes};
       if (emptyColor) delete attributes['color'];
       if (obsoleteNumber) delete attributes['listNumber'];
+      if (obsoleteLevel) delete attributes['listLevel'];
       return Object.keys(attributes).length ? {...operation, attributes} : {insert: operation.insert};
     });
     draft.changed = Boolean(draft.baseline?.diff(contents).ops.length);
@@ -1042,6 +1047,7 @@ export class Templates {
 
   private updateSelection(editor: Quill, range: Range): void {
     const cell = (editor.getModule('table') as Table).getTable(range)[2];
+    this.orderedListSelected.set(!cell && editor.getFormat(range)['list'] === 'ordered');
     const formats = cell?.formats();
     this.inTable.set(Boolean(cell));
     this.selectedTableBorder.set(formats?.['tableBorder'] ?? '');
@@ -1202,6 +1208,7 @@ export class Templates {
     });
     editor.root.addEventListener('keydown', event => this.cellSelectionKeydown(editor, event), {capture: true});
     editor.on('editor-change', (event, value, _previous, source) => {
+      if (event === 'text-change') updatePaperReceiptListMarkers(editor.root);
       if (event === 'text-change' && !this.formattingCellSelection) this.clearCellSelection();
       if (event === 'selection-change' && value && 'index' in value && !this.updatePointerCells()) {
         this.updateCellSelection(editor, value);
@@ -1239,6 +1246,13 @@ export class Templates {
     }
     this.error.set('');
     editor.formatLine(range.index, 1, 'listNumber', value || false, Quill.sources.USER);
+  }
+
+  protected changeListLevel(nested: boolean): void {
+    const editor = this.editor;
+    const range = editor?.getSelection(true);
+    if (!editor || !range || this.busy() || !this.orderedListSelected()) return;
+    editor.formatLine(range.index, range.length || 1, 'listLevel', nested ? '2' : false, Quill.sources.USER);
   }
 
   private formatKeepingCellSelection(editor: Quill, format: string, value: unknown): void {

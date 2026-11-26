@@ -135,14 +135,48 @@ internal static class PaperReceiptEmail
     {
         var tag = lines[0].ListTag!;
         html.Append('<').Append(tag).Append('>');
+        var numbering = new PaperReceiptContent.ListNumbering();
         var count = 0;
         do
         {
-            AppendLine(html, "li", lines[count++]);
+            var line = lines[count];
+            if (tag != "ol")
+            {
+                AppendLine(html, "li", line);
+                count++;
+                continue;
+            }
+
+            var orphan = line.IsNestedListItem;
+            var start = orphan ? count : count + 1;
+            count = start;
+            while (count < lines.Length && lines[count].IsNestedListItem) count++;
+            var children = lines[start..count];
+            numbering.Next(orphan ? null : line.ExplicitListNumber, false);
+            if (orphan)
+            {
+                html.Append("<li style=\"list-style-type:none;\">");
+                AppendNestedList(html, children, numbering);
+                html.Append("</li>");
+            }
+            else
+            {
+                AppendLine(html, "li", line, children: children, numbering: numbering);
+            }
         }
         while (count < lines.Length && lines[count].Row is null && lines[count].ListTag == tag);
         html.Append("</").Append(tag).Append('>');
         return count;
+    }
+
+    private static void AppendNestedList(StringBuilder html, ReadOnlySpan<ReceiptLine> children,
+        PaperReceiptContent.ListNumbering numbering)
+    {
+        if (children.IsEmpty) return;
+        html.Append("<ol style=\"padding-left:1.5em;list-style-type:none;\">");
+        foreach (var child in children)
+            AppendLine(html, "li", child, marker: numbering.Next(child.ExplicitListNumber, true));
+        html.Append("</ol>");
     }
 
     private static void AppendTable(StringBuilder html, ReadOnlySpan<ReceiptLine> lines)
@@ -242,11 +276,11 @@ internal static class PaperReceiptEmail
     }
 
     private static void AppendLine(StringBuilder html, string tag, ReceiptLine line, string style = "",
-        int columns = 1, int rows = 1)
+        int columns = 1, int rows = 1, string? marker = null, ReadOnlySpan<ReceiptLine> children = default,
+        PaperReceiptContent.ListNumbering numbering = default)
     {
         html.Append('<').Append(tag);
-        if (tag == "li" && line.ListTag == "ol" &&
-            PaperReceiptContent.ListNumber(Attribute(line.Attributes, "listNumber")) is { } number)
+        if (tag == "li" && line.ListTag == "ol" && marker is null && line.ExplicitListNumber is { } number)
             html.Append(" value=\"").Append(number).Append('"');
         if (columns > 1) html.Append(" colspan=\"").Append(columns).Append('"');
         if (rows > 1) html.Append(" rowspan=\"").Append(rows).Append('"');
@@ -266,6 +300,7 @@ internal static class PaperReceiptEmail
         }
         if (line.FirstLineIndented) html.Append("text-indent:1.5em;");
         html.Append("\">");
+        if (marker is not null) html.Append(marker).Append(". ");
         if (line.Paragraphs is { } paragraphs)
         {
             for (var index = 0; index < paragraphs.Length;)
@@ -279,6 +314,7 @@ internal static class PaperReceiptEmail
             html.Append(line.Content);
             if (line.Content.Length == 0 || line.Content.EndsWith("<br>", StringComparison.Ordinal)) html.Append("<br>");
         }
+        AppendNestedList(html, children, numbering);
         html.Append("</").Append(tag).Append('>');
     }
 
@@ -364,6 +400,9 @@ internal static class PaperReceiptEmail
         private int? CellDimension(string name) =>
             Attributes.ValueKind == JsonValueKind.Object && Attributes.TryGetProperty(name, out var value)
                 ? PaperReceiptContent.TableDimension(value) : null;
+
+        internal int? ExplicitListNumber => PaperReceiptContent.ListNumber(Attribute(Attributes, "listNumber"));
+        internal bool IsNestedListItem => Row is null && ListTag == "ol" && Attribute(Attributes, "listLevel") == "2";
 
         internal string? ListTag => (List ?? Attribute(Attributes, "list")) switch
         {

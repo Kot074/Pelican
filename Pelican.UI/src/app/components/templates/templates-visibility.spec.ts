@@ -40,6 +40,18 @@ it('saves Word colors and supported images while omitting unsupported clipboard 
     {insert: '\n', attributes: {list: 'ordered', listNumber: '7'}},
     {insert: '\n', attributes: {list: 'ordered'}},
   ]);
+  editor.insertText(6, 'Подпункт');
+  editor.setSelection(6, 0, Quill.sources.USER);
+  fixture.detectChanges();
+  const levelButton = (label: string) =>
+    host.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!;
+  const markers = () => [...editor.root.querySelectorAll<HTMLElement>('[data-list-marker]')]
+    .map(marker => marker.dataset['listMarker']);
+  levelButton('На второй уровень списка').click();
+  expect(editor.getContents().ops.at(-1)?.attributes).toEqual({list: 'ordered', listLevel: '2'});
+  expect(markers()).toEqual(['7', '7.1']);
+  levelButton('На первый уровень списка').click();
+  expect(markers()).toEqual(['7', '8']);
   const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1sAAAAASUVORK5CYII=';
   editor.clipboard.dangerouslyPasteHTML(
     `<p class="MsoNormal"><b style="color:black">Условия договора</b>
@@ -48,6 +60,10 @@ it('saves Word colors and supported images while omitting unsupported clipboard 
      <ol start="7"><li>Первый пункт</li><li value="10">Второй пункт</li></ol>`,
     Quill.sources.USER,
   );
+  editor.setSelection(editor.getLength() - 2, 0, Quill.sources.USER);
+  fixture.detectChanges();
+  levelButton('На второй уровень списка').click();
+  expect(markers()).toEqual(['7', '7.10']);
   fixture.detectChanges();
   host.querySelector<HTMLButtonElement>('.templates__dialog .templates__save')!.click();
 
@@ -62,7 +78,7 @@ it('saves Word colors and supported images while omitting unsupported clipboard 
     {insert: '\nПервый пункт'},
     {insert: '\n', attributes: {list: 'ordered', listNumber: '7'}},
     {insert: 'Второй пункт'},
-    {insert: '\n', attributes: {list: 'ordered', listNumber: '10'}},
+    {insert: '\n', attributes: {list: 'ordered', listNumber: '10', listLevel: '2'}},
   ]);
   request.flush(null);
   await fixture.whenStable();

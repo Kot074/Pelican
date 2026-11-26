@@ -78,7 +78,7 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
         var contentWidth = A4WidthMillimeters - leftMargin - sideMargin;
 
         var lines = ReadLines(operations, cancellationToken).ToArray();
-        var ordered = 0;
+        var ordered = new PaperReceiptContent.ListNumbering();
         for (var index = 0; index < lines.Length;)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -86,7 +86,7 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
             if (line.PageBreak)
             {
                 section.AddPageBreak();
-                ordered = 0;
+                ordered = default;
             }
             else if (Attribute(line.Attributes, "table") is not null)
             {
@@ -94,7 +94,7 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
                 while (index < lines.Length && Attribute(lines[index].Attributes, "table") is not null)
                     index++;
                 AddTable(section, lines[start..index], contentWidth, certificate, cancellationToken);
-                ordered = 0;
+                ordered = default;
             }
             else
             {
@@ -219,13 +219,13 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
                     "dashed" => BorderStyle.DashSmallGap,
                     _ => BorderStyle.Single
                 };
-                var ordered = 0;
+                var ordered = new PaperReceiptContent.ListNumbering();
                 AddLine(cell.AddParagraph, line, Math.Max(1, widths.Skip(x).Take(cell.MergeRight + 1).Sum() * scale - 4), ref ordered);
             }
         }
     }
 
-    private static void AddLine(Func<Paragraph> add, Line line, double width, ref int ordered)
+    private static void AddLine(Func<Paragraph> add, Line line, double width, ref PaperReceiptContent.ListNumbering ordered)
     {
         List<Run> paragraph = [];
         foreach (var run in line.Runs)
@@ -244,11 +244,13 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
         AddParagraph(add(), paragraph, Attribute(line.Attributes, "cellAlign") ?? Attribute(line.Attributes, "align"),
             Attribute(line.Attributes, "cellList") ?? Attribute(line.Attributes, "list"),
             Attribute(line.Attributes, indentAttribute) == "1", width, ref ordered,
-            PaperReceiptContent.ListNumber(Attribute(line.Attributes, "listNumber")));
+            PaperReceiptContent.ListNumber(Attribute(line.Attributes, "listNumber")),
+            Attribute(line.Attributes, "listLevel") == "2");
     }
 
     private static void AddParagraph(Paragraph paragraph, List<Run> runs, string? alignment, string? list,
-        bool firstLineIndented, double width, ref int ordered, int? listNumber = null)
+        bool firstLineIndented, double width, ref PaperReceiptContent.ListNumbering ordered, int? listNumber = null,
+        bool nested = false)
     {
         if (firstLineIndented)
             paragraph.Format.FirstLineIndent = Unit.FromPoint(DefaultFontSize * 1.5);
@@ -260,11 +262,16 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
             "justify" => ParagraphAlignment.Justify,
             _ => ParagraphAlignment.Left
         };
-        ordered = list == "ordered" ? listNumber ?? ordered + 1 : 0;
         if (list == "ordered")
-            paragraph.AddText($"{ordered}. ");
-        else if (list == "bullet")
-            paragraph.AddText("• ");
+        {
+            if (nested) paragraph.Format.LeftIndent = Unit.FromPoint(DefaultFontSize * 1.5);
+            paragraph.AddText($"{ordered.Next(listNumber, nested)}. ");
+        }
+        else
+        {
+            ordered = default;
+            if (list == "bullet") paragraph.AddText("• ");
+        }
         foreach (var run in runs)
         {
             if (run.Image)

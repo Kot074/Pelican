@@ -176,6 +176,10 @@ internal static class PaperReceiptContent
         "listNumber" => IsLineEnding(insert) && attributes.TryGetProperty("list", out var list) &&
             list.ValueKind == JsonValueKind.String && list.GetString() == "ordered" &&
             property.Value.ValueKind == JsonValueKind.String && ListNumber(property.Value.GetString()) is not null,
+        "listLevel" => IsLineEnding(insert) && !attributes.TryGetProperty("table", out _) &&
+            attributes.TryGetProperty("list", out var parentList) &&
+            parentList.ValueKind == JsonValueKind.String && parentList.GetString() == "ordered" &&
+            property.Value.ValueKind == JsonValueKind.String && property.Value.GetString() == "2",
         "table" or "list" or "link" or "align" or "alt" => property.Value.ValueKind == JsonValueKind.String,
         "width" or "height" => property.Value.ValueKind is JsonValueKind.Number or JsonValueKind.String,
         "header" => property.Value.ValueKind == JsonValueKind.Number,
@@ -185,6 +189,26 @@ internal static class PaperReceiptContent
     internal static int? ListNumber(string? value) =>
         value is { Length: >= 1 and <= 9 } && value[0] != '0' &&
         int.TryParse(value, NumberStyles.None, CultureInfo.InvariantCulture, out var number) && number > 0 ? number : null;
+
+    internal struct ListNumbering
+    {
+        private int parent;
+        private int child;
+
+        internal string Next(int? number, bool nested)
+        {
+            if (nested)
+            {
+                if (parent == 0) parent = 1;
+                child = number ?? child + 1;
+                return FormattableString.Invariant($"{parent}.{child}");
+            }
+
+            parent = number ?? parent + 1;
+            child = 0;
+            return parent.ToString(CultureInfo.InvariantCulture);
+        }
+    }
 
     private static bool IsParagraphAlignment(JsonElement value) =>
         value.ValueKind == JsonValueKind.String && value.GetString() is "left" or "center" or "right" or "justify";

@@ -211,6 +211,36 @@ class PaperReceiptListNumber extends Parchment.Attributor {
 
 Quill.register(new PaperReceiptListNumber('listNumber', 'data-list-number', {scope: Parchment.Scope.BLOCK}));
 
+Quill.register(new Parchment.Attributor('listLevel', 'data-list-level', {
+  scope: Parchment.Scope.BLOCK,
+  whitelist: ['2'],
+}));
+
+export function updatePaperReceiptListMarkers(root: HTMLElement): void {
+  let parent = 0;
+  let child = 0;
+  for (const line of root.querySelectorAll<HTMLElement>(':scope > :not(ol), :scope > ol > li')) {
+    const marker = line.querySelector<HTMLElement>(':scope > .ql-ui');
+    if (line.dataset['list'] !== 'ordered') {
+      parent = child = 0;
+      marker?.removeAttribute('data-list-marker');
+      continue;
+    }
+    const explicit = Number(line.dataset['listNumber']);
+    let label: string;
+    if (line.dataset['listLevel'] === '2') {
+      parent ||= 1;
+      child = explicit || child + 1;
+      label = `${parent}.${child}`;
+    } else {
+      parent = explicit || parent + 1;
+      child = 0;
+      label = String(parent);
+    }
+    if (marker && marker.dataset['listMarker'] !== label) marker.dataset['listMarker'] = label;
+  }
+}
+
 Quill.register(new Parchment.StyleAttributor('size', 'font-size', {
   scope: Parchment.Scope.INLINE,
   whitelist: paperReceiptFontSizes,
@@ -601,7 +631,7 @@ Quill.register('formats/table-container', PaperReceiptTable, true);
 
 export const paperReceiptFormats = [
   'bold', 'italic', 'underline', 'font', 'size', 'color', 'list', 'align', 'link', 'table', 'tableBorder', 'image', 'paperField',
-  'listNumber', 'table-container', 'tableColumnWidth', 'tableRowHeight', 'tableAlignment', 'tableVerticalAlign', 'tableColSpan', 'tableRowSpan',
+  'listNumber', 'listLevel', 'table-container', 'tableColumnWidth', 'tableRowHeight', 'tableAlignment', 'tableVerticalAlign', 'tableColSpan', 'tableRowSpan',
   PaperReceiptLineBreak.blotName,
   PaperReceiptParagraph.blotName, 'cellAlign', 'cellList', 'firstLineIndent', 'cellFirstLineIndent',
 ];
@@ -641,4 +671,5 @@ export function setPaperReceiptContents(editor: Quill, operations: Op[]): void {
     delete attributes['header'];
     return {...operation, attributes: table === undefined ? attributes : {table, ...attributes}};
   }));
+  updatePaperReceiptListMarkers(editor.root);
 }

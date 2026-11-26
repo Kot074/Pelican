@@ -65,3 +65,13 @@
 .ql-editor li[data-list="ordered"][data-list-number] {
   counter-set: list-0 var(--paper-receipt-list-number);
 }
+
+.ql-editor li[data-list="ordered"][data-list-level="2"] {
+  padding-inline-start: 3.5em;
+}
+
+.ql-editor li[data-list="ordered"] > .ql-ui[data-list-marker]::before {
+  content: attr(data-list-marker) '. ';
+  width: auto;
+  min-width: 1.2em;
+}
