@@ -165,3 +165,6 @@ ps-independent.out
 test-containers-status.log
 test-tools-log.txt
 ui*-build.log
+
+# Local repository search index and model
+/.search-cache/
