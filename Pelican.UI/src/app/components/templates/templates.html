@@ -65,25 +65,22 @@
       </select>
     </div>
     <div #receiptToolbar class="templates__format-actions">
-      <span class="ql-formats" (pointerdown)="keepFormattingSelection($event)">
+      <span class="ql-formats" role="group" aria-label="Начертание текста" (pointerdown)="keepFormattingSelection($event)">
         <button type="button" class="ql-bold" title="Жирный" aria-label="Жирный"></button>
         <button type="button" class="ql-italic" title="Курсив" aria-label="Курсив"></button>
         <button type="button" class="ql-underline" title="Подчёркнутый" aria-label="Подчёркнутый"></button>
       </span>
-      <span class="ql-formats" (pointerdown)="keepFormattingSelection($event)">
+      <span class="ql-formats" role="group" aria-label="Списки" (pointerdown)="keepFormattingSelection($event)">
         <button type="button" class="ql-list" value="ordered" title="Нумерованный список" aria-label="Нумерованный список"></button>
-        <button type="button" class="templates__insert" title="Изменить номер пункта списка"
-                aria-label="Изменить номер пункта списка" (mousedown)="$event.preventDefault()"
-                (click)="changeListNumber()">№</button>
+        <button type="button" class="ql-list" value="bullet" title="Маркированный список" aria-label="Маркированный список"></button>
         <button type="button" class="templates__insert" title="На первый уровень списка"
                 aria-label="На первый уровень списка" [disabled]="!orderedListSelected() || busy()"
                 (mousedown)="$event.preventDefault()" (click)="changeListLevel(false)">←</button>
         <button type="button" class="templates__insert" title="На второй уровень списка"
                 aria-label="На второй уровень списка" [disabled]="!orderedListSelected() || busy()"
                 (mousedown)="$event.preventDefault()" (click)="changeListLevel(true)">→</button>
-        <button type="button" class="ql-list" value="bullet" title="Маркированный список" aria-label="Маркированный список"></button>
       </span>
-      <span class="ql-formats" (pointerdown)="keepFormattingSelection($event)">
+      <span class="ql-formats" role="group" aria-label="Формат абзаца" (pointerdown)="keepFormattingSelection($event)">
         <button type="button" class="ql-align" value="" title="По левому краю" aria-label="По левому краю"></button>
         <button type="button" class="ql-align" value="center" title="По центру" aria-label="По центру"></button>
         <button type="button" class="ql-align" value="right" title="По правому краю" aria-label="По правому краю"></button>
@@ -95,7 +92,7 @@
           </svg>
         </button>
       </span>
-      <span class="ql-formats">
+      <span class="ql-formats" role="group" aria-label="Ссылки и видимость">
         <button type="button" class="ql-link" title="Ссылка" aria-label="Ссылка"></button>
         <button type="button" title="Отображать если" aria-label="Отображать если" aria-haspopup="dialog"
                 [disabled]="busy() || !hasVisibilitySelection()" (mousedown)="$event.preventDefault()"
@@ -106,7 +103,7 @@
           </svg>
         </button>
       </span>
-      <span class="ql-formats">
+      <span class="ql-formats" role="group" aria-label="Вставка в документ">
         <button type="button" class="ql-table" title="Добавить таблицу" aria-label="Добавить таблицу"
                 [disabled]="busy() || inTable()"></button>
         <button type="button" class="ql-image" title="Добавить изображение" aria-label="Добавить изображение"

@@ -95,7 +95,7 @@ app-templates {
 .templates__dropdown--fields {
   margin-inline-start: auto;
 }
-.templates__dropdown--table {
+.templates__dropdown--table, .ql-formats:has(+ .ql-formats) {
   padding-inline-end: .5rem;
   border-inline-end: 1px solid #c9d1d9;
 }

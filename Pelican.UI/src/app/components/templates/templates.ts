@@ -1232,22 +1232,6 @@ export class Templates {
     return delta.compose(new Delta().retain(delta.length() - 1).retain(1, {list: 'ordered', listNumber: number}));
   }
 
-  protected changeListNumber(): void {
-    const editor = this.editor;
-    const range = editor?.getSelection(true);
-    if (!editor || !range || this.busy() || editor.getFormat(range.index, 0)['list'] !== 'ordered') return;
-    const current = editor.getFormat(range.index, 0)['listNumber'];
-    const number = window.prompt('Номер пункта (пустое значение — автоматическая нумерация)', String(current ?? ''));
-    if (number === null) return;
-    const value = number.trim();
-    if (value && !paperReceiptListNumber.test(value)) {
-      this.error.set('Введите целый номер пункта от 1 до 999999999.');
-      return;
-    }
-    this.error.set('');
-    editor.formatLine(range.index, 1, 'listNumber', value || false, Quill.sources.USER);
-  }
-
   protected changeListLevel(nested: boolean): void {
     const editor = this.editor;
     const range = editor?.getSelection(true);
