@@ -6,6 +6,46 @@ import {expect, it, vi} from 'vitest';
 import {templateVisibilityFormat} from '../common/paper-receipt-document';
 import {Templates} from './templates';
 
+it('keeps Word text and supported images when another pasted image has an unsupported signature', async () => {
+  TestBed.configureTestingModule({
+    imports: [Templates],
+    providers: [provideHttpClient(), provideHttpClientTesting()],
+  });
+  const fixture = TestBed.createComponent(Templates);
+  fixture.detectChanges();
+  const host: HTMLElement = fixture.nativeElement;
+  const dialog = host.querySelector<HTMLDialogElement>('.templates__dialog')!;
+  dialog.showModal = vi.fn();
+  dialog.close = vi.fn();
+  Array.from(host.querySelectorAll('button')).find(button => button.textContent.trim() === 'Договор')!.click();
+  const http = TestBed.inject(HttpTestingController);
+  const endpoint = '/conferencesApi/conferences/templates/agreement';
+  http.expectOne(endpoint).flush({operations: [], documentOperations: []});
+  await fixture.whenStable();
+  fixture.detectChanges();
+
+  const editor = Quill.find(host.querySelector('.templates__editor')!) as Quill;
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1sAAAAASUVORK5CYII=';
+  editor.clipboard.dangerouslyPasteHTML(
+    `<p class="MsoNormal"><b>Условия договора</b></p>
+     <p><img src="data:image/png;base64,0M8R4KGxGuE="><img src="${png}"></p>`,
+    Quill.sources.USER,
+  );
+  fixture.detectChanges();
+  host.querySelector<HTMLButtonElement>('.templates__dialog .templates__save')!.click();
+
+  const request = http.expectOne({method: 'PUT', url: endpoint});
+  expect(request.request.body.documentOperations).toEqual([
+    {insert: 'Условия договора', attributes: {bold: true}},
+    {insert: '\n'},
+    {insert: {image: png}},
+    {insert: '\n'},
+  ]);
+  request.flush(null);
+  await fixture.whenStable();
+  http.verify();
+});
+
 it('adds and removes visibility on selected text without changing its formats', async () => {
   TestBed.configureTestingModule({
     imports: [Templates],

@@ -585,8 +585,22 @@ export const paperReceiptImageLimit = 512 * 1024;
 export const paperReceiptSizeLimit = 2 * 1024 * 1024;
 
 export function isPaperReceiptImage(value: string): boolean {
-  return value.length <= Math.ceil(paperReceiptImageLimit / 3) * 4 + 23
-    && /^data:image\/(png|jpeg|gif|webp);base64,[A-Za-z0-9+/]+=*$/.test(value);
+  if (value.length > Math.ceil(paperReceiptImageLimit / 3) * 4 + 23) return false;
+  const match = /^data:image\/(png|jpeg|gif|webp);base64,([A-Za-z0-9+/]+={0,2})$/.exec(value);
+  if (!match) return false;
+  const [, format, encoded] = match;
+  if (encoded.length % 4 !== 0) return false;
+  const padding = encoded.endsWith('==') ? 2 : Number(encoded.endsWith('='));
+  if (encoded.length / 4 * 3 - padding > paperReceiptImageLimit) return false;
+
+  const header = atob(encoded.slice(0, 16));
+  switch (format) {
+    case 'png': return header.startsWith('\x89PNG\r\n\x1a\n');
+    case 'jpeg': return header.startsWith('\xff\xd8\xff');
+    case 'gif': return header.startsWith('GIF87a') || header.startsWith('GIF89a');
+    case 'webp': return header.startsWith('RIFF') && header.slice(8) === 'WEBP';
+    default: return false;
+  }
 }
 
 export function setPaperReceiptContents(editor: Quill, operations: Op[]): void {
