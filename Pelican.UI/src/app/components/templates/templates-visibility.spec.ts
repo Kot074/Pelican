@@ -6,7 +6,7 @@ import {expect, it, vi} from 'vitest';
 import {templateVisibilityFormat} from '../common/paper-receipt-document';
 import {Templates} from './templates';
 
-it('keeps Word text and supported images when another pasted image has an unsupported signature', async () => {
+it('saves Word colors and supported images while omitting unsupported clipboard content', async () => {
   TestBed.configureTestingModule({
     imports: [Templates],
     providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -27,7 +27,8 @@ it('keeps Word text and supported images when another pasted image has an unsupp
   const editor = Quill.find(host.querySelector('.templates__editor')!) as Quill;
   const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1sAAAAASUVORK5CYII=';
   editor.clipboard.dangerouslyPasteHTML(
-    `<p class="MsoNormal"><b>Условия договора</b></p>
+    `<p class="MsoNormal"><b style="color:black">Условия договора</b>
+       <span style="color:blue">Ссылка</span><span style="color:rgba(0,0,0,0.5)">Дата</span></p>
      <p><img src="data:image/png;base64,0M8R4KGxGuE="><img src="${png}"></p>`,
     Quill.sources.USER,
   );
@@ -36,7 +37,10 @@ it('keeps Word text and supported images when another pasted image has an unsupp
 
   const request = http.expectOne({method: 'PUT', url: endpoint});
   expect(request.request.body.documentOperations).toEqual([
-    {insert: 'Условия договора', attributes: {bold: true}},
+    {insert: 'Условия договора', attributes: {bold: true, color: '#000000'}},
+    {insert: ' '},
+    {insert: 'Ссылка', attributes: {color: '#0000ff'}},
+    {insert: 'Дата'},
     {insert: '\n'},
     {insert: {image: png}},
     {insert: '\n'},

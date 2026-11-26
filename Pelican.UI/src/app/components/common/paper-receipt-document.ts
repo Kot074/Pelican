@@ -197,7 +197,13 @@ Quill.register(new Parchment.StyleAttributor('size', 'font-size', {
 class PaperReceiptColor extends ColorAttributor {
   override value(node: HTMLElement): string {
     const color = super.value(node);
-    return /^#[0-9a-f]{6}$/i.test(color) ? color : '';
+    if (/^#[0-9a-f]{6}$/i.test(color)) return color;
+    if (!color || !node.isConnected) return '';
+
+    // Word can paste named CSS colors, which Quill's attributor leaves unchanged.
+    const resolved = node.ownerDocument.defaultView?.getComputedStyle(node).color ?? '';
+    const rgb = /^rgb\((\d{1,3}),\s*(\d{1,3}),\s*(\d{1,3})\)$/.exec(resolved);
+    return rgb ? '#' + rgb.slice(1).map(channel => Number(channel).toString(16).padStart(2, '0')).join('') : '';
   }
 }
 

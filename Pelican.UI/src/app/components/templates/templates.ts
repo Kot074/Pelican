@@ -199,7 +199,12 @@ export class Templates {
   private captureDraft(editor: Quill): void {
     const draft = this.drafts[this.activeTab()];
     const contents = editor.getContents();
-    draft.operations = contents.ops;
+    draft.operations = contents.ops.map(operation => {
+      if (operation.attributes?.['color'] !== '') return operation;
+      const attributes = {...operation.attributes};
+      delete attributes['color'];
+      return Object.keys(attributes).length ? {...operation, attributes} : {insert: operation.insert};
+    });
     draft.changed = Boolean(draft.baseline?.diff(contents).ops.length);
     draft.history = editor.history.stack;
   }
