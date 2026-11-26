@@ -180,15 +180,48 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         }
     }
 
+    [HttpGet("{id:guid}/papers/{paperId:guid}/agreement/pdf")]
+    public async Task<IActionResult> GenerateAgreementPdf(Guid id, Guid paperId,
+        [FromServices] IPaperReceiptPdf pdf, CancellationToken cancellationToken)
+    {
+        var source = await LoadPaperSource(id, paperId, cancellationToken);
+        if (source is null) return NotFound();
+
+        var operations = await LoadDocument(PaperReceiptTemplate.AgreementId, cancellationToken);
+        if (operations is null)
+            return UnprocessableEntity(new { message = "Шаблон договора не сохранён." });
+
+        var template = ParseOperations(operations);
+        var fields = await PaperReceiptFields.Resolve(database, source.Paper, source.Conference,
+            PaperReceiptContent.UsesField(template, "coauthors"), cancellationToken);
+        var document = PaperReceiptContent.Render(template, fields);
+        if (!PaperReceiptEmail.HasContent(document))
+            return UnprocessableEntity(new { message = "Документ договора пуст." });
+
+        try
+        {
+            return File(await pdf.CreateAsync(document, cancellationToken), "application/pdf", "Договор.pdf");
+        }
+        catch (PaperReceiptPdfException)
+        {
+            return UnprocessableEntity(new { message = "Не удалось сформировать PDF договора." });
+        }
+    }
+
+    private Task<PaperSource?> LoadPaperSource(Guid id, Guid paperId, CancellationToken cancellationToken) =>
+        (from paper in database.Set<ConferencePaper>().AsNoTracking()
+         join conference in database.Set<ConferenceEntity>().AsNoTracking()
+             on paper.ConferenceId equals conference.Id
+         where conference.Id == id && paper.Id == paperId
+         select new PaperSource(paper, conference.Name))
+        .SingleOrDefaultAsync(cancellationToken);
+
+    private sealed record PaperSource(ConferencePaper Paper, string Conference);
+
     private async Task<JsonElement?> PrepareCertificate(Guid id, Guid paperId, CertificateRequest request,
         CancellationToken cancellationToken)
     {
-        var source = await (from paper in database.Set<ConferencePaper>().AsNoTracking()
-                            join conference in database.Set<ConferenceEntity>().AsNoTracking()
-                                on paper.ConferenceId equals conference.Id
-                            where conference.Id == id && paper.Id == paperId
-                            select new { Paper = paper, Conference = conference.Name })
-            .SingleOrDefaultAsync(cancellationToken);
+        var source = await LoadPaperSource(id, paperId, cancellationToken);
         if (source is null) return null;
 
         var template = await LoadCertificate(cancellationToken);
@@ -257,12 +290,7 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
 
     private async Task<PreparedReceipt?> PrepareReceipt(Guid id, Guid paperId, CancellationToken cancellationToken)
     {
-        var source = await (from paper in database.Set<ConferencePaper>().AsNoTracking()
-                            join conference in database.Set<ConferenceEntity>().AsNoTracking()
-                                on paper.ConferenceId equals conference.Id
-                            where conference.Id == id && paper.Id == paperId
-                            select new { Paper = paper, Conference = conference.Name })
-            .SingleOrDefaultAsync(cancellationToken);
+        var source = await LoadPaperSource(id, paperId, cancellationToken);
         if (source is null) return null;
 
         var template = await LoadTemplate(cancellationToken);

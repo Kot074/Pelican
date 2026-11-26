@@ -160,14 +160,14 @@
                       (click)="receiptPreview.open(item.id, paperId)">Уведомить</button>
               @if (canWrite() && !item.archived) {
                 @let paymentLabel = form.paidAt ? 'Возврат' : 'Оплачено';
-                <button class="conferences__button conferences__button--payment" type="button" [disabled]="busy()"
+                <button class="conferences__button conferences__button--pending" type="button" [disabled]="busy()"
                         [class.conferences__button--primary]="!!form.paidAt"
                         [attr.aria-busy]="paymentPending()" [attr.aria-label]="paymentLabel"
                         [attr.aria-haspopup]="form.paidAt ? 'dialog' : null"
                         (click)="changePayment(item.id, paperId, !form.paidAt)">
-                  <span class="conferences__payment-label">{{ paymentLabel }}</span>
+                  <span class="conferences__pending-label">{{ paymentLabel }}</span>
                   @if (paymentPending()) {
-                    <span class="conferences__spinner conferences__spinner--payment" aria-hidden="true"></span>
+                    <span class="conferences__spinner conferences__spinner--button" aria-hidden="true"></span>
                   }
                 </button>
               }
@@ -177,6 +177,14 @@
             <div class="conferences__paper-action-buttons">
               <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy()"
                       (click)="certificatePrint.open(item.id, paperId, form.authorId)">Печать справки</button>
+              <button class="conferences__button conferences__button--pending" type="button"
+                      [disabled]="busy() || agreementPending()" [attr.aria-busy]="agreementPending()"
+                      aria-label="Сформировать договор" (click)="downloadAgreement(item.id, paperId)">
+                <span class="conferences__pending-label">Сформировать договор</span>
+                @if (agreementPending()) {
+                  <span class="conferences__spinner conferences__spinner--button" aria-hidden="true"></span>
+                }
+              </button>
             </div>
           </div>
         </div>

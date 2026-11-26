@@ -60,6 +60,39 @@ export class Conferences {
   protected showReceiptSent(): void {
     this.toast.success('Письмо отправлено');
   }
+
+  protected readonly agreementPending = signal(false);
+
+  protected async downloadAgreement(conferenceId: string, paperId: string): Promise<void> {
+    if (this.agreementPending()) return;
+    this.agreementPending.set(true);
+    try {
+      const pdf = await firstValueFrom(this.http.get(
+        `${this.endpoint}/${conferenceId}/papers/${paperId}/agreement/pdf`, {responseType: 'blob'}));
+      const url = URL.createObjectURL(pdf);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'Договор.pdf';
+      try {
+        link.click();
+      } finally {
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }
+    } catch (error) {
+      let message = 'Не удалось сформировать PDF договора.';
+      if (error instanceof HttpErrorResponse && error.error instanceof Blob) {
+        try {
+          const body = JSON.parse(await error.error.text());
+          if (typeof body?.message === 'string') message = body.message;
+        } catch {
+          // A proxy error can have a non-JSON body.
+        }
+      }
+      this.toast.error(message);
+    } finally {
+      this.agreementPending.set(false);
+    }
+  }
   private readonly user = inject(LoginService).whoAmI();
   private readonly endpoint = '/conferencesApi/conferences';
   private readonly money = new Intl.NumberFormat('ru-RU', {minimumFractionDigits: 2, maximumFractionDigits: 2});

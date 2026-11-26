@@ -43,6 +43,8 @@ conferences.MapPost("/{id:guid}/papers/{paperId:guid}/certificate", (HttpContext
     Forward(context, clients, $"/{id}/papers/{paperId}/certificate"));
 conferences.MapPost("/{id:guid}/papers/{paperId:guid}/certificate/pdf", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>
     Forward(context, clients, $"/{id}/papers/{paperId}/certificate/pdf"));
+conferences.MapGet("/{id:guid}/papers/{paperId:guid}/agreement/pdf", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>
+    Forward(context, clients, $"/{id}/papers/{paperId}/agreement/pdf"));
 conferences.MapGet("/{id:guid}/papers/{paperId:guid}/receipt", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>
     Forward(context, clients, $"/{id}/papers/{paperId}/receipt"));
 conferences.MapGet("/{id:guid}/papers/{paperId:guid}/receipt/document", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>
@@ -90,6 +92,8 @@ static async Task Forward(HttpContext context, IHttpClientFactory clients, strin
         }
         context.Response.StatusCode = (int)response.StatusCode;
         context.Response.ContentType = response.Content.Headers.ContentType?.ToString();
+        if (response.Content.Headers.ContentDisposition is { } disposition)
+            context.Response.Headers.ContentDisposition = disposition.ToString();
         await response.Content.CopyToAsync(context.Response.Body, context.RequestAborted);
     }
     catch (Exception error) when (!context.RequestAborted.IsCancellationRequested &&

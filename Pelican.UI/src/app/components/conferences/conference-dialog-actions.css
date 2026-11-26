@@ -66,15 +66,15 @@
 
 .conferences__paper-heading-meta { justify-content: end; }
 
-.conferences__button--payment {
+.conferences__button--pending {
   position: relative;
 }
 
-.conferences__button--payment[aria-busy="true"] .conferences__payment-label {
+.conferences__button--pending[aria-busy="true"] .conferences__pending-label {
   visibility: hidden;
 }
 
-.conferences__spinner--payment {
+.conferences__spinner--button {
   position: absolute;
   inset: 0;
   margin: auto;
@@ -82,7 +82,7 @@
   height: 1rem;
 }
 
-.conferences__button--primary .conferences__spinner--payment {
+.conferences__button--primary .conferences__spinner--button {
   border-color: rgb(255 255 255 / 40%);
   border-top-color: white;
 }
