@@ -34,14 +34,30 @@
   .conferences__paper-totals { grid-area: totals; }
 }
 
-.conferences__paper-actions, .conferences__paper-heading-meta {
+.conferences__paper-actions, .conferences__paper-action-buttons, .conferences__paper-heading-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: .5rem;
 }
 
-.conferences__paper-actions { margin-block: .5rem; }
+.conferences__paper-actions {
+  align-items: stretch;
+  gap: .75rem;
+  margin-block: .5rem;
+}
+
+.conferences__paper-action-group {
+  padding: .5rem .75rem;
+  border: 1px solid #ddd;
+  border-radius: .4rem;
+}
+
+.conferences__paper-action-group h3 {
+  margin: 0 0 .35rem;
+  font-size: .875rem;
+}
+
 .conferences__paper-heading-meta { justify-content: end; }
 
 .conferences__button--payment {

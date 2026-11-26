@@ -153,24 +153,34 @@
         </div>
       </header>
       @if (form.id; as paperId) {
-        <div class="conferences__paper-actions" role="group" aria-label="Действия с докладом">
-          <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy()"
-                  (click)="receiptPreview.open(item.id, paperId)">Уведомить</button>
-          <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy()"
-                  (click)="certificatePrint.open(item.id, paperId, form.authorId)">Печать справки</button>
-          @if (canWrite() && !item.archived) {
-            @let paymentLabel = form.paidAt ? 'Возврат' : 'Оплачено';
-            <button class="conferences__button conferences__button--payment" type="button" [disabled]="busy()"
-                    [class.conferences__button--primary]="!!form.paidAt"
-                    [attr.aria-busy]="paymentPending()" [attr.aria-label]="paymentLabel"
-                    [attr.aria-haspopup]="form.paidAt ? 'dialog' : null"
-                    (click)="changePayment(item.id, paperId, !form.paidAt)">
-              <span class="conferences__payment-label">{{ paymentLabel }}</span>
-              @if (paymentPending()) {
-                <span class="conferences__spinner conferences__spinner--payment" aria-hidden="true"></span>
+        <div class="conferences__paper-actions">
+          <div class="conferences__paper-action-group" role="group" aria-labelledby="paper-notification-actions">
+            <h3 id="paper-notification-actions">Уведомления</h3>
+            <div class="conferences__paper-action-buttons">
+              <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy()"
+                      (click)="receiptPreview.open(item.id, paperId)">Уведомить</button>
+              @if (canWrite() && !item.archived) {
+                @let paymentLabel = form.paidAt ? 'Возврат' : 'Оплачено';
+                <button class="conferences__button conferences__button--payment" type="button" [disabled]="busy()"
+                        [class.conferences__button--primary]="!!form.paidAt"
+                        [attr.aria-busy]="paymentPending()" [attr.aria-label]="paymentLabel"
+                        [attr.aria-haspopup]="form.paidAt ? 'dialog' : null"
+                        (click)="changePayment(item.id, paperId, !form.paidAt)">
+                  <span class="conferences__payment-label">{{ paymentLabel }}</span>
+                  @if (paymentPending()) {
+                    <span class="conferences__spinner conferences__spinner--payment" aria-hidden="true"></span>
+                  }
+                </button>
               }
-            </button>
-          }
+            </div>
+          </div>
+          <div class="conferences__paper-action-group" role="group" aria-labelledby="paper-document-actions">
+            <h3 id="paper-document-actions">Документы</h3>
+            <div class="conferences__paper-action-buttons">
+              <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy()"
+                      (click)="certificatePrint.open(item.id, paperId, form.authorId)">Печать справки</button>
+            </div>
+          </div>
         </div>
       }
       @if (busy() && !paymentPending()) { <span class="conferences__spinner" role="status" aria-label="Выполняется операция"></span> }
