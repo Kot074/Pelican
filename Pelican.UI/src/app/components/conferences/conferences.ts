@@ -63,22 +63,33 @@ export class Conferences {
 
   protected readonly agreementPending = signal(false);
 
-  protected async downloadAgreement(conferenceId: string, paperId: string): Promise<void> {
+  protected async openAgreement(conferenceId: string, paperId: string): Promise<void> {
     if (this.agreementPending()) return;
+    const tab = window.open('about:blank', '_blank');
+    if (!tab) {
+      this.toast.error('Браузер заблокировал вкладку. Разрешите всплывающие окна и повторите попытку.');
+      return;
+    }
+
+    tab.opener = null;
     this.agreementPending.set(true);
+    let url: string | undefined;
     try {
       const pdf = await firstValueFrom(this.http.get(
         `${this.endpoint}/${conferenceId}/papers/${paperId}/agreement/pdf`, {responseType: 'blob'}));
-      const url = URL.createObjectURL(pdf);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'Договор.pdf';
-      try {
-        link.click();
-      } finally {
-        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-      }
+      if (tab.closed) return;
+
+      const pdfUrl = URL.createObjectURL(pdf);
+      url = pdfUrl;
+      tab.location.replace(pdfUrl);
+      const release = window.setInterval(() => {
+        if (!tab.closed) return;
+        window.clearInterval(release);
+        URL.revokeObjectURL(pdfUrl);
+      }, 2000);
     } catch (error) {
+      if (url) URL.revokeObjectURL(url);
+      if (!tab.closed) tab.close();
       let message = 'Не удалось сформировать PDF договора.';
       if (error instanceof HttpErrorResponse && error.error instanceof Blob) {
         try {

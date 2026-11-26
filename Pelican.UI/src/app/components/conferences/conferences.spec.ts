@@ -319,6 +319,54 @@ describe('Conferences', () => {
     expect(buttonIn(actions, 'Оплачено')).toBeTruthy();
   });
 
+  it('opens the agreement PDF in a new tab and closes the tab on generation failure', async () => {
+    const paper = {
+      ...papers[0], authorId: 'author', pricing: {pageCost: 0, total: 0},
+      details: {...papers[0].details, costs: {}, coauthors: [], pages: 2},
+    };
+    const {fixture, host} = await openPapers([paper]);
+    const dialog = host.querySelector<HTMLDialogElement>('.conferences__paper-editor')!;
+    dialog.showModal = vi.fn(() => { dialog.open = true; });
+    buttonIn(host, paper.details.title).click();
+    fixture.detectChanges();
+
+    const makeTab = () => ({closed: false, opener: window, location: {replace: vi.fn()}, close: vi.fn()});
+    const failedTab = makeTab();
+    const pdfTab = makeTab();
+    const open = vi.spyOn(window, 'open')
+      .mockReturnValueOnce(failedTab as unknown as Window)
+      .mockReturnValueOnce(pdfTab as unknown as Window);
+    const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:agreement');
+    const interval = vi.spyOn(window, 'setInterval').mockReturnValue(1);
+    try {
+      const button = buttonIn(dialog, 'Сформировать договор');
+      const url = endpoint + '/conference/papers/10/agreement/pdf';
+      button.click();
+      expect(open).toHaveBeenCalledWith('about:blank', '_blank');
+      http.expectOne({method: 'GET', url}).flush(
+        new Blob(['{"message":"Шаблон договора не сохранён."}'], {type: 'application/json'}),
+        {status: 422, statusText: 'Unprocessable Entity'},
+      );
+      await fixture.whenStable();
+      expect(failedTab.close).toHaveBeenCalledOnce();
+      expect(failedTab.location.replace).not.toHaveBeenCalled();
+
+      fixture.detectChanges();
+      button.click();
+      const pdf = new Blob(['%PDF'], {type: 'application/pdf'});
+      http.expectOne({method: 'GET', url}).flush(pdf);
+      await fixture.whenStable();
+      expect(pdfTab.opener).toBeNull();
+      expect(createUrl).toHaveBeenCalledWith(pdf);
+      expect(pdfTab.location.replace).toHaveBeenCalledWith('blob:agreement');
+      expect(pdfTab.close).not.toHaveBeenCalled();
+    } finally {
+      open.mockRestore();
+      createUrl.mockRestore();
+      interval.mockRestore();
+    }
+  });
+
   it('previews the saved receipt and sends its revision after confirmation', async () => {
     const paper = {
       ...papers[0], authorId: 'author', pricing: {pageCost: 0, total: 0},

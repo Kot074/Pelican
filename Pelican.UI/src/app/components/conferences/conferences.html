@@ -179,7 +179,7 @@
                       (click)="certificatePrint.open(item.id, paperId, form.authorId)">Печать справки</button>
               <button class="conferences__button conferences__button--pending" type="button"
                       [disabled]="busy() || agreementPending()" [attr.aria-busy]="agreementPending()"
-                      aria-label="Сформировать договор" (click)="downloadAgreement(item.id, paperId)">
+                      aria-label="Сформировать договор" (click)="openAgreement(item.id, paperId)">
                 <span class="conferences__pending-label">Сформировать договор</span>
                 @if (agreementPending()) {
                   <span class="conferences__spinner conferences__spinner--button" aria-hidden="true"></span>
