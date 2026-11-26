@@ -107,6 +107,12 @@ public sealed class SharedTemplateFieldsController(PelicanDataDbContext database
         if (certificateOperations is not null &&
             UsesField(certificateOperations))
             return Conflict(new { message = "Поле используется в шаблоне «Справка». Сначала удалите его из шаблона." });
+        var agreementOperations = await database.Set<PaperReceiptTemplate>().AsNoTracking()
+            .Where(item => item.Id == PaperReceiptTemplate.AgreementId)
+            .Select(item => item.DocumentOperations)
+            .SingleOrDefaultAsync(ct);
+        if (agreementOperations is not null && UsesField(agreementOperations))
+            return Conflict(new { message = "Поле используется в шаблоне «Договор». Сначала удалите его из шаблона." });
         database.Remove(field);
         await database.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);

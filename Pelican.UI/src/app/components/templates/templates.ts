@@ -29,7 +29,7 @@ type TableSpan = 'tableColSpan' | 'tableRowSpan';
 type ClipboardAction = 'copy' | 'cut' | 'paste';
 type EditorDropdown = 'table';
 type TemplateTab = 'letter' | 'document';
-type TemplateKind = 'paper-receipt' | 'payment-notification' | 'certificate';
+type TemplateKind = 'paper-receipt' | 'payment-notification' | 'certificate' | 'agreement';
 
 interface TemplateDraft {
   operations: Op[];
@@ -79,6 +79,7 @@ export class Templates {
     'paper-receipt': 'Шаблоны уведомления о приеме доклада',
     'payment-notification': 'Шаблон уведомления об оплате',
     'certificate': 'Шаблон справки',
+    'agreement': 'Шаблон договора',
   })[this.templateKind()]);
   private readonly endpoint = computed(() => `/conferencesApi/conferences/templates/${this.templateKind()}`);
   private editor?: PaperReceiptEditor;
@@ -149,7 +150,7 @@ export class Templates {
     const editor = this.editor ??= this.createEditor(dialog, toolbar, editorHost);
     this.templateKind.set(kind);
     this.error.set('');
-    this.activeTab.set(kind === 'certificate' ? 'document' : 'letter');
+    this.activeTab.set(kind === 'certificate' || kind === 'agreement' ? 'document' : 'letter');
     this.resetEditorControls();
     this.ready.set(false);
     this.busy.set(true);

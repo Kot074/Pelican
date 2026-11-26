@@ -6,6 +6,8 @@
           (click)="openTemplate('payment-notification', receiptDialog, receiptToolbar, receiptEditor)">Уведомление об оплате</button>
   <button class="page-actions__button" type="button" aria-haspopup="dialog"
           (click)="openTemplate('certificate', receiptDialog, receiptToolbar, receiptEditor)">Справка</button>
+  <button class="page-actions__button" type="button" aria-haspopup="dialog"
+          (click)="openTemplate('agreement', receiptDialog, receiptToolbar, receiptEditor)">Договор</button>
 </div>
 
 <dialog #receiptDialog class="templates__dialog" aria-labelledby="receipt-title" [attr.aria-busy]="busy()"

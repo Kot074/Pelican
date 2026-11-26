@@ -9,6 +9,8 @@
 | PUT | `/conferencesApi/conferences/templates/paper-receipt` | Сохранение общего шаблона «Прием доклада» |
 | GET | `/conferencesApi/conferences/templates/certificate` | Получение шаблона документа «Справка» |
 | PUT | `/conferencesApi/conferences/templates/certificate` | Сохранение шаблона документа «Справка» |
+| GET | `/conferencesApi/conferences/templates/agreement` | Получение шаблона документа «Договор» |
+| PUT | `/conferencesApi/conferences/templates/agreement` | Сохранение шаблона документа «Договор» |
 | GET | `/conferencesApi/conferences/templates/payment-notification` | Получение шаблона письма об оплате |
 | PUT | `/conferencesApi/conferences/templates/payment-notification` | Сохранение шаблона письма об оплате |
 | GET | `/conferencesApi/conferences?archived=false` | Список по статусу |
@@ -84,6 +86,10 @@ Proxy формирует PDF напрямую из операций Quill Delta 
 Попытка изменить архивный доклад или использовать занятый входящий номер возвращает HTTP 409.
 
 Общие поля шаблонов доступны администраторам через `GET /conferencesApi/conferences/template-fields`. POST принимает label и value, PUT /{id} обновляет их, DELETE /{id} удаляет свободное поле. При использовании в письме или PDF удаление возвращает 409 и сообщение с названиями шаблонов. UUID записи и короткий технический ключ `key` сохраняются при переименовании. Новые вставки используют четырёхзначный ключ. Маркер вставленного в шаблон поля показывает ключ со знаком `#`, например `{{#0001}}`. Сохранённые ссылки по UUID продолжают подставлять то же поле и преобразуются в короткие ключи при открытии шаблона.
+
+Шаблон «Договор» доступен администраторам. GET возвращает каталог полей в `fields`
+и операции документа в `documentOperations`. До первого сохранения документ пуст.
+PUT принимает `documentOperations` и возвращает 204 при успешном сохранении.
 
 Печать справки для сохранённого доклада использует POST
 `/conferencesApi/conferences/{id}/papers/{paperId}/certificate`. Тело запроса включает
