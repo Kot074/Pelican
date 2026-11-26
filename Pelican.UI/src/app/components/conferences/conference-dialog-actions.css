@@ -47,15 +47,21 @@
   margin-block: .5rem;
 }
 
-.conferences__paper-action-group {
-  padding: .5rem .75rem;
-  border: 1px solid #ddd;
-  border-radius: .4rem;
+.conferences__paper-document-actions {
+  border-inline-start: 1px solid #ccc;
+  padding-inline-start: .75rem;
 }
 
-.conferences__paper-action-group h3 {
-  margin: 0 0 .35rem;
-  font-size: .875rem;
+@media (max-width: 420px) {
+  .conferences__paper-actions {
+    flex-direction: column;
+  }
+
+  .conferences__paper-document-actions {
+    border-inline-start: 0;
+    border-block-start: 1px solid #ccc;
+    padding: .75rem 0 0;
+  }
 }
 
 .conferences__paper-heading-meta { justify-content: end; }

@@ -154,8 +154,7 @@
       </header>
       @if (form.id; as paperId) {
         <div class="conferences__paper-actions">
-          <div class="conferences__paper-action-group" role="group" aria-labelledby="paper-notification-actions">
-            <h3 id="paper-notification-actions">Уведомления</h3>
+          <div role="group" aria-label="Уведомления">
             <div class="conferences__paper-action-buttons">
               <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy()"
                       (click)="receiptPreview.open(item.id, paperId)">Уведомить</button>
@@ -174,8 +173,7 @@
               }
             </div>
           </div>
-          <div class="conferences__paper-action-group" role="group" aria-labelledby="paper-document-actions">
-            <h3 id="paper-document-actions">Документы</h3>
+          <div class="conferences__paper-document-actions" role="group" aria-label="Документы">
             <div class="conferences__paper-action-buttons">
               <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy()"
                       (click)="certificatePrint.open(item.id, paperId, form.authorId)">Печать справки</button>
