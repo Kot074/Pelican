@@ -27,9 +27,11 @@ it('saves Word colors and supported images while omitting unsupported clipboard 
   const editor = Quill.find(host.querySelector('.templates__editor')!) as Quill;
   vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
   editor.setText('7.');
+  editor.formatText(0, 2, 'bold', true);
   editor.setSelection(2, 0, Quill.sources.SILENT);
   editor.root.dispatchEvent(new KeyboardEvent('keydown', {key: ' ', bubbles: true, cancelable: true}));
   expect(editor.getContents().ops).toEqual([{insert: '\n', attributes: {list: 'ordered', listNumber: '7'}}]);
+  expect(editor.root.querySelector<HTMLElement>('li')?.style.getPropertyValue('--paper-receipt-list-number')).toBe('7');
   editor.insertText(0, 'Пункт');
   editor.setSelection(5, 0, Quill.sources.SILENT);
   editor.root.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
