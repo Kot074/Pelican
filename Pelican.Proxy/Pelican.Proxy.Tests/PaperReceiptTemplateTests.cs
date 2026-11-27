@@ -407,11 +407,11 @@ public sealed class PaperReceiptTemplateTests
         var coauthor = new ConsumerEntity { Id = Guid.NewGuid(), LastName = "Иванова", FirstName = "Анна", Email = "coauthor@example.com" };
         var paper = new ConferencePaper
         {
-            Id = Guid.NewGuid(), ConferenceId = conference.Id, IncomingNumber = "42", AuthorId = author.Id,
+            Id = Guid.Parse("00000000-0000-0000-0000-000000000001"), ConferenceId = conference.Id, IncomingNumber = "42", AuthorId = author.Id,
             AuthorName = "  Иванов  Иван Иванович ",
             ReceivedAt = new DateTime(2026, 11, 22, 23, 34, 56, DateTimeKind.Utc),
             Details = JsonSerializer.Serialize(new PaperDetails("Исследование <A>", null, 2, "", [coauthor.Id],
-                new() { ["payment2"] = 15.5m, ["certificate"] = 20.05m }, false), JsonSerializerOptions.Web)
+                new() { ["payment2"] = 15.5m, ["certificate"] = 20.75m }, false), JsonSerializerOptions.Web)
         };
         database.AddRange(conference, author, coauthor, paper);
         await database.SaveChangesAsync();
@@ -442,7 +442,7 @@ public sealed class PaperReceiptTemplateTests
         var pdfResponse = Assert.IsType<OkObjectResult>(await viewer.GenerateDocument(conference.Id, paper.Id, ct));
         var pdf = Assert.IsType<PaperReceiptTemplateDocument>(pdfResponse.Value);
         var expectedPdf = JsonSerializer.Deserialize<JsonElement>("""
-            [{"insert":"Подтверждение\n"},{"insert":{"pageBreak":true}},{"insert":"Иванов И.И."},{"insert":"\n"},{"insert":"51руб. 05коп."},{"insert":"02:34:56"},{"insert":"\n"}]
+            [{"insert":"Подтверждение\n"},{"insert":{"pageBreak":true}},{"insert":"Иванов И.И."},{"insert":"\n"},{"insert":"52руб. 27коп."},{"insert":"02:34:56"},{"insert":"\n"}]
             """);
         Assert.True(JsonElement.DeepEquals(expectedPdf, pdf.Operations));
         Assert.Null(pdf.Revision);
@@ -454,9 +454,9 @@ public sealed class PaperReceiptTemplateTests
         var expected = JsonSerializer.Deserialize<JsonElement>($$$"""
             [ {"insert":"Исследование <A>","attributes":{"bold":true,"font":"times","size":"18pt","color":"#1234ab"}},
               {"insert":"\n","attributes":{"table":"row-001","tableBorder":"transparent","tableColumnWidth":"180px","tableRowHeight":"60px","tableAlignment":"center","align":"right"}}, {"insert":"Иванова Анна"},
-              {"insert":"51,05"}, {"insert":"\n","attributes":{"table":"row-001","tableBorder":"dashed","tableRowHeight":"60px"}},
+              {"insert":"52,27"}, {"insert":"\n","attributes":{"table":"row-001","tableBorder":"dashed","tableRowHeight":"60px"}},
               {"insert":"Иванов И.И."}, {"insert":"\n"},
-              {"insert":"51руб. 05коп."},{"insert":"22.11.2026"},{"insert":"02:34:56"},{"insert":"\n"},
+              {"insert":"52руб. 27коп."},{"insert":"22.11.2026"},{"insert":"02:34:56"},{"insert":"\n"},
               {"insert":{"image":"{{{Pixel}}}"},"attributes":{"width":"240","height":"90"}}, {"insert":"\n"} ]
             """);
         Assert.True(JsonElement.DeepEquals(expected, document.Operations));

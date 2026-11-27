@@ -74,14 +74,16 @@ internal static class PaperReceiptFields
     internal static bool Contains(string key) => Catalog.Any(field => field.Key == key);
 
     internal static async Task<IReadOnlyDictionary<string, string>> Resolve(PelicanDataDbContext database,
-        ConferencePaper paper, string conference, bool includeCoauthors, CancellationToken cancellationToken)
+        ConferencePaper paper, string conference, bool includeCoauthors, CancellationToken cancellationToken,
+        decimal totalAdjustment = 0m)
     {
         var details = JsonSerializer.Deserialize<PaperDetails>(paper.Details, JsonSerializerOptions.Web)!;
         var coauthors = includeCoauthors ? await ResolveCoauthors(database, details.Coauthors, cancellationToken) : "";
         var author = await database.Set<ConsumerEntity>().AsNoTracking().Include(card => card.Phones)
             .SingleOrDefaultAsync(card => card.Id == paper.AuthorId, cancellationToken);
         var authorPhones = author?.Phones.OrderBy(phone => phone.Id).Select(phone => phone.Number).ToArray() ?? [];
-        var values = new Values(paper, conference, details, coauthors, ConferencePricing.Calculate(details.Costs, details.Pages),
+        var amounts = ConferencePricing.Calculate(details.Costs, details.Pages);
+        var values = new Values(paper, conference, details, coauthors, amounts with { Total = amounts.Total + totalAdjustment },
             author, authorPhones);
         var result = Definitions.ToDictionary(item => item.Field.Key, item => item.Read(values));
         foreach (var field in await database.Set<SharedTemplateField>().AsNoTracking().ToListAsync(cancellationToken))

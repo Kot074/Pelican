@@ -1,3 +1,4 @@
+using System.Buffers.Binary;
 using System.ComponentModel.DataAnnotations;
 using System.Security.Cryptography;
 using System.Text;
@@ -296,9 +297,11 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         var template = await LoadTemplate(cancellationToken);
         var letter = ParseOperations(template.Operations);
         var document = ParseOperations(template.DocumentOperations ?? "[]");
+        var paperHash = SHA256.HashData(paperId.ToByteArray());
+        var kopecks = BinaryPrimitives.ReadUInt32LittleEndian(paperHash) % 99 + 1;
         var fields = await PaperReceiptFields.Resolve(database, source.Paper, source.Conference,
             PaperReceiptContent.UsesField(letter, "coauthors") || PaperReceiptContent.UsesField(document, "coauthors"),
-            cancellationToken);
+            cancellationToken, totalAdjustment: kopecks / 100m);
         var renderedLetter = PaperReceiptContent.Render(letter, fields);
         var renderedDocument = PaperReceiptContent.Render(document, fields);
         var revisionInput = $"{id:N}{paperId:N}{source.Paper.AuthorId:N}\n{renderedLetter.GetRawText()}\n{renderedDocument.GetRawText()}";
