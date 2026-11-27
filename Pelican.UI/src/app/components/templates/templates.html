@@ -114,19 +114,19 @@
                   (mousedown)="$event.preventDefault()" (click)="insertPageBreak()">
             <span class="templates__page-break-icon" aria-hidden="true"></span>
           </button>
+          <button type="button" title="Поля страницы" aria-label="Поля страницы" aria-haspopup="dialog"
+                  [disabled]="busy()" (click)="openPageMargins(pageMarginsDialog, pageMarginsForm)">
+            <svg viewBox="0 0 18 18" aria-hidden="true">
+              <rect class="ql-stroke" x="3" y="2" width="12" height="14" rx="1"></rect>
+              <path class="ql-stroke ql-thin" d="M6 5h6v8H6z"></path>
+            </svg>
+          </button>
         }
       </span>
     </div>
     <app-template-field-picker #fieldPicker class="templates__dropdown templates__dropdown--fields"
                                panelId="receipt-dynamic-fields" [fields]="fields()" [disabled]="busy()"
                                (opened)="activeDropdown.set(null)" (picked)="insertField($event)" />
-    @if (activeTab() === 'document') {
-      <button class="templates__insert" type="button" aria-haspopup="dialog" [disabled]="busy()"
-              (click)="openPageMargins(pageMarginsDialog, pageMarginsForm)">Поля страницы</button>
-      <button class="templates__insert" type="button" [disabled]="busy()" (click)="toggleWholePage()">
-        {{ pageZoom() === 1 ? 'Лист целиком' : 'Масштаб 100%' }}
-      </button>
-    }
   </div>
   @if (ready()) {
     @let showTableActions = inTable() && !imageSelected();

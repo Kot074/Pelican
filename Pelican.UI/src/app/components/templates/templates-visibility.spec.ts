@@ -26,8 +26,8 @@ it('saves Word colors and supported images while omitting unsupported clipboard 
 
   const editor = Quill.find(host.querySelector('.templates__editor')!) as Quill;
   expect(editor.container.style.getPropertyValue('--receipt-pdf-width')).toBe('178mm');
-  const marginButton = [...host.querySelectorAll<HTMLButtonElement>('.templates__toolbar button')]
-    .find(button => button.textContent.trim() === 'Поля страницы')!;
+  const marginButton = host.querySelector<HTMLButtonElement>('.templates__toolbar button[aria-label="Поля страницы"]')!;
+  expect(marginButton.querySelector('svg')).not.toBeNull();
   const marginsDialog = host.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-page-margins-title"]')!;
   marginsDialog.showModal = vi.fn(() => { marginsDialog.open = true; });
   marginsDialog.close = vi.fn(() => { marginsDialog.open = false; });

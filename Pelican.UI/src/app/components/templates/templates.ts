@@ -93,7 +93,6 @@ export class Templates {
   private drafts: Record<TemplateTab, TemplateDraft> = {letter: {operations: []}, document: {operations: []}};
   protected readonly activeTab = signal<TemplateTab>('letter');
   protected readonly pageMargins = signal<PaperPdfMargins>(paperPdfMargins([], false));
-  protected readonly pageZoom = signal(1);
   protected readonly pageSides = [
     {key: 'top', label: 'Верхнее'}, {key: 'bottom', label: 'Нижнее'},
     {key: 'left', label: 'Левое'}, {key: 'right', label: 'Правое'},
@@ -174,7 +173,6 @@ export class Templates {
       this.savedMargins = paperPdfMargins(pdf, kind === 'certificate');
       this.hasSavedMargins = pdf.length > 0 && isPaperPdfMargins(pdf[0]);
       this.pageMargins.set(this.savedMargins);
-      this.pageZoom.set(1);
       this.drafts = {letter: {operations}, document: {operations: pdf}};
       this.loadDraft(editor, this.drafts[this.activeTab()]);
       this.ready.set(true);
@@ -237,7 +235,6 @@ export class Templates {
     editor.history.clear();
     const document = this.activeTab() === 'document';
     setPaperReceiptPdfWidth(editor, document ? this.pageMargins() : undefined);
-    editor.container.style.setProperty('--receipt-pdf-zoom', String(document ? this.pageZoom() : 1));
     setPaperReceiptContents(editor, draft.operations);
     draft.baseline ??= editor.getContents();
     editor.setSelection(null, Quill.sources.SILENT);
@@ -271,18 +268,6 @@ export class Templates {
     this.pageMargins.set(margins);
     setPaperReceiptPdfWidth(editor, margins);
     dialog.close();
-  }
-
-  protected toggleWholePage(): void {
-    const host = this.editor?.container;
-    if (!host) return;
-    const zoom = this.pageZoom() === 1
-      ? Math.min((host.clientWidth - 24) / (210 * 96 / 25.4), (host.clientHeight - 24) / (297 * 96 / 25.4), .99)
-      : 1;
-    this.pageZoom.set(Math.max(.1, zoom));
-    host.style.setProperty('--receipt-pdf-zoom', String(this.pageZoom()));
-    host.scrollTop = 0;
-    host.scrollLeft = 0;
   }
 
   private resetEditorControls(): void {
@@ -792,8 +777,7 @@ export class Templates {
 
     const current = cell.formats()[dimension] as string | undefined;
     const bounds = cell.domNode.getBoundingClientRect();
-    const zoom = this.activeTab() === 'document' ? this.pageZoom() : 1;
-    const size = current ? Number(current.slice(0, -2)) : (dimension === 'tableColumnWidth' ? bounds.width : bounds.height) / zoom;
+    const size = current ? Number(current.slice(0, -2)) : dimension === 'tableColumnWidth' ? bounds.width : bounds.height;
     this.tableSizing.set({dimension, range});
     this.changeDetector.detectChanges();
     this.tableSizeInput().nativeElement.valueAsNumber = Math.max(1, Math.min(this.maxTableDimension, Math.round(size)));
