@@ -136,6 +136,9 @@
         }
       </span>
     </div>
+    <button type="button" class="templates__insert" aria-haspopup="dialog"
+            [disabled]="busy() || !listMarkerSelected()" (mousedown)="$event.preventDefault()"
+            (click)="openListMarkerFormat(listMarkerDialog, listMarkerForm)">Формат номера</button>
     <app-template-field-picker #fieldPicker class="templates__dropdown templates__dropdown--fields"
                                panelId="receipt-dynamic-fields" [fields]="fields()" [disabled]="busy()"
                                (opened)="activeDropdown.set(null)" (picked)="insertField($event)" />
@@ -302,6 +305,38 @@
     <div class="templates__settings-actions">
       <button type="button" class="templates__close" (click)="applyImageSize(imageSizeDialog)">Исходный размер</button>
       <button type="button" class="templates__close" (click)="imageSizeDialog.close()">Отмена</button>
+      <button type="submit" class="templates__save">Применить</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog #listMarkerDialog class="templates__dialog templates__dialog--settings" aria-labelledby="template-list-marker-title">
+  <h2 id="template-list-marker-title">Формат номера пункта</h2>
+  <form #listMarkerForm method="dialog" class="templates__settings"
+        (submit)="$event.preventDefault(); applyListMarkerFormat(listMarkerDialog, listMarkerForm)">
+    <label class="templates__settings-check"><input type="checkbox" name="bold"> Жирный</label>
+    <label class="templates__settings-check"><input type="checkbox" name="italic"> Курсив</label>
+    <label class="templates__settings-field">
+      Шрифт номера
+      <select class="templates__insert" name="font">
+        <option value="">По умолчанию</option>
+        <option value="times">Times New Roman</option>
+        @for (font of fonts; track font.value) {
+          <option [value]="font.value">{{ font.label }}</option>
+        }
+      </select>
+    </label>
+    <label class="templates__settings-field">
+      Кегль номера
+      <select class="templates__insert" name="size">
+        <option value="">По умолчанию</option>
+        @for (size of fontSizes; track size) {
+          <option [value]="size">{{ size.slice(0, -2) }} pt</option>
+        }
+      </select>
+    </label>
+    <div class="templates__settings-actions">
+      <button type="button" class="templates__close" (click)="listMarkerDialog.close()">Отмена</button>
       <button type="submit" class="templates__save">Применить</button>
     </div>
   </form>

@@ -1,8 +1,8 @@
-.ql-font-arial { font-family: Arial, sans-serif; }
-.ql-font-georgia { font-family: Georgia, serif; }
-.ql-font-times { font-family: 'Times New Roman', Times, serif; }
-.ql-font-verdana { font-family: Verdana, sans-serif; }
-.ql-font-courier { font-family: 'Courier New', Courier, monospace; }
+.ql-font-arial, [data-list-marker-font="arial"] > .ql-ui[data-list-marker] { font-family: Arial, sans-serif; }
+.ql-font-georgia, [data-list-marker-font="georgia"] > .ql-ui[data-list-marker] { font-family: Georgia, serif; }
+.ql-font-times, [data-list-marker-font="times"] > .ql-ui[data-list-marker] { font-family: 'Times New Roman', Times, serif; }
+.ql-font-verdana, [data-list-marker-font="verdana"] > .ql-ui[data-list-marker] { font-family: Verdana, sans-serif; }
+.ql-font-courier, [data-list-marker-font="courier"] > .ql-ui[data-list-marker] { font-family: 'Courier New', Courier, monospace; }
 
 .ql-editor .paper-receipt__page-break {
   margin-block: .5rem;
@@ -168,4 +168,11 @@
   content: attr(data-list-marker) '. ';
   width: auto;
   min-width: 1.2em;
+}
+
+[data-list-marker-bold="1"] > .ql-ui[data-list-marker] { font-weight: bold; }
+[data-list-marker-italic="1"] > .ql-ui[data-list-marker] { font-style: italic; }
+.ql-editor li[data-list="ordered"][data-list-marker-size] > .ql-ui[data-list-marker]::before {
+  margin-left: 0;
+  min-width: 0;
 }

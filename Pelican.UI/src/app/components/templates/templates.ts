@@ -12,7 +12,7 @@ import {firstValueFrom} from 'rxjs';
 import {
   readTemplateChecks, templateVisibilityFormat, type TemplateCheck,
   isPaperReceiptImage, PaperField, paperReceiptDefaultFontSize, paperReceiptFonts, paperReceiptFontSizes, paperReceiptDocumentFormats,
-  paperReceiptListNumber,
+  paperReceiptListNumber, paperReceiptMarkerFormatNames,
   updatePaperReceiptListMarkers,
   PaperReceiptImage, paperReceiptImageLimit, paperReceiptImageTypes, paperReceiptSizeLimit, paperReceiptTableAlignments,
   PaperReceiptEditor, PaperReceiptLineBreak, PaperReceiptPageBreak, paperReceiptCellParagraphs, paperReceiptTableBorders,
@@ -118,6 +118,8 @@ export class Templates {
 
   protected readonly inTable = signal(false);
   protected readonly orderedListSelected = signal(false);
+  protected readonly listMarkerSelected = signal(false);
+  private listMarkerRange?: Range;
   protected readonly editorMenuContext = signal<EditorMenuContext | null>(null);
   protected readonly tableSizing = signal<{dimension: TableDimension; range: Range} | null>(null);
   protected readonly maxTableDimension = paperReceiptTableDimensionLimit;
@@ -257,11 +259,14 @@ export class Templates {
         && (operation.attributes['list'] !== 'ordered' || !operation.attributes['listNumber']);
       const obsoleteLevel = operation.attributes?.['listLevel'] !== undefined
         && operation.attributes['list'] !== 'ordered';
-      if (!emptyColor && !obsoleteNumber && !obsoleteLevel) return operation;
+      const obsoleteMarkerFormats = operation.attributes?.['list'] === 'ordered' ? []
+        : paperReceiptMarkerFormatNames.filter(name => operation.attributes?.[name] !== undefined);
+      if (!emptyColor && !obsoleteNumber && !obsoleteLevel && !obsoleteMarkerFormats.length) return operation;
       const attributes = {...operation.attributes};
       if (emptyColor) delete attributes['color'];
       if (obsoleteNumber) delete attributes['listNumber'];
       if (obsoleteLevel) delete attributes['listLevel'];
+      obsoleteMarkerFormats.forEach(name => delete attributes[name]);
       return Object.keys(attributes).length ? {...operation, attributes} : {insert: operation.insert};
     });
     draft.changed = Boolean(draft.baseline?.diff(contents).ops.length);
@@ -276,6 +281,7 @@ export class Templates {
     this.schedulePagination?.();
     draft.baseline ??= editor.getContents();
     editor.setSelection(null, Quill.sources.SILENT);
+    this.listMarkerSelected.set(false);
     editor.root.scrollTop = 0;
     editor.container.scrollTop = 0;
     editor.container.scrollLeft = 0;
@@ -1140,6 +1146,9 @@ export class Templates {
   private updateSelection(editor: Quill, range: Range): void {
     const cell = (editor.getModule('table') as Table).getTable(range)[2];
     this.orderedListSelected.set(!cell && editor.getFormat(range)['list'] === 'ordered');
+    const lines = editor.getLines(range.index, Math.max(1, range.length));
+    this.listMarkerSelected.set(lines.length === 1 && lines[0].statics.blotName === 'list'
+      && lines[0].formats()['list'] === 'ordered');
     const formats = cell?.formats();
     const previousContext = this.imageSelected() ? 'image' : this.inTable() ? 'table' : 'main';
     this.inTable.set(Boolean(cell));
@@ -1349,6 +1358,38 @@ export class Templates {
     return delta.compose(new Delta().retain(delta.length() - 1).retain(1, {list: 'ordered', listNumber: number}));
   }
 
+  protected openListMarkerFormat(dialog: HTMLDialogElement, form: HTMLFormElement): void {
+    const editor = this.editor;
+    const range = editor?.getSelection(true);
+    if (!editor || !range || !this.listMarkerSelected() || this.busy() || dialog.open) return;
+    const [line] = editor.getLine(range.index);
+    if (!line || line.statics.blotName !== 'list') return;
+    const formats = line.formats();
+    if (formats['list'] !== 'ordered') return;
+
+    this.listMarkerRange = range;
+    (form.elements.namedItem('bold') as HTMLInputElement).checked = formats['listMarkerBold'] === '1';
+    (form.elements.namedItem('italic') as HTMLInputElement).checked = formats['listMarkerItalic'] === '1';
+    (form.elements.namedItem('font') as HTMLSelectElement).value = formats['listMarkerFont'] ?? '';
+    (form.elements.namedItem('size') as HTMLSelectElement).value = formats['listMarkerSize'] ?? '';
+    dialog.showModal();
+  }
+
+  protected applyListMarkerFormat(dialog: HTMLDialogElement, form: HTMLFormElement): void {
+    const editor = this.editor;
+    const range = this.listMarkerRange;
+    if (!editor || !range || !dialog.open || this.busy()) return;
+    const values = new FormData(form);
+    dialog.close();
+    editor.formatLine(range.index, 1, {
+      listMarkerBold: values.has('bold') ? '1' : false,
+      listMarkerItalic: values.has('italic') ? '1' : false,
+      listMarkerFont: values.get('font') || false,
+      listMarkerSize: values.get('size') || false,
+    }, Quill.sources.USER);
+    editor.setSelection(range, Quill.sources.SILENT);
+  }
+
   protected changeListLevel(nested: boolean): void {
     const editor = this.editor;
     const range = editor?.getSelection(true);
@@ -1455,7 +1496,8 @@ export class Templates {
     const [upper, offset] = editor.getLine(boundary);
     if (!upper || offset !== upper.length() - 1) return false;
     const formats = upper.formats();
-    if (formats['list'] !== 'ordered' || !formats['listNumber']) return false;
+    if (formats['list'] !== 'ordered' ||
+      (!formats['listNumber'] && !paperReceiptMarkerFormatNames.some(name => formats[name]))) return false;
     const [lower] = editor.getLine(boundary + 1);
     if (lower?.statics.blotName !== 'block') return false;
 

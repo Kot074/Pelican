@@ -216,6 +216,20 @@ Quill.register(new Parchment.Attributor('listLevel', 'data-list-level', {
   whitelist: ['2'],
 }));
 
+const paperReceiptMarkerFormats = {
+  listMarkerBold: ['data-list-marker-bold', ['1']],
+  listMarkerItalic: ['data-list-marker-italic', ['1']],
+  listMarkerFont: ['data-list-marker-font', paperReceiptFonts.map(font => font.value)],
+  listMarkerSize: ['data-list-marker-size', paperReceiptFontSizes],
+} as const;
+export const paperReceiptMarkerFormatNames = Object.keys(paperReceiptMarkerFormats);
+
+for (const [name, [attribute, values]] of Object.entries(paperReceiptMarkerFormats)) {
+  Quill.register(new Parchment.Attributor(name, attribute, {
+    scope: Parchment.Scope.BLOCK, whitelist: [...values],
+  }));
+}
+
 export function updatePaperReceiptListMarkers(root: HTMLElement): void {
   let parent = 0;
   let child = 0;
@@ -224,6 +238,7 @@ export function updatePaperReceiptListMarkers(root: HTMLElement): void {
     if (line.dataset['list'] !== 'ordered') {
       parent = child = 0;
       marker?.removeAttribute('data-list-marker');
+      if (marker?.style.fontSize) marker.style.removeProperty('font-size');
       continue;
     }
     const explicit = Number(line.dataset['listNumber']);
@@ -237,7 +252,12 @@ export function updatePaperReceiptListMarkers(root: HTMLElement): void {
       child = 0;
       label = String(parent);
     }
-    if (marker && marker.dataset['listMarker'] !== label) marker.dataset['listMarker'] = label;
+    if (marker) {
+      if (marker.dataset['listMarker'] !== label) marker.dataset['listMarker'] = label;
+      const size = line.dataset['listMarkerSize'] ?? '';
+      const fontSize = paperReceiptFontSizes.includes(size) ? size : '';
+      if (marker.style.fontSize !== fontSize) marker.style.fontSize = fontSize;
+    }
   }
 }
 
@@ -712,7 +732,8 @@ Quill.register('formats/table-container', PaperReceiptTable, true);
 
 export const paperReceiptFormats = [
   'bold', 'italic', 'underline', 'font', 'size', 'color', 'list', 'align', 'link', 'table', 'tableBorder', 'image', 'paperField',
-  'listNumber', 'listLevel', 'table-container', 'tableColumnWidth', 'tableRowHeight', 'tableAlignment', 'tableVerticalAlign', 'tableColSpan', 'tableRowSpan',
+  'listNumber', 'listLevel', ...paperReceiptMarkerFormatNames,
+  'table-container', 'tableColumnWidth', 'tableRowHeight', 'tableAlignment', 'tableVerticalAlign', 'tableColSpan', 'tableRowSpan',
   PaperReceiptLineBreak.blotName,
   PaperReceiptParagraph.blotName, 'cellAlign', 'cellList', 'firstLineIndent', 'cellFirstLineIndent',
 ];
@@ -745,12 +766,14 @@ export function isPaperReceiptImage(value: string): boolean {
 export function setPaperReceiptContents(editor: Quill, operations: Op[]): void {
   editor.setContents(operations.filter(operation => !isPaperPdfMargins(operation)).map(operation => {
     const source = operation.attributes;
-    if (!source || (!('header' in source) && !('table' in source))) return operation;
+    if (!source || (!('header' in source) && !('table' in source) && source['list'] !== 'ordered')) return operation;
 
     // Quill initially treats the first line as a paragraph. Create the cell before applying its attributes.
-    const {table, ...attributes} = source;
+    const {table, list, ...attributes} = source;
     delete attributes['header'];
-    return {...operation, attributes: table === undefined ? attributes : {table, ...attributes}};
+    return {...operation, attributes: {
+      ...(table === undefined ? {} : {table}), ...(list === undefined ? {} : {list}), ...attributes,
+    }};
   }));
   updatePaperReceiptListMarkers(editor.root);
 }

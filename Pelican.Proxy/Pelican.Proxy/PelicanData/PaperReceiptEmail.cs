@@ -152,7 +152,7 @@ internal static class PaperReceiptEmail
             count = start;
             while (count < lines.Length && lines[count].IsNestedListItem) count++;
             var children = lines[start..count];
-            numbering.Next(orphan ? null : line.ExplicitListNumber, false);
+            var marker = numbering.Next(orphan ? null : line.ExplicitListNumber, false);
             if (orphan)
             {
                 html.Append("<li style=\"list-style-type:none;\">");
@@ -161,7 +161,8 @@ internal static class PaperReceiptEmail
             }
             else
             {
-                AppendLine(html, "li", line, children: children, numbering: numbering);
+                AppendLine(html, "li", line, marker: line.HasMarkerStyle ? marker : null,
+                    children: children, numbering: numbering);
             }
         }
         while (count < lines.Length && lines[count].Row is null && lines[count].ListTag == tag);
@@ -280,11 +281,12 @@ internal static class PaperReceiptEmail
         PaperReceiptContent.ListNumbering numbering = default)
     {
         html.Append('<').Append(tag);
-        if (tag == "li" && line.ListTag == "ol" && marker is null && line.ExplicitListNumber is { } number)
+        if (tag == "li" && line.ListTag == "ol" && !line.IsNestedListItem && line.ExplicitListNumber is { } number)
             html.Append(" value=\"").Append(number).Append('"');
         if (columns > 1) html.Append(" colspan=\"").Append(columns).Append('"');
         if (rows > 1) html.Append(" rowspan=\"").Append(rows).Append('"');
         html.Append(" style=\"white-space:pre-wrap;").Append(style);
+        if (marker is not null && !line.IsNestedListItem) html.Append("list-style-type:none;");
         if (tag == "td")
         {
             if (columns == 1 && line.ColumnWidth is { } width)
@@ -300,7 +302,11 @@ internal static class PaperReceiptEmail
         }
         if (line.FirstLineIndented) html.Append("text-indent:1.5em;");
         html.Append("\">");
-        if (marker is not null) html.Append(marker).Append(". ");
+        if (marker is not null)
+        {
+            if (line.HasMarkerStyle) html.Append(RenderText(marker + ".", line.Attributes, listMarker: true)).Append(' ');
+            else html.Append(marker).Append(". ");
+        }
         if (line.Paragraphs is { } paragraphs)
         {
             for (var index = 0; index < paragraphs.Length;)
@@ -318,15 +324,17 @@ internal static class PaperReceiptEmail
         html.Append("</").Append(tag).Append('>');
     }
 
-    private static string RenderText(string text, JsonElement attributes)
+    private static string RenderText(string text, JsonElement attributes, bool listMarker = false)
     {
         var value = WebUtility.HtmlEncode(text);
-        if (Enabled(attributes, "bold")) value = $"<strong>{value}</strong>";
-        if (Enabled(attributes, "italic")) value = $"<em>{value}</em>";
-        if (Enabled(attributes, "underline")) value = $"<u>{value}</u>";
+        if (listMarker ? Attribute(attributes, "listMarkerBold") == "1" : Enabled(attributes, "bold"))
+            value = $"<strong>{value}</strong>";
+        if (listMarker ? Attribute(attributes, "listMarkerItalic") == "1" : Enabled(attributes, "italic"))
+            value = $"<em>{value}</em>";
+        if (!listMarker && Enabled(attributes, "underline")) value = $"<u>{value}</u>";
 
         var style = new StringBuilder();
-        var font = Attribute(attributes, "font") switch
+        var font = Attribute(attributes, listMarker ? "listMarkerFont" : "font") switch
         {
             "arial" => "Arial,sans-serif",
             "georgia" => "Georgia,serif",
@@ -336,16 +344,16 @@ internal static class PaperReceiptEmail
             _ => null
         };
         if (font is not null) style.Append("font-family:").Append(font).Append(';');
-        if (Attribute(attributes, "size") is { } size && size.EndsWith("pt", StringComparison.Ordinal) &&
+        if (Attribute(attributes, listMarker ? "listMarkerSize" : "size") is { } size && size.EndsWith("pt", StringComparison.Ordinal) &&
             int.TryParse(size.AsSpan(0, size.Length - 2), NumberStyles.None, CultureInfo.InvariantCulture, out var points)
             && points is >= 8 and <= 72)
             style.Append("font-size:").Append(points).Append("pt;");
-        if (Attribute(attributes, "color") is { Length: 7 } color && color[0] == '#' &&
+        if (!listMarker && Attribute(attributes, "color") is { Length: 7 } color && color[0] == '#' &&
             uint.TryParse(color.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out _))
             style.Append("color:").Append(color).Append(';');
         if (style.Length > 0) value = $"<span style=\"{style}\">{value}</span>";
 
-        if (Uri.TryCreate(Attribute(attributes, "link"), UriKind.Absolute, out var url) &&
+        if (!listMarker && Uri.TryCreate(Attribute(attributes, "link"), UriKind.Absolute, out var url) &&
             url.Scheme is "https" or "http" or "mailto" or "tel" or "sms")
             value = $"<a href=\"{WebUtility.HtmlEncode(url.AbsoluteUri)}\">{value}</a>";
         return value;
@@ -402,6 +410,7 @@ internal static class PaperReceiptEmail
                 ? PaperReceiptContent.TableDimension(value) : null;
 
         internal int? ExplicitListNumber => PaperReceiptContent.ListNumber(Attribute(Attributes, "listNumber"));
+        internal bool HasMarkerStyle => PaperReceiptContent.HasListMarkerStyle(Attributes);
         internal bool IsNestedListItem => Row is null && ListTag == "ol" && Attribute(Attributes, "listLevel") == "2";
 
         internal string? ListTag => (List ?? Attribute(Attributes, "list")) switch

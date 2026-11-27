@@ -29,7 +29,7 @@ app-templates {
 .templates__dialog--settings { width: min(25rem, calc(100% - 2rem)); }
 .templates__dialog .templates__settings { display: grid; gap: .75rem; justify-content: stretch; }
 .templates__settings-field { display: grid; gap: .35rem; }
-.templates__preserve-ratio { display: flex; align-items: center; gap: .45rem; }
+.templates__preserve-ratio, .templates__settings-check { display: flex; align-items: center; gap: .45rem; }
 .templates__settings-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: .5rem; }
 .templates__tabs {
   display: flex;

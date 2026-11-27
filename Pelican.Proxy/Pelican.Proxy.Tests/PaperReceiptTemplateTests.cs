@@ -769,6 +769,47 @@ public sealed class PaperReceiptTemplateTests
     }
 
     [Fact]
+    public void FormatsOrderedListMarkersIndependentlyInHtmlAndPdf()
+    {
+        var operations = JsonSerializer.Deserialize<JsonElement>("""
+            [{"insert":"First"},{"insert":"\n","attributes":{"list":"ordered","listNumber":"7",
+              "listMarkerBold":"1","listMarkerItalic":"1","listMarkerFont":"georgia","listMarkerSize":"24pt"}},
+             {"insert":"Child"},{"insert":"\n","attributes":{"list":"ordered","listLevel":"2","listMarkerItalic":"1"}},
+             {"insert":"Second"},{"insert":"\n","attributes":{"list":"ordered"}}]
+            """);
+        Assert.All(operations.EnumerateArray(), operation => Assert.True(PaperReceiptContent.IsSupportedOperation(operation)));
+
+        var html = Assert.IsType<TextPart>(PaperReceiptEmail.CreateBody(operations)).Text;
+        Assert.Contains("value=\"7\" style=\"white-space:pre-wrap;list-style-type:none;\">", html);
+        Assert.Contains("<span style=\"font-family:Georgia,serif;font-size:24pt;\"><em><strong>7.</strong></em></span> First", html);
+        Assert.Contains("<em>7.1.</em> Child", html);
+        Assert.Contains("<li style=\"white-space:pre-wrap;\">Second</li>", html);
+
+        var paragraphs = PaperReceiptPdf.CreateDocument(operations).Sections[0].Elements;
+        var first = Assert.IsType<MigraDoc.DocumentObjectModel.Paragraph>(paragraphs[0]);
+        var marker = Assert.IsType<MigraDoc.DocumentObjectModel.FormattedText>(first.Elements[0]);
+        Assert.True(marker.Font.Bold);
+        Assert.True(marker.Font.Italic);
+        Assert.Equal("Georgia", marker.Font.Name);
+        Assert.Equal(24, marker.Font.Size.Point);
+        var itemText = Assert.IsType<MigraDoc.DocumentObjectModel.FormattedText>(first.Elements[2]);
+        Assert.False(itemText.Font.Bold);
+        Assert.False(itemText.Font.Italic);
+        var second = Assert.IsType<MigraDoc.DocumentObjectModel.Paragraph>(paragraphs[2]);
+        Assert.Equal("8. ", Assert.IsType<MigraDoc.DocumentObjectModel.Text>(second.Elements[0]).Content);
+    }
+
+    [Theory]
+    [InlineData("""{"insert":"text","attributes":{"list":"ordered","listMarkerBold":"1"}}""")]
+    [InlineData("""{"insert":"\n","attributes":{"list":"bullet","listMarkerItalic":"1"}}""")]
+    [InlineData("""{"insert":"\n","attributes":{"list":"ordered","listMarkerSize":"99pt"}}""")]
+    [InlineData("""{"insert":"\n","attributes":{"list":"ordered","listMarkerFont":"unknown"}}""")]
+    public void RejectsUnsupportedOrderedListMarkerAttributes(string json)
+    {
+        Assert.False(PaperReceiptContent.IsSupportedOperation(JsonSerializer.Deserialize<JsonElement>(json)));
+    }
+
+    [Fact]
     public void RendersListAndAlignmentAndOnlyIncludesSafeLinks()
     {
         var operations = JsonSerializer.Deserialize<JsonElement>("""

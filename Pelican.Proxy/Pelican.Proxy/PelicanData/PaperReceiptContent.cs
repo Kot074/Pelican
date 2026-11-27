@@ -153,11 +153,12 @@ internal static class PaperReceiptContent
     private static bool IsSupportedAttribute(JsonProperty property, JsonElement insert, JsonElement attributes) => property.Name switch
     {
         "bold" or "italic" or "underline" => property.Value.ValueKind == JsonValueKind.True,
-        "font" => property.Value.ValueKind == JsonValueKind.String
-            && property.Value.GetString() is "arial" or "georgia" or "times" or "verdana" or "courier",
-        "size" => property.Value.ValueKind == JsonValueKind.String && property.Value.GetString() is
-            "8pt" or "9pt" or "10pt" or "11pt" or "12pt" or "14pt" or "16pt" or "18pt" or
-            "20pt" or "22pt" or "24pt" or "26pt" or "28pt" or "36pt" or "48pt" or "72pt",
+        "font" => IsFont(property.Value),
+        "size" => IsFontSize(property.Value),
+        "listMarkerBold" or "listMarkerItalic" => IsOrderedListLine(insert, attributes) &&
+            property.Value.ValueKind == JsonValueKind.String && property.Value.GetString() == "1",
+        "listMarkerFont" => IsOrderedListLine(insert, attributes) && IsFont(property.Value),
+        "listMarkerSize" => IsOrderedListLine(insert, attributes) && IsFontSize(property.Value),
         "color" => property.Value.ValueKind == JsonValueKind.String && property.Value.GetString() is { Length: 7 } color
             && color[0] == '#' && uint.TryParse(color.AsSpan(1), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out _),
         "tableBorder" => property.Value.ValueKind == JsonValueKind.String
@@ -190,6 +191,22 @@ internal static class PaperReceiptContent
         "header" => property.Value.ValueKind == JsonValueKind.Number,
         _ => false
     };
+
+    private static bool IsOrderedListLine(JsonElement insert, JsonElement attributes) =>
+        IsLineEnding(insert) && !attributes.TryGetProperty("table", out _) &&
+        attributes.TryGetProperty("list", out var list) && list.ValueKind == JsonValueKind.String &&
+        list.GetString() == "ordered";
+
+    private static bool IsFont(JsonElement value) => value.ValueKind == JsonValueKind.String &&
+        value.GetString() is "arial" or "georgia" or "times" or "verdana" or "courier";
+
+    private static bool IsFontSize(JsonElement value) => value.ValueKind == JsonValueKind.String &&
+        value.GetString() is "8pt" or "9pt" or "10pt" or "11pt" or "12pt" or "14pt" or "16pt" or "18pt" or
+            "20pt" or "22pt" or "24pt" or "26pt" or "28pt" or "36pt" or "48pt" or "72pt";
+
+    internal static bool HasListMarkerStyle(JsonElement attributes) => attributes.ValueKind == JsonValueKind.Object &&
+        (attributes.TryGetProperty("listMarkerBold", out _) || attributes.TryGetProperty("listMarkerItalic", out _) ||
+         attributes.TryGetProperty("listMarkerFont", out _) || attributes.TryGetProperty("listMarkerSize", out _));
 
     internal static int? ListNumber(string? value) =>
         value is { Length: >= 1 and <= 9 } && value[0] != '0' &&

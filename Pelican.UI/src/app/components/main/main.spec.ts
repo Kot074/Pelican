@@ -1167,6 +1167,76 @@ describe('Administration navigation', () => {
     expect(editor.root.querySelector('ol')).toBeNull();
   });
 
+  it('formats only an ordered list number and restores its controls after saving', async () => {
+    const harness = await RouterTestingHarness.create('/templates');
+    const page = harness.routeNativeElement!.querySelector('.content')!;
+    const receipt = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-title"]')!;
+    const dialog = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="template-list-marker-title"]')!;
+    for (const modal of [receipt, dialog]) {
+      modal.showModal = vi.fn(() => { modal.open = true; });
+      modal.close = vi.fn(() => { modal.open = false; });
+    }
+    const open = page.querySelector<HTMLButtonElement>('.page-actions__button')!;
+    const http = TestBed.inject(HttpTestingController);
+    open.click();
+    http.expectOne({method: 'GET', url: templateUrl}).flush({operations: [
+      {insert: 'First'}, {insert: '\n', attributes: {list: 'ordered', listNumber: '7'}},
+      {insert: 'Second'}, {insert: '\n', attributes: {list: 'ordered'}},
+    ]});
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    const editor = Quill.find(receipt.querySelector('.templates__editor')!) as Quill;
+    vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
+    const trigger = Array.from(receipt.querySelectorAll('button')).find(button => button.textContent === 'Формат номера')!;
+    const form = dialog.querySelector('form')!;
+    const bold = form.querySelector<HTMLInputElement>('[name="bold"]')!;
+    const italic = form.querySelector<HTMLInputElement>('[name="italic"]')!;
+    const font = form.querySelector<HTMLSelectElement>('[name="font"]')!;
+    const size = form.querySelector<HTMLSelectElement>('[name="size"]')!;
+    const selectFirst = () => {
+      editor.setSelection(0, 0, Quill.sources.SILENT);
+      harness.detectChanges();
+      trigger.click();
+      expect(dialog.open).toBe(true);
+    };
+    selectFirst();
+    bold.checked = italic.checked = true;
+    font.value = 'georgia';
+    size.value = '24pt';
+    form.dispatchEvent(new Event('submit', {cancelable: true}));
+
+    const expected = [
+      {insert: 'First'}, {insert: '\n', attributes: {
+        list: 'ordered', listNumber: '7', listMarkerBold: '1', listMarkerItalic: '1',
+        listMarkerFont: 'georgia', listMarkerSize: '24pt',
+      }},
+      {insert: 'Second'}, {insert: '\n', attributes: {list: 'ordered'}},
+    ];
+    expect(editor.getContents().ops).toEqual(expected);
+    const markers = editor.root.querySelectorAll<HTMLElement>('[data-list-marker]');
+    expect(markers[0].style.fontSize).toBe('24pt');
+    expect(markers[1].style.fontSize).toBe('');
+    receipt.querySelector<HTMLButtonElement>('.templates__save')!.click();
+    const save = http.expectOne({method: 'PUT', url: templateUrl});
+    expect(save.request.body.operations).toEqual(expected);
+    save.flush(null, {status: 204, statusText: 'No Content'});
+    await harness.fixture.whenStable();
+
+    open.click();
+    http.expectOne({method: 'GET', url: templateUrl}).flush(save.request.body);
+    await harness.fixture.whenStable();
+    selectFirst();
+    expect(bold.checked && italic.checked).toBe(true);
+    expect(font.value).toBe('georgia');
+    expect(size.value).toBe('24pt');
+    bold.checked = italic.checked = false;
+    font.value = size.value = '';
+    form.dispatchEvent(new Event('submit', {cancelable: true}));
+    expect(editor.getContents(5, 1).ops).toEqual([
+      {insert: '\n', attributes: {list: 'ordered', listNumber: '7'}},
+    ]);
+  });
+
   it.each([
     {key: 'Delete', index: 5, length: 0},
     {key: 'Backspace', index: 6, length: 0},

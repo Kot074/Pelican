@@ -257,12 +257,12 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
             Attribute(line.Attributes, "cellList") ?? Attribute(line.Attributes, "list"),
             Attribute(line.Attributes, indentAttribute) == "1", width, imageHeightLimit, ref ordered,
             PaperReceiptContent.ListNumber(Attribute(line.Attributes, "listNumber")),
-            Attribute(line.Attributes, "listLevel") == "2");
+            Attribute(line.Attributes, "listLevel") == "2", line.Attributes);
     }
 
     private static void AddParagraph(Paragraph paragraph, List<Run> runs, string? alignment, string? list,
         bool firstLineIndented, double width, double imageHeightLimit, ref PaperReceiptContent.ListNumbering ordered, int? listNumber = null,
-        bool nested = false)
+        bool nested = false, JsonElement lineAttributes = default)
     {
         if (firstLineIndented)
             paragraph.Format.FirstLineIndent = Unit.FromPoint(DefaultFontSize * 1.5);
@@ -277,7 +277,20 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
         if (list == "ordered")
         {
             if (nested) paragraph.Format.LeftIndent = Unit.FromPoint(DefaultFontSize * 1.5);
-            paragraph.AddText($"{ordered.Next(listNumber, nested)}. ");
+            var marker = $"{ordered.Next(listNumber, nested)}.";
+            if (PaperReceiptContent.HasListMarkerStyle(lineAttributes))
+            {
+                var formattedMarker = paragraph.AddFormattedText(marker);
+                formattedMarker.Font.Bold = Attribute(lineAttributes, "listMarkerBold") == "1";
+                formattedMarker.Font.Italic = Attribute(lineAttributes, "listMarkerItalic") == "1";
+                ApplyFont(formattedMarker.Font, Attribute(lineAttributes, "listMarkerFont"),
+                    Attribute(lineAttributes, "listMarkerSize"));
+                paragraph.AddText(" ");
+            }
+            else
+            {
+                paragraph.AddText(marker + " ");
+            }
         }
         else
         {
@@ -303,22 +316,27 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
             text.Font.Italic = Flag(run.Attributes, "italic");
             if (Flag(run.Attributes, "underline"))
                 text.Font.Underline = Underline.Single;
-            text.Font.Name = Attribute(run.Attributes, "font") switch
-            {
-                "arial" => "Arial",
-                "georgia" => "Georgia",
-                "verdana" => "Verdana",
-                "courier" => "Courier New",
-                _ => DefaultFontName
-            };
-            if (Attribute(run.Attributes, "size") is { } size && size.EndsWith("pt", StringComparison.Ordinal) &&
-                int.TryParse(size.AsSpan(0, size.Length - 2), out var points) && points is >= 8 and <= 72)
-                text.Font.Size = points;
+            ApplyFont(text.Font, Attribute(run.Attributes, "font"), Attribute(run.Attributes, "size"));
             if (Attribute(run.Attributes, "color") is { Length: 7 } color && color[0] == '#' &&
                 uint.TryParse(color.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var rgb))
                 text.Font.Color = Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
             AddWrappedText(text, run.Text, Unit.FromMillimeter(availableWidth).Point);
         }
+    }
+
+    private static void ApplyFont(Font font, string? family, string? size)
+    {
+        font.Name = family switch
+        {
+            "arial" => "Arial",
+            "georgia" => "Georgia",
+            "verdana" => "Verdana",
+            "courier" => "Courier New",
+            _ => DefaultFontName
+        };
+        if (size is not null && size.EndsWith("pt", StringComparison.Ordinal) &&
+            int.TryParse(size.AsSpan(0, size.Length - 2), out var points) && points is >= 8 and <= 72)
+            font.Size = points;
     }
 
     private static void AddWrappedText(FormattedText target, string text, double availablePoints)
