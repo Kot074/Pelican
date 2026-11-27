@@ -1256,6 +1256,11 @@ export class Templates {
             'table delete': {
               key: 'Delete', handler: (range: Range) => this.deleteInTable(editor, range),
             },
+            'join numbered item': {
+              key: ['Backspace', 'Delete'],
+              handler: (range: Range, context: KeyboardContext) =>
+                !this.joinNumberedItem(editor, range, context.event.key === 'Backspace'),
+            },
             'table enter': {
               key: 'Enter', shiftKey: null, format: ['table'],
               handler: (range: Range) => !this.insertCellLineBreak(editor, range),
@@ -1304,10 +1309,13 @@ export class Templates {
     editor.selectedTableCells = () => this.cellSelection?.cells;
     editor.root.addEventListener('beforeinput', event => {
       if (!event.isComposing) this.normalizeFieldCaret(editor);
-      if (!event.cancelable || event.isComposing || event.defaultPrevented
-        || (event.inputType !== 'insertParagraph' && event.inputType !== 'insertLineBreak')) return;
+      if (!event.cancelable || event.isComposing || event.defaultPrevented) return;
+      const deletesContent = event.inputType === 'deleteContentBackward' || event.inputType === 'deleteContentForward';
+      if (!deletesContent && event.inputType !== 'insertParagraph' && event.inputType !== 'insertLineBreak') return;
       const range = editor.getSelection();
-      if (range && this.insertCellLineBreak(editor, range)) event.preventDefault();
+      if (range && (deletesContent
+        ? this.joinNumberedItem(editor, range, event.inputType === 'deleteContentBackward')
+        : this.insertCellLineBreak(editor, range))) event.preventDefault();
     });
     editor.root.addEventListener('keydown', event => {
       if (!event.isComposing) this.normalizeFieldCaret(editor);
@@ -1438,6 +1446,26 @@ export class Templates {
     const next = direction > 0 ? table.next : table.prev;
     if (next) editor.setSelection(editor.getIndex(next) + (direction > 0 ? 0 : next.length() - 1), 0, Quill.sources.USER);
     return false;
+  }
+
+  private joinNumberedItem(editor: Quill, range: Range, backward: boolean): boolean {
+    if (range.length > 1) return false;
+    const boundary = range.index - (backward && !range.length ? 1 : 0);
+    if (boundary < 0 || boundary >= editor.getLength() - 1) return false;
+    const [upper, offset] = editor.getLine(boundary);
+    if (!upper || offset !== upper.length() - 1) return false;
+    const formats = upper.formats();
+    if (formats['list'] !== 'ordered' || !formats['listNumber']) return false;
+    const [lower] = editor.getLine(boundary + 1);
+    if (lower?.statics.blotName !== 'block') return false;
+
+    // Quill keeps the lower line's terminator when joining two paragraphs.
+    // Apply the list format before its number, which only applies to ordered items.
+    const attributes = Delta.AttributeMap.diff(lower.formats(), {list: 'ordered', ...formats});
+    editor.updateContents(new Delta().retain(boundary).delete(1)
+      .retain(lower.length() - 1).retain(1, attributes), Quill.sources.USER);
+    editor.setSelection(boundary, 0, Quill.sources.SILENT);
+    return true;
   }
 
   private deleteInTable(editor: Quill, range: Range): boolean {

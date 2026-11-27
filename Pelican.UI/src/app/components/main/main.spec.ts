@@ -1167,6 +1167,43 @@ describe('Administration navigation', () => {
     expect(editor.root.querySelector('ol')).toBeNull();
   });
 
+  it.each([
+    {key: 'Delete', index: 5, length: 0},
+    {key: 'Backspace', index: 6, length: 0},
+    {key: 'Delete', index: 5, length: 1},
+  ])('keeps the manual list number when joining paragraphs with $key at $index ($length selected)',
+    async ({key, index, length}) => {
+      const harness = await RouterTestingHarness.create('/templates');
+      const page = harness.routeNativeElement!.querySelector('.content')!;
+      const receipt = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-title"]')!;
+      receipt.showModal = vi.fn(() => { receipt.open = true; });
+      page.querySelector<HTMLButtonElement>('.page-actions__button')!.click();
+      TestBed.inject(HttpTestingController).expectOne({method: 'GET', url: templateUrl}).flush({operations: [
+        {insert: 'Пункт'}, {insert: '\n', attributes: {list: 'ordered', listNumber: '7'}},
+        {insert: ' текст', attributes: {bold: true}}, {insert: '\n'},
+        {insert: 'Следующий'}, {insert: '\n', attributes: {list: 'ordered'}},
+      ]});
+      await harness.fixture.whenStable();
+      harness.detectChanges();
+
+      const editor = Quill.find(receipt.querySelector('.templates__editor')!) as Quill;
+      vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
+      expect(editor.getContents(5, 1).ops).toEqual([
+        {insert: '\n', attributes: {list: 'ordered', listNumber: '7'}},
+      ]);
+      editor.setSelection(index, length, Quill.sources.SILENT);
+      editor.root.dispatchEvent(new KeyboardEvent('keydown', {key, bubbles: true, cancelable: true}));
+
+      expect(editor.getContents().ops).toEqual([
+        {insert: 'Пункт'}, {insert: ' текст', attributes: {bold: true}},
+        {insert: '\n', attributes: {list: 'ordered', listNumber: '7'}},
+        {insert: 'Следующий'}, {insert: '\n', attributes: {list: 'ordered'}},
+      ]);
+      expect(Array.from(editor.root.querySelectorAll('[data-list-marker]'),
+        marker => marker.getAttribute('data-list-marker'))).toEqual(['7', '8']);
+      expect(editor.getSelection()).toMatchObject({index: 5, length: 0});
+    });
+
   it('deletes only the next character or selected text and keeps the cell boundary and formats', async () => {
     const harness = await RouterTestingHarness.create('/templates');
     const page = harness.routeNativeElement!.querySelector('.content')!;
