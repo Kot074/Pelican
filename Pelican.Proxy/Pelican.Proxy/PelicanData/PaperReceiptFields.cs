@@ -13,6 +13,29 @@ internal static class PaperReceiptFields
     private const string Paper = "paper";
     private const string Author = "author";
     private const string Payment = "payment";
+    private const string LegacyTotalRubles = "totalRubles";
+
+    private static readonly string[] Units =
+        ["", "один", "два", "три", "четыре", "пять", "шесть", "семь", "восемь", "девять"];
+    private static readonly string[] Teens =
+        ["десять", "одиннадцать", "двенадцать", "тринадцать", "четырнадцать", "пятнадцать", "шестнадцать", "семнадцать", "восемнадцать", "девятнадцать"];
+    private static readonly string[] Tens =
+        ["", "", "двадцать", "тридцать", "сорок", "пятьдесят", "шестьдесят", "семьдесят", "восемьдесят", "девяносто"];
+    private static readonly string[] Hundreds =
+        ["", "сто", "двести", "триста", "четыреста", "пятьсот", "шестьсот", "семьсот", "восемьсот", "девятьсот"];
+    private static readonly (string One, string Few, string Many)[] Magnitudes =
+    [
+        ("рубль", "рубля", "рублей"),
+        ("тысяча", "тысячи", "тысяч"),
+        ("миллион", "миллиона", "миллионов"),
+        ("миллиард", "миллиарда", "миллиардов"),
+        ("триллион", "триллиона", "триллионов"),
+        ("квадриллион", "квадриллиона", "квадриллионов"),
+        ("квинтиллион", "квинтиллиона", "квинтиллионов"),
+        ("секстиллион", "секстиллиона", "секстиллионов"),
+        ("септиллион", "септиллиона", "септиллионов"),
+        ("октиллион", "октиллиона", "октиллионов"),
+    ];
 
     private static readonly CultureInfo Russian = CultureInfo.GetCultureInfo("ru-RU");
     private static readonly TimeZoneInfo Moscow = TimeZoneInfo.FindSystemTimeZoneById("Europe/Moscow");
@@ -54,8 +77,9 @@ internal static class PaperReceiptFields
             Date(value.Paper.PaidAt is { } date ? MoscowTime(date) : null)),
         (new("noPrintedCopy", "Печатный вариант не требуется", Payment, "checkbox", ["Да", "Нет"]), value => value.Details.NoPrintedCopy ? "Да" : "Нет"),
         (new("pageCost", "Стоимость страниц", Payment, "number"), value => Money(value.Amounts.PageCost)),
-        (new("total", "Итого", Payment, "number"), value => Money(value.Amounts.Total)),
-        (new("totalRubles", "Общая сумма", Payment), value => RublesAndKopecks(value.Amounts.Total)),
+        (new("total", "Сумма", Payment, "number"), value => Money(value.Amounts.Total)),
+        (new("totalInWords", "Сумма (прописью)", Payment), value => TotalInWords(value.Amounts.Total)),
+        (new("totalWithText", "Сумма (с текстом)", Payment), value => TotalWithText(value.Amounts.Total)),
         Cost("payment2", "за страницу"),
         Cost("certificate", "справки"),
         Cost("diploma", "диплома"),
@@ -71,7 +95,7 @@ internal static class PaperReceiptFields
 
     internal static IReadOnlyList<PaperReceiptField> Catalog { get; } = Definitions.Select(item => item.Field).ToArray();
 
-    internal static bool Contains(string key) => Catalog.Any(field => field.Key == key);
+    internal static bool Contains(string key) => key == LegacyTotalRubles || Catalog.Any(field => field.Key == key);
 
     internal static async Task<IReadOnlyDictionary<string, string>> Resolve(PelicanDataDbContext database,
         ConferencePaper paper, string conference, bool includeCoauthors, CancellationToken cancellationToken)
@@ -84,6 +108,8 @@ internal static class PaperReceiptFields
         var values = new Values(paper, conference, details, coauthors, ConferencePricing.Calculate(details.Costs, details.Pages),
             author, authorPhones);
         var result = Definitions.ToDictionary(item => item.Field.Key, item => item.Read(values));
+        result.Add(LegacyTotalRubles,
+            values.Amounts.Total.ToString("0.00", CultureInfo.InvariantCulture).Replace(".", "руб. ") + "коп.");
         foreach (var field in await database.Set<SharedTemplateField>().AsNoTracking().ToListAsync(cancellationToken))
         {
             result.Add(field.Key, field.Value);
@@ -124,8 +150,48 @@ internal static class PaperReceiptFields
     private static DateTime MoscowTime(DateTime utc) =>
         TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), Moscow);
 
-    private static string RublesAndKopecks(decimal value) =>
-        value.ToString("0.00", CultureInfo.InvariantCulture).Replace(".", "руб. ") + "коп.";
+    private static string TotalWithText(decimal value)
+    {
+        var parts = Money(value).Split(',');
+        return $"{parts[0]} руб. {parts[1]} коп.";
+    }
+
+    private static string TotalInWords(decimal value)
+    {
+        var parts = Money(Math.Abs(value)).Split(',');
+        var rubles = decimal.Truncate(Math.Abs(value));
+        var groups = new Stack<string>();
+        if (rubles == 0) groups.Push("ноль");
+
+        for (var magnitude = 0; rubles > 0; magnitude++, rubles = decimal.Truncate(rubles / 1000))
+        {
+            var group = (int)(rubles % 1000);
+            if (group == 0) continue;
+
+            var lastTwo = group % 100;
+            var lastDigit = group % 10;
+            var units = magnitude == 1
+                ? lastDigit switch { 1 => "одна", 2 => "две", _ => Units[lastDigit] }
+                : Units[lastDigit];
+            var words = lastTwo is >= 10 and <= 19
+                ? new[] { Hundreds[group / 100], Teens[lastTwo - 10] }
+                : new[] { Hundreds[group / 100], Tens[lastTwo / 10], units };
+            var groupWords = string.Join(" ", words.Where(word => word.Length > 0));
+            groups.Push(magnitude == 0 ? groupWords : $"{groupWords} {Decline(group, Magnitudes[magnitude])}");
+        }
+
+        var ending = Decline((int)(decimal.Truncate(Math.Abs(value)) % 1000), Magnitudes[0]);
+        var amount = $"{(value < 0 ? "минус " : "")}{string.Join(" ", groups)} {ending} {parts[1]} коп.";
+        return char.ToUpper(amount[0], Russian) + amount[1..];
+    }
+
+    private static string Decline(int number, (string One, string Few, string Many) forms) =>
+        number % 100 is >= 11 and <= 14 ? forms.Many : (number % 10) switch
+        {
+            1 => forms.One,
+            >= 2 and <= 4 => forms.Few,
+            _ => forms.Many,
+        };
 
     private static string ShortAuthor(string fullName)
     {

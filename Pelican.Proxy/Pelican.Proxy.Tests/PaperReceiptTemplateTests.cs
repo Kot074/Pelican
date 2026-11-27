@@ -503,7 +503,7 @@ public sealed class PaperReceiptTemplateTests
         var editor = Controller(database, "Admin");
         Assert.IsType<NoContentResult>(await editor.Save(new(operations), ct));
         var pdfOperations = JsonSerializer.Deserialize<JsonElement>("""
-            [{"insert":"Подтверждение\n"},{"insert":{"pageBreak":true}},{"insert":{"paperField":"authorShort"}},{"insert":"\n"},{"insert":{"paperField":"totalRubles"}},{"insert":{"paperField":"registrationTime"}},{"insert":"\n"}]
+            [{"insert":"Подтверждение\n"},{"insert":{"pageBreak":true}},{"insert":{"paperField":"authorShort"}},{"insert":"\n"},{"insert":{"paperField":"totalRubles"}},{"insert":{"paperField":"totalInWords"}},{"insert":{"paperField":"totalWithText"}},{"insert":{"paperField":"registrationTime"}},{"insert":"\n"}]
             """);
         var pdfUpdate = JsonSerializer.Deserialize<PaperReceiptTemplateDocument>(
             $$"""{"documentOperations":{{pdfOperations.GetRawText()}}}""", JsonSerializerOptions.Web)!;
@@ -517,7 +517,7 @@ public sealed class PaperReceiptTemplateTests
         var pdfResponse = Assert.IsType<OkObjectResult>(await viewer.GenerateDocument(conference.Id, paper.Id, ct));
         var pdf = Assert.IsType<PaperReceiptTemplateDocument>(pdfResponse.Value);
         var expectedPdf = JsonSerializer.Deserialize<JsonElement>("""
-            [{"insert":"Подтверждение\n"},{"insert":{"pageBreak":true}},{"insert":"Иванов И.И."},{"insert":"\n"},{"insert":"51руб. 05коп."},{"insert":"02:34:56"},{"insert":"\n"}]
+            [{"insert":"Подтверждение\n"},{"insert":{"pageBreak":true}},{"insert":"Иванов И.И."},{"insert":"\n"},{"insert":"51руб. 05коп."},{"insert":"Пятьдесят один рубль 05 коп."},{"insert":"51 руб. 05 коп."},{"insert":"02:34:56"},{"insert":"\n"}]
             """);
         Assert.True(JsonElement.DeepEquals(expectedPdf, pdf.Operations));
         Assert.Null(pdf.Revision);
@@ -537,7 +537,10 @@ public sealed class PaperReceiptTemplateTests
         Assert.True(JsonElement.DeepEquals(expected, document.Operations));
         var reloaded = Assert.IsType<PaperReceiptTemplateDocument>(Assert.IsType<OkObjectResult>(await editor.Get(ct)).Value);
         Assert.Contains(reloaded.Fields!, field => field.Key == "authorShort" && field.Label == "Автор (инициалы)" && field.Group == "author");
-        Assert.Contains(reloaded.Fields!, field => field.Key == "totalRubles" && field.Label == "Общая сумма" && field.Group == "payment");
+        Assert.Contains(reloaded.Fields!, field => field is { Key: "total", Label: "Сумма", Group: "payment", ValueType: "number" });
+        Assert.Contains(reloaded.Fields!, field => field is { Key: "totalInWords", Label: "Сумма (прописью)", Group: "payment" });
+        Assert.Contains(reloaded.Fields!, field => field is { Key: "totalWithText", Label: "Сумма (с текстом)", Group: "payment" });
+        Assert.DoesNotContain(reloaded.Fields!, field => field.Key == "totalRubles" || field.Label == "Итого");
         Assert.Contains(reloaded.Fields!, field => field.Key == "registrationTime" && field.Label == "Время регистрации заявки" && field.Group == "paper");
         Assert.Contains(reloaded.Fields!, field => field is
             { Key: "currentDate", Label: "Текущая дата", Group: "shared", ValueType: "date" });
