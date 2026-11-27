@@ -31,6 +31,7 @@ describe('Administration navigation', () => {
         provideRouter([{
           path: '', component: Main, children: [
             {path: 'banners', component: Placeholder},
+            {path: 'events', component: Placeholder},
             {path: 'users', component: Placeholder},
             {path: 'monitoring', component: Placeholder},
             routes[0].children!.find(route => route.path === 'directory')!,
@@ -46,10 +47,42 @@ describe('Administration navigation', () => {
 
   afterEach(() => TestBed.inject(HttpTestingController).verify());
 
+  it('groups the site links for a non-admin and closes mobile navigation on selection', async () => {
+    user.update(value => ({...value, role: 'User'}));
+    const harness = await RouterTestingHarness.create('/banners');
+    const host = harness.routeNativeElement!;
+    const button = host.querySelector<HTMLButtonElement>('button[aria-controls="site-manager-navigation"]')!;
+    const submenu = host.querySelector<HTMLElement>('#site-manager-navigation')!;
+    const menu = host.querySelector('.menu')!;
+
+    expect(button.textContent.trim()).toBe('Менеджер сайта');
+    expect(button.parentElement?.classList.contains('active')).toBe(true);
+    expect(submenu.hidden).toBe(true);
+    host.querySelector<HTMLButtonElement>('.burger-btn')!.click();
+    button.click();
+    harness.detectChanges();
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(submenu.hidden).toBe(false);
+    const links = Array.from(submenu.querySelectorAll('a'));
+    expect(links.map(link => [link.textContent.trim(), link.getAttribute('href')])).toEqual([
+      ['Афиши', '/banners'],
+      ['Мероприятия', '/events'],
+      ['Инструменты', '/tools'],
+    ]);
+
+    links[1].click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(TestBed.inject(Router).url).toBe('/events');
+    expect(submenu.hidden).toBe(true);
+    expect(menu.classList.contains('open')).toBe(false);
+    expect(button.parentElement?.classList.contains('active')).toBe(true);
+  });
+
   it('opens the submenu and closes it with Escape, an outside click or navigation', async () => {
     const harness = await RouterTestingHarness.create('/banners');
     const host = harness.routeNativeElement!;
-    const button = host.querySelector<HTMLButtonElement>('.menu__toggle')!;
+    const button = host.querySelector<HTMLButtonElement>('button[aria-controls="administration-navigation"]')!;
     const submenu = host.querySelector<HTMLElement>('#administration-navigation')!;
     expect(button.textContent.trim()).toBe('Администрирование');
     expect(submenu.hidden).toBe(true);
@@ -93,7 +126,7 @@ describe('Administration navigation', () => {
     user.update(value => ({...value, role: 'User'}));
     const harness = await RouterTestingHarness.create(path);
     expect(TestBed.inject(Router).url).toBe('/banners');
-    expect(harness.routeNativeElement?.querySelector('.menu__administration')).toBeNull();
+    expect(harness.routeNativeElement?.querySelector('#administration-navigation')).toBeNull();
   });
 
   it('opens Email settings and sends a test only after submitting a recipient', async () => {
@@ -102,7 +135,7 @@ describe('Administration navigation', () => {
     const http = TestBed.inject(HttpTestingController);
     const endpoint = '/mysqlApi/pelican-data/email-settings';
     const toasts = TestBed.inject(ToastService).getToasts();
-    host.querySelector<HTMLButtonElement>('.menu__toggle')!.click();
+    host.querySelector<HTMLButtonElement>('button[aria-controls="administration-navigation"]')!.click();
     harness.detectChanges();
     host.querySelector<HTMLAnchorElement>('a[href="/email-settings"]')!.click();
     await harness.fixture.whenStable();

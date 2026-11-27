@@ -5,6 +5,8 @@ import { HealthCheckService } from '../../services/health-check.service';
 import { ShortnamePipe } from '../../pipes/shortname.pipe';
 import { PelicanLogo } from '../common/pelican-logo/pelican-logo';
 
+type NavigationSubmenu = 'siteManager' | 'administration';
+
 @Component({
   imports: [
     RouterLinkActive,
@@ -24,7 +26,7 @@ export class Main implements OnInit {
   });
   protected currentUser = inject(LoginService).whoAmI();
   protected isMenuOpen = false;
-  protected isAdministrationOpen = false;
+  protected openSubmenu: NavigationSubmenu | null = null;
   protected usersServiceAvailable = false;
 
   private healthCheckService = inject(HealthCheckService);
@@ -62,13 +64,17 @@ export class Main implements OnInit {
 
   protected closeMenu(): void {
     this.isMenuOpen = false;
-    this.isAdministrationOpen = false;
+    this.openSubmenu = null;
   }
 
-  protected closeAdministrationOnEscape(event: Event, toggle: HTMLButtonElement): void {
-    if (!this.isAdministrationOpen) return;
+  protected toggleSubmenu(submenu: NavigationSubmenu): void {
+    this.openSubmenu = this.openSubmenu === submenu ? null : submenu;
+  }
+
+  protected closeSubmenuOnEscape(event: Event, toggle: HTMLButtonElement): void {
+    if (!this.openSubmenu) return;
     event.preventDefault();
-    this.isAdministrationOpen = false;
+    this.openSubmenu = null;
     toggle.focus();
   }
 
@@ -77,8 +83,8 @@ export class Main implements OnInit {
     const target = event.target as HTMLElement;
     if (!target.closest('.menu') && !target.closest('.burger-btn')) {
       this.closeMenu();
-    } else if (!target.closest('.menu__administration')) {
-      this.isAdministrationOpen = false;
+    } else if (!target.closest('.menu__group')) {
+      this.openSubmenu = null;
     }
   }
 }

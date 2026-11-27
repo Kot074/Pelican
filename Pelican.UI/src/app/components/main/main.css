@@ -136,17 +136,17 @@
   transform: translateY(15%) rotate(225deg);
 }
 
-.menu a.active, .menu__administration.active > .menu__toggle {
+.menu a.active, .menu__group.active > .menu__toggle {
   border-bottom: 2px solid cornflowerblue;
   color: cornflowerblue;
 }
 
-.menu a:hover, .menu__administration > .menu__toggle:hover {
+.menu a:hover, .menu__group > .menu__toggle:hover {
   color: royalblue;
   border-bottom: 2px solid royalblue;
 }
 
-.menu__administration { position: relative; }
+.menu__group { position: relative; }
 
 .menu__submenu {
   position: absolute;

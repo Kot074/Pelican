@@ -27,21 +27,30 @@
     <div class="navigation__backdrop" aria-hidden="true"></div>
   }
   <nav id="main-navigation" class="menu" [class.open]="isMenuOpen">
-    <a routerLink="/banners" routerLinkActive="active" (click)="closeMenu()">Афиши</a>
-    <a routerLink="/events" routerLinkActive="active" (click)="closeMenu()">Мероприятия</a>
-    <a routerLink="/tools" routerLinkActive="active" (click)="closeMenu()">Инструменты</a>
+    <div class="menu__group" routerLinkActive="active"
+         (keydown.escape)="closeSubmenuOnEscape($event, siteManagerToggle)">
+      <button #siteManagerToggle class="menu__toggle" type="button" aria-controls="site-manager-navigation"
+              [attr.aria-expanded]="openSubmenu === 'siteManager'" (click)="toggleSubmenu('siteManager')">
+        Менеджер сайта
+      </button>
+      <div id="site-manager-navigation" class="menu__submenu" [hidden]="openSubmenu !== 'siteManager'">
+        <a routerLink="/banners" routerLinkActive="active" (click)="closeMenu()">Афиши</a>
+        <a routerLink="/events" routerLinkActive="active" (click)="closeMenu()">Мероприятия</a>
+        <a routerLink="/tools" routerLinkActive="active" (click)="closeMenu()">Инструменты</a>
+      </div>
+    </div>
     <!-- <a routerLink="/news" routerLinkActive="active" (click)="closeMenu()">Новости</a> -->
     <!-- <a routerLink="/files" routerLinkActive="active" (click)="closeMenu()">Файловый менеджер</a> -->
     @if(isAdmin()){
       <a routerLink="/conferences" routerLinkActive="active" (click)="closeMenu()">Конференции</a>
       <a routerLink="/consumers" routerLinkActive="active" (click)="closeMenu()">Клиенты</a>
-      <div class="menu__administration" routerLinkActive="active"
-           (keydown.escape)="closeAdministrationOnEscape($event, administrationToggle)">
+      <div class="menu__group" routerLinkActive="active"
+           (keydown.escape)="closeSubmenuOnEscape($event, administrationToggle)">
         <button #administrationToggle class="menu__toggle" type="button" aria-controls="administration-navigation"
-                [attr.aria-expanded]="isAdministrationOpen" (click)="isAdministrationOpen = !isAdministrationOpen">
+                [attr.aria-expanded]="openSubmenu === 'administration'" (click)="toggleSubmenu('administration')">
           Администрирование
         </button>
-        <div id="administration-navigation" class="menu__submenu" [hidden]="!isAdministrationOpen">
+        <div id="administration-navigation" class="menu__submenu" [hidden]="openSubmenu !== 'administration'">
           <a [routerLink]="usersServiceAvailable ? '/users' : null" routerLinkActive="active" (click)="closeMenu()"
              [class.disabled]="!usersServiceAvailable"
              [attr.aria-disabled]="usersServiceAvailable ? null : true"
