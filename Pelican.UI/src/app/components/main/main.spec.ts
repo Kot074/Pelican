@@ -233,6 +233,7 @@ describe('Administration navigation', () => {
     const open = page.querySelector<HTMLButtonElement>('.page-actions__button')!;
     const dialog = page.querySelector('dialog')!;
     const http = TestBed.inject(HttpTestingController);
+    const toasts = TestBed.inject(ToastService).getToasts();
     dialog.showModal = vi.fn(() => { dialog.open = true; });
     dialog.close = vi.fn(() => { dialog.open = false; });
     const operations = [{insert: 'Доклад принят', attributes: {bold: true}}, {insert: '\n'}];
@@ -246,9 +247,11 @@ describe('Administration navigation', () => {
     dialog.querySelector<HTMLButtonElement>('.templates__save')!.click();
     const save = http.expectOne({method: 'PUT', url: templateUrl});
     expect(save.request.body).toEqual({operations});
+    expect(toasts()).toHaveLength(0);
     save.flush(null, {status: 204, statusText: 'No Content'});
     await harness.fixture.whenStable();
     expect(dialog.open).toBe(false);
+    expect(toasts()[0]).toMatchObject({type: 'success', message: 'Шаблон сохранён.'});
 
     open.click();
     http.expectOne({method: 'GET', url: templateUrl}).flush({operations});

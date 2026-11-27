@@ -22,10 +22,13 @@ import {
 import {TemplateFieldPicker} from './template-field-picker/template-field-picker';
 import {readTemplateClipboard, writeTemplateClipboard, type TemplateClipboard} from './templates-clipboard';
 
+import {ToastService} from '../../services/toast.service';
+
 const tableActions = {
   addRow: 'insertRowBelow', addColumn: 'insertColumnRight',
   deleteRow: 'deleteRow', deleteColumn: 'deleteColumn', deleteTable: 'deleteTable',
 } as const;
+import {ToastService} from '../../services/toast.service';
 
 interface ImageSize { width: number; height: number; }
 type ToolbarTab = 'main' | 'table' | 'image';
@@ -76,6 +79,7 @@ export class Templates {
   private readonly destroyRef = inject(DestroyRef);
   private schedulePagination?: () => void;
   private readonly http = inject(HttpClient);
+  private readonly toast = inject(ToastService);
   private readonly fieldPicker = viewChild<TemplateFieldPicker>('fieldPicker');
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly tableSizeDialog = viewChild.required<ElementRef<HTMLDialogElement>>('tableSizeDialog');
@@ -1172,6 +1176,7 @@ export class Templates {
     try {
       await firstValueFrom(this.http.put<void>(this.endpoint(), payload));
       dialog.close();
+      this.toast.success('Шаблон сохранён.');
     } catch (error) {
       this.error.set(error instanceof HttpErrorResponse && error.status === 413
         ? 'Размер шаблона превышает 2 МиБ.'
