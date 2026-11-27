@@ -512,7 +512,9 @@ describe('Administration navigation', () => {
     expect(sizing.querySelector('h2')?.textContent).toBe('Ширина столбца');
     apply(180);
     expect(cells().map(cell => cell.style.width)).toEqual(['', '180px', '', '180px']);
-    expect(tableWidth()).toBe('calc(180px + 100cqi * 1 / 2)');
+    expect(tableWidth()).toBe('max(100cqi, 180px)');
+    expect(cells()[0].style.getPropertyValue('--receipt-layout-cell-width'))
+      .toBe('max(0px, (100cqi - 180px) / 1)');
     chooseAlignment('center');
     expect(cells().every(cell => cell.dataset['tableAlignment'] === 'center')).toBe(true);
     expect(cells()[0].classList.contains('ql-align-right')).toBe(true);
@@ -545,7 +547,9 @@ describe('Administration navigation', () => {
     await harness.fixture.whenStable();
     expect(cells()[2].style.width).toBe('180px');
     expect(cells()[2].style.height).toBe('60px');
-    expect(tableWidth()).toBe('calc(180px + 100cqi * 2 / 3)');
+    expect(tableWidth()).toBe('max(100cqi, 180px)');
+    expect(cells().slice(0, 2).map(cell => cell.style.getPropertyValue('--receipt-layout-cell-width')))
+      .toEqual(Array(2).fill('max(0px, (100cqi - 180px) / 2)'));
     expect(cells().every(cell => cell.dataset['tableAlignment'] === 'center')).toBe(true);
     rightClickCell(5);
     menuAction('Выровнять таблицу по правому краю');
@@ -558,7 +562,7 @@ describe('Administration navigation', () => {
     Array.from(sizing.querySelectorAll('button')).find(button => button.textContent.trim() === 'Автоматически')!.click();
     expect(cells().every(cell => !cell.style.width)).toBe(true);
     expect(cells()[2].style.height).toBe('60px');
-    expect(tableWidth()).toBe('');
+    expect(tableWidth()).toBe('max(100cqi, 0px)');
     const reopenedAlignment = receipt.querySelector<HTMLSelectElement>('.templates__table-alignment select')!;
     reopenedAlignment.value = 'left';
     reopenedAlignment.dispatchEvent(new Event('change'));

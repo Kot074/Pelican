@@ -587,7 +587,7 @@ export function setPaperReceiptPdfWidth(editor: Quill, margins?: PaperPdfMargins
   }
 }
 
-function displayTableSpans(rows: HTMLTableCellElement[][], automaticWidth: string, pdfWidths?: string[]): void {
+function displayTableSpans(rows: HTMLTableCellElement[][], automaticWidth: string, layoutWidths?: string[]): void {
   const covered = new Set<HTMLTableCellElement>();
   rows.forEach((row, rowIndex) => row.forEach((cell, columnIndex) => {
     let columns = Number(cell.dataset['tableColSpan']) || 1;
@@ -616,12 +616,12 @@ function displayTableSpans(rows: HTMLTableCellElement[][], automaticWidth: strin
       }
     }
     const widths = columns > 1 && !hidden
-      ? pdfWidths?.slice(columnIndex, columnIndex + columns) ??
+      ? layoutWidths?.slice(columnIndex, columnIndex + columns) ??
         rows[0].slice(columnIndex, columnIndex + columns).map(other => other.getAttribute(columnWidthAttribute) || automaticWidth)
       : [];
-    const columnWidth = pdfWidths?.[columnIndex] ?? '';
-    if (cell.style.getPropertyValue('--receipt-pdf-cell-width') !== columnWidth) {
-      cell.style.setProperty('--receipt-pdf-cell-width', columnWidth);
+    const columnWidth = layoutWidths?.[columnIndex] ?? '';
+    if (cell.style.getPropertyValue('--receipt-layout-cell-width') !== columnWidth) {
+      cell.style.setProperty('--receipt-layout-cell-width', columnWidth);
     }
     const width = widths.length && widths.every(Boolean) ? `calc(${widths.join(' + ')})` : '';
     if (cell.style.getPropertyValue('--receipt-merged-width') !== width) {
@@ -640,6 +640,17 @@ class PaperReceiptTable extends TableContainer {
     const table = this.domNode as HTMLTableElement;
     const rows = Array.from(table.rows, row => Array.from(row.cells));
     const columns = rows[0] ?? [];
+    if (table.closest('.templates__editor')) {
+      const widths = columns.map((_, index) =>
+        rows.map(row => row[index]?.getAttribute(columnWidthAttribute)).find(Boolean));
+      const specified = widths.reduce((sum, width) => sum + (width ? Number.parseFloat(width) : 0), 0);
+      const automatic = widths.filter(width => !width).length;
+      const automaticWidth = `max(0px, (100cqi - ${specified}px) / ${automatic})`;
+      this.applyLayout(table, rows, '', widths.map(width => width ?? automaticWidth),
+        automatic ? `max(100cqi, ${specified}px)` : `${specified}px`);
+      return;
+    }
+
     let automaticColumns = 0;
     let explicitWidth = 0;
     for (const cell of columns) {
@@ -668,15 +679,25 @@ class PaperReceiptTable extends TableContainer {
       const scale = pdfTableWidth / requested;
       pdfWidths.forEach((width, index) => { pdfWidths[index] = (width || fallback) * scale; });
     }
-    displayTableSpans(rows, automaticWidth, pdfWidths?.map(width => `${width}px`));
+    const tableWidth = pdfTableWidth !== undefined ? `${pdfTableWidth}px` : explicitWidth
+      ? `calc(${explicitWidth}px + 100cqi * ${automaticColumns} / ${columns.length})` : '';
+    this.applyLayout(table, rows, automaticWidth, pdfWidths?.map(width => `${width}px`), tableWidth);
+  }
+
+  private applyLayout(
+    table: HTMLTableElement,
+    rows: HTMLTableCellElement[][],
+    automaticWidth: string,
+    layoutWidths: string[] | undefined,
+    tableWidth: string,
+  ): void {
+    displayTableSpans(rows, automaticWidth, layoutWidths);
     for (const [index, row] of Array.from(table.rows).entries()) {
       const cells = rows[index];
       const height = cells.some(cell => cell.hidden || cell.rowSpan > 1)
         ? cells.find(cell => cell.dataset['rowHeight'])?.dataset['rowHeight'] ?? '' : '';
       if (row.style.height !== height) row.style.height = height;
     }
-    const tableWidth = pdfTableWidth !== undefined ? `${pdfTableWidth}px` : explicitWidth
-      ? `calc(${explicitWidth}px + 100cqi * ${automaticColumns} / ${columns.length})` : '';
     for (const [property, value] of [
       ['--receipt-auto-column-width', automaticWidth],
       ['--receipt-table-width', tableWidth],

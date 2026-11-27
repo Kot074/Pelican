@@ -51,10 +51,15 @@ it('saves Word colors and supported images while omitting unsupported clipboard 
     {insert: '\n', attributes: {table: 'row-1', tableColumnWidth: '350px'}},
   ]);
   const cells = [...editor.root.querySelectorAll<HTMLTableCellElement>('td')];
-  const widths = cells.map(cell => Number.parseFloat(cell.style.getPropertyValue('--receipt-pdf-cell-width')));
-  expect(widths).toHaveLength(2);
-  expect(widths[0]).toBeCloseTo(widths[1] * 2);
-  expect(widths[0] + widths[1]).toBeCloseTo(169 * 96 / 25.4);
+  const widths = cells.map(cell => cell.style.getPropertyValue('--receipt-layout-cell-width'));
+  expect(widths).toEqual(['700px', '350px']);
+  const table = editor.root.querySelector('table')!;
+  expect(table.style.getPropertyValue('--receipt-table-width')).toBe('1050px');
+
+  editor.formatText(3, 1, 'tableColumnWidth', false);
+  expect(cells[0].style.getPropertyValue('--receipt-layout-cell-width')).toBe('700px');
+  expect(cells[1].style.getPropertyValue('--receipt-layout-cell-width')).toBe('max(0px, (100cqi - 700px) / 1)');
+  expect(table.style.getPropertyValue('--receipt-table-width')).toBe('max(100cqi, 700px)');
   vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
   editor.setText('7.');
   editor.formatText(0, 2, 'bold', true);
