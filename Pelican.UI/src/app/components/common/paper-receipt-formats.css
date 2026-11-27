@@ -45,33 +45,10 @@
   zoom: var(--receipt-pdf-zoom, 1);
 }
 .templates__toolbar,
-.templates__context-actions,
-.templates__page-tools {
+.templates__context-actions {
   background: #edf1f5;
 }
 .templates__font-select { inline-size: 9.5rem; }
-.templates__page-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: .35rem .75rem;
-  padding: .4rem .5rem;
-  border-inline: 1px solid #ccc;
-}
-.templates__page-tools label {
-  display: flex;
-  align-items: center;
-  gap: .25rem;
-}
-.templates__page-tools input {
-  box-sizing: border-box;
-  inline-size: 3.6rem;
-  padding: .25rem;
-  border: 1px solid #aeb9c4;
-  border-radius: 4px;
-  background: #fff;
-  font: inherit;
-}
 [data-pdf-content-width] .ql-editor td[data-column-width] {
   width: var(--receipt-pdf-cell-width, auto) !important;
 }

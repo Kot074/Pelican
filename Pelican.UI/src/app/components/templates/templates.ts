@@ -250,17 +250,27 @@ export class Templates {
     editor.history.cutoff();
   }
 
-  protected changePageMargin(side: keyof PaperPdfMargins, input: HTMLInputElement): void {
-    const editor = this.editor;
-    if (!editor) return;
-    if (!input.validity.valid) {
-      this.error.set('Введите целое число от 5 до 70 мм.');
-      input.valueAsNumber = this.pageMargins()[side];
-      return;
+  protected openPageMargins(dialog: HTMLDialogElement, form: HTMLFormElement): void {
+    const margins = this.pageMargins();
+    for (const {key} of this.pageSides) {
+      const input = form.elements.namedItem(key) as HTMLInputElement;
+      input.valueAsNumber = margins[key];
     }
-    this.error.set('');
-    this.pageMargins.update(margins => ({...margins, [side]: input.valueAsNumber}));
-    setPaperReceiptPdfWidth(editor, this.pageMargins());
+    dialog.showModal();
+  }
+
+  protected applyPageMargins(event: SubmitEvent, dialog: HTMLDialogElement, form: HTMLFormElement): void {
+    event.preventDefault();
+    const editor = this.editor;
+    if (!editor || !form.reportValidity()) return;
+    const margins = {...this.pageMargins()};
+    for (const {key} of this.pageSides) {
+      const input = form.elements.namedItem(key) as HTMLInputElement;
+      margins[key] = input.valueAsNumber;
+    }
+    this.pageMargins.set(margins);
+    setPaperReceiptPdfWidth(editor, margins);
+    dialog.close();
   }
 
   protected toggleWholePage(): void {

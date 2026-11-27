@@ -120,6 +120,13 @@
     <app-template-field-picker #fieldPicker class="templates__dropdown templates__dropdown--fields"
                                panelId="receipt-dynamic-fields" [fields]="fields()" [disabled]="busy()"
                                (opened)="activeDropdown.set(null)" (picked)="insertField($event)" />
+    @if (activeTab() === 'document') {
+      <button class="templates__insert" type="button" aria-haspopup="dialog" [disabled]="busy()"
+              (click)="openPageMargins(pageMarginsDialog, pageMarginsForm)">Поля страницы</button>
+      <button class="templates__insert" type="button" [disabled]="busy()" (click)="toggleWholePage()">
+        {{ pageZoom() === 1 ? 'Лист целиком' : 'Масштаб 100%' }}
+      </button>
+    }
   </div>
   @if (ready()) {
     @let showTableActions = inTable() && !imageSelected();
@@ -172,20 +179,6 @@
                 (click)="openImageSize(imageSizeDialog, widthInput, heightInput)">Размер изображения</button>
       }
     </fieldset>
-  }
-  @if (ready() && activeTab() === 'document') {
-    <div class="templates__page-tools" role="group" aria-label="Поля страницы в миллиметрах">
-      <span>Поля, мм</span>
-      @for (side of pageSides; track side.key) {
-        <label>{{ side.label }}
-          <input #margin type="number" min="5" max="70" step="1" required
-                 [value]="pageMargins()[side.key]" [disabled]="busy()" (change)="changePageMargin(side.key, margin)">
-        </label>
-      }
-      <button class="templates__insert" type="button" [disabled]="busy()" (click)="toggleWholePage()">
-        {{ pageZoom() === 1 ? 'Лист целиком' : 'Масштаб 100%' }}
-      </button>
-    </div>
   }
   <div #receiptEditor class="templates__editor" [hidden]="!ready()" (click)="selectEmbed($event)"
        (pointerdown)="beginPointerSelection($event)" (pointermove)="trackPointerSelection($event)"
@@ -242,6 +235,22 @@
     <button type="button" class="templates__save" [disabled]="busy() || !ready()"
             (click)="saveTemplate(receiptDialog)">Сохранить</button>
     <button type="submit" class="templates__close" [disabled]="busy()">Закрыть</button>
+  </form>
+</dialog>
+
+<dialog #pageMarginsDialog class="templates__dialog templates__dialog--settings" aria-labelledby="receipt-page-margins-title">
+  <h2 id="receipt-page-margins-title">Поля страницы, мм</h2>
+  <form #pageMarginsForm class="templates__settings"
+        (submit)="applyPageMargins($event, pageMarginsDialog, pageMarginsForm)">
+    @for (side of pageSides; track side.key) {
+      <label class="templates__settings-field">{{ side.label }}
+        <input class="templates__insert" [name]="side.key" type="number" min="5" max="70" step="1" required>
+      </label>
+    }
+    <div class="templates__settings-actions">
+      <button type="button" class="templates__close" (click)="pageMarginsDialog.close()">Отмена</button>
+      <button type="submit" class="templates__save">Применить</button>
+    </div>
   </form>
 </dialog>
 

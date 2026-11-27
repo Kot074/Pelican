@@ -26,9 +26,23 @@ it('saves Word colors and supported images while omitting unsupported clipboard 
 
   const editor = Quill.find(host.querySelector('.templates__editor')!) as Quill;
   expect(editor.container.style.getPropertyValue('--receipt-pdf-width')).toBe('178mm');
-  const margin = host.querySelector<HTMLInputElement>('.templates__page-tools label:last-of-type input')!;
+  const marginButton = [...host.querySelectorAll<HTMLButtonElement>('.templates__toolbar button')]
+    .find(button => button.textContent.trim() === 'Поля страницы')!;
+  const marginsDialog = host.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-page-margins-title"]')!;
+  marginsDialog.showModal = vi.fn(() => { marginsDialog.open = true; });
+  marginsDialog.close = vi.fn(() => { marginsDialog.open = false; });
+  const margin = marginsDialog.querySelector<HTMLInputElement>('input[name="right"]')!;
+  marginButton.click();
+  expect(marginsDialog.open).toBe(true);
+  expect(margin.value).toBe('16');
+  margin.value = '50';
+  marginsDialog.querySelector<HTMLButtonElement>('button[type="button"]')!.click();
+  marginButton.click();
+  expect(margin.value).toBe('16');
   margin.value = '25';
-  margin.dispatchEvent(new Event('change'));
+  expect(editor.container.style.getPropertyValue('--receipt-pdf-width')).toBe('178mm');
+  marginsDialog.querySelector('form')!.dispatchEvent(new SubmitEvent('submit', {cancelable: true}));
+  expect(marginsDialog.open).toBe(false);
   expect(editor.container.style.getPropertyValue('--receipt-pdf-width')).toBe('169mm');
   editor.setContents([
     {insert: 'A'},
