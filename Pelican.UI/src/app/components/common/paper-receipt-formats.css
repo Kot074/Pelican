@@ -44,7 +44,9 @@
   font-family: 'Times New Roman', Times, serif;
 }
 .templates__editor[data-pdf-content-width] > .ql-editor[contenteditable] {
+  --templates-page-gap: 16px;
   display: flow-root;
+  line-height: normal;
   min-height: var(--templates-pages-height, 297mm);
   background: var(--templates-pages-background, #fff);
   box-shadow: none;
@@ -54,7 +56,15 @@
   margin-block-start: var(--templates-page-offset, 0px);
 }
 .templates__editor[data-pdf-content-width] .ql-editor > .paper-receipt__page-break {
-  margin-block: 0 var(--templates-page-offset, 0px);
+  box-sizing: content-box;
+  block-size: var(--templates-page-gap);
+  margin-block: var(--templates-page-offset, 0px) 0;
+  padding-block: 0 var(--templates-break-padding, 0px);
+  border-block: 0;
+  line-height: var(--templates-page-gap);
+}
+.templates__editor[data-pdf-content-width] .paper-receipt__field > [contenteditable='false'] {
+  padding-block: 0;
 }
 .templates__toolbar,
 .templates__context-actions {

@@ -1,10 +1,10 @@
 import type Quill from 'quill';
 
 const pageHeight = 297 * 96 / 25.4;
-const pageGap = 16;
 const pageBackground = '#fff';
 const gapBackground = '#e1e6eb';
 const pageOffset = '--templates-page-offset';
+const breakPadding = '--templates-break-padding';
 
 export function observeTemplatePagination(editor: Quill, dialog: HTMLDialogElement) {
   const root = editor.root;
@@ -15,7 +15,10 @@ export function observeTemplatePagination(editor: Quill, dialog: HTMLDialogEleme
     frame = 0;
     if (!root.isConnected || !dialog.open || !root.getClientRects().length) return;
 
-    for (const block of shifted) block.style.removeProperty(pageOffset);
+    for (const block of shifted) {
+      block.style.removeProperty(pageOffset);
+      block.style.removeProperty(breakPadding);
+    }
     shifted = [];
     if (!editor.container.hasAttribute('data-pdf-content-width')) {
       root.style.removeProperty('--templates-pages-height');
@@ -23,9 +26,10 @@ export function observeTemplatePagination(editor: Quill, dialog: HTMLDialogEleme
       return;
     }
 
-    const {paddingTop, paddingBottom} = getComputedStyle(root);
-    const top = parseFloat(paddingTop);
-    const bottom = parseFloat(paddingBottom);
+    const style = getComputedStyle(root);
+    const top = parseFloat(style.paddingTop);
+    const bottom = parseFloat(style.paddingBottom);
+    const pageGap = parseFloat(style.getPropertyValue('--templates-page-gap'));
     const origin = root.getBoundingClientRect().top;
     const blocks = Array.from(root.children).flatMap(element =>
       element.matches('ol, ul') ? Array.from(element.children) : [element],
@@ -46,9 +50,18 @@ export function observeTemplatePagination(editor: Quill, dialog: HTMLDialogEleme
     for (const {element, bounds} of blocks) {
       const blockTop = bounds.top - origin + offset;
       const blockBottom = blockTop + bounds.height;
-      const manual = element.classList.contains('paper-receipt__page-break');
+      if (element.classList.contains('paper-receipt__page-break')) {
+        end = Math.max(end, blockTop + bottom);
+        const advance = end - blockTop;
+        element.style.setProperty(pageOffset, `${advance}px`);
+        element.style.setProperty(breakPadding, `${top}px`);
+        shifted.push(element);
+        offset += advance + top;
+        nextPage();
+        continue;
+      }
       // Keep a tall block intact, including a table with merged rows.
-      if (!manual && blockBottom > end - bottom + 0.5 && blockTop > start + top + 0.5) {
+      if (blockBottom > end - bottom + 0.5 && blockTop > start + top + 0.5) {
         nextPage();
         const advance = start + top - blockTop;
         element.style.setProperty(pageOffset, `${advance}px`);
@@ -57,13 +70,6 @@ export function observeTemplatePagination(editor: Quill, dialog: HTMLDialogEleme
         end = Math.max(end, blockBottom + advance + bottom);
       } else {
         end = Math.max(end, blockBottom + bottom);
-      }
-      if (manual) {
-        nextPage();
-        const advance = start + top - blockBottom;
-        element.style.setProperty(pageOffset, `${advance}px`);
-        shifted.push(element);
-        offset += advance;
       }
     }
 
