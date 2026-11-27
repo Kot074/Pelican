@@ -42,7 +42,17 @@
     <!-- <a routerLink="/news" routerLinkActive="active" (click)="closeMenu()">Новости</a> -->
     <!-- <a routerLink="/files" routerLinkActive="active" (click)="closeMenu()">Файловый менеджер</a> -->
     @if(isAdmin()){
-      <a routerLink="/conferences" routerLinkActive="active" (click)="closeMenu()">Конференции</a>
+      <div class="menu__group" routerLinkActive="active"
+           (keydown.escape)="closeSubmenuOnEscape($event, conferenceManagerToggle)">
+        <button #conferenceManagerToggle class="menu__toggle" type="button" aria-controls="conference-manager-navigation"
+                [attr.aria-expanded]="openSubmenu === 'conferenceManager'" (click)="toggleSubmenu('conferenceManager')">
+          Менеджер конференций
+        </button>
+        <div id="conference-manager-navigation" class="menu__submenu" [hidden]="openSubmenu !== 'conferenceManager'">
+          <a routerLink="/conferences" routerLinkActive="active" (click)="closeMenu()">Конференции</a>
+          <a routerLink="/templates" routerLinkActive="active" (click)="closeMenu()">Шаблоны</a>
+        </div>
+      </div>
       <a routerLink="/consumers" routerLinkActive="active" (click)="closeMenu()">Клиенты</a>
       <div class="menu__group" routerLinkActive="active"
            (keydown.escape)="closeSubmenuOnEscape($event, administrationToggle)">
@@ -58,7 +68,6 @@
             Пользователи
           </a>
           <a routerLink="/directory" routerLinkActive="active" (click)="closeMenu()">Справочник</a>
-          <a routerLink="/templates" routerLinkActive="active" (click)="closeMenu()">Шаблоны</a>
           <a routerLink="/email-settings" routerLinkActive="active" (click)="closeMenu()">Настройка Email</a>
           <a routerLink="/monitoring" routerLinkActive="active" (click)="closeMenu()">Мониторинг</a>
         </div>

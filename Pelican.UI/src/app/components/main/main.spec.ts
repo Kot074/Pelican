@@ -32,6 +32,7 @@ describe('Administration navigation', () => {
           path: '', component: Main, children: [
             {path: 'banners', component: Placeholder},
             {path: 'events', component: Placeholder},
+            {path: 'conferences', component: Placeholder},
             {path: 'users', component: Placeholder},
             {path: 'monitoring', component: Placeholder},
             routes[0].children!.find(route => route.path === 'directory')!,
@@ -79,6 +80,35 @@ describe('Administration navigation', () => {
     expect(button.parentElement?.classList.contains('active')).toBe(true);
   });
 
+  it('groups conferences and templates and highlights their parent after navigation', async () => {
+    const harness = await RouterTestingHarness.create('/conferences');
+    const host = harness.routeNativeElement!;
+    const button = host.querySelector<HTMLButtonElement>('button[aria-controls="conference-manager-navigation"]')!;
+    const submenu = host.querySelector<HTMLElement>('#conference-manager-navigation')!;
+
+    expect(button.textContent.trim()).toBe('Менеджер конференций');
+    expect(button.parentElement?.classList.contains('active')).toBe(true);
+    expect(submenu.hidden).toBe(true);
+    host.querySelector<HTMLButtonElement>('.burger-btn')!.click();
+    button.click();
+    harness.detectChanges();
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(submenu.hidden).toBe(false);
+    const links = Array.from(submenu.querySelectorAll('a'));
+    expect(links.map(link => [link.textContent.trim(), link.getAttribute('href')])).toEqual([
+      ['Конференции', '/conferences'],
+      ['Шаблоны', '/templates'],
+    ]);
+
+    links[1].click();
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(TestBed.inject(Router).url).toBe('/templates');
+    expect(submenu.hidden).toBe(true);
+    expect(host.querySelector('.menu')?.classList.contains('open')).toBe(false);
+    expect(button.parentElement?.classList.contains('active')).toBe(true);
+  });
+
   it('opens the submenu and closes it with Escape, an outside click or navigation', async () => {
     const harness = await RouterTestingHarness.create('/banners');
     const host = harness.routeNativeElement!;
@@ -96,7 +126,6 @@ describe('Administration navigation', () => {
     expect(links.map(link => [link.textContent.trim(), link.getAttribute('href')])).toEqual([
       ['Пользователи', '/users'],
       ['Справочник', '/directory'],
-      ['Шаблоны', '/templates'],
       ['Настройка Email', '/email-settings'],
       ['Мониторинг', '/monitoring'],
     ]);
@@ -113,10 +142,10 @@ describe('Administration navigation', () => {
     host.querySelector<HTMLButtonElement>('.burger-btn')!.click();
     button.click();
     harness.detectChanges();
-    submenu.querySelector<HTMLAnchorElement>('a[href="/templates"]')!.click();
+    submenu.querySelector<HTMLAnchorElement>('a[href="/monitoring"]')!.click();
     await harness.fixture.whenStable();
     harness.detectChanges();
-    expect(host.querySelector('.content h1')?.textContent).toBe('Шаблоны');
+    expect(TestBed.inject(Router).url).toBe('/monitoring');
     expect(submenu.hidden).toBe(true);
     expect(host.querySelector('.menu')?.classList.contains('open')).toBe(false);
     expect(button.parentElement?.classList.contains('active')).toBe(true);
@@ -127,6 +156,7 @@ describe('Administration navigation', () => {
     const harness = await RouterTestingHarness.create(path);
     expect(TestBed.inject(Router).url).toBe('/banners');
     expect(harness.routeNativeElement?.querySelector('#administration-navigation')).toBeNull();
+    expect(harness.routeNativeElement?.querySelector('#conference-manager-navigation')).toBeNull();
   });
 
   it('opens Email settings and sends a test only after submitting a recipient', async () => {

@@ -5,7 +5,7 @@ import { HealthCheckService } from '../../services/health-check.service';
 import { ShortnamePipe } from '../../pipes/shortname.pipe';
 import { PelicanLogo } from '../common/pelican-logo/pelican-logo';
 
-type NavigationSubmenu = 'siteManager' | 'administration';
+type NavigationSubmenu = 'siteManager' | 'conferenceManager' | 'administration';
 
 @Component({
   imports: [
