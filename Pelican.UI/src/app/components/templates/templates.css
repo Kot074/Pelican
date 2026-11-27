@@ -84,7 +84,7 @@ app-templates {
 }
 .templates__format-actions button[aria-keyshortcuts]:disabled { opacity: .55; }
 .templates__typography, .templates__format-actions, .templates__table-border,
-.templates__table-alignment, .templates__cell-alignment, .templates__context-controls {
+.templates__table-alignment, .templates__cell-alignment, .templates__table-tools {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -218,17 +218,13 @@ app-templates {
   white-space: nowrap;
   cursor: pointer;
 }
-.templates__context-actions {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+.templates__toolbar-tabs[hidden] { display: none; }
+.templates__table-tools {
+  border: 0;
+  margin: 0;
+  padding: 0;
   min-inline-size: 0;
-  padding: .4rem .5rem;
-  border: 1px solid #ccc;
-  border-top: 0;
 }
-.templates__context-controls, .templates__context-image { grid-area: 1 / 1; }
-.templates__context-controls[inert] { visibility: hidden; }
-.templates__context-image { place-self: start; }
 .templates__insert {
   max-inline-size: 100%;
   padding: .3rem .5rem;

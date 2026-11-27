@@ -66,8 +66,7 @@
 .templates__editor[data-pdf-content-width] .paper-receipt__field > [contenteditable='false'] {
   padding-block: 0;
 }
-.templates__toolbar,
-.templates__context-actions {
+.templates__toolbar {
   background: #edf1f5;
 }
 .templates__font-select { inline-size: 9.5rem; }

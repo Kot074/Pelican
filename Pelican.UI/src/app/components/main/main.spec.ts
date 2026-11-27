@@ -275,7 +275,7 @@ describe('Administration navigation', () => {
     await harness.fixture.whenStable();
 
     const editor = Quill.find(dialog.querySelector('.templates__editor')!) as Quill;
-    const tabs = dialog.querySelectorAll<HTMLButtonElement>('[role="tab"]');
+    const tabs = dialog.querySelectorAll<HTMLButtonElement>('.templates__tabs:not(.templates__toolbar-tabs) [role="tab"]');
     const pageBreak = () => dialog.querySelector<HTMLButtonElement>('button[aria-label="Разрыв страницы"]');
     const pressShortcut = () => {
       const event = new KeyboardEvent('keydown', {key: 'Enter', ctrlKey: true, bubbles: true, cancelable: true});
@@ -788,7 +788,7 @@ describe('Administration navigation', () => {
     expect(selected()).toEqual([]);
   });
 
-  it('keeps the context panel mounted and shows only actions for the current selection', async () => {
+  it('shows toolbar tabs for the current selection and keeps the selection when switching tools', async () => {
     const harness = await RouterTestingHarness.create('/templates');
     const page = harness.routeNativeElement!.querySelector('.content')!;
     const receipt = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-title"]')!;
@@ -802,37 +802,46 @@ describe('Administration navigation', () => {
     await harness.fixture.whenStable();
     harness.detectChanges();
     const editor = Quill.find(receipt.querySelector('.templates__editor')!) as Quill;
-    const panel = receipt.querySelector('.templates__context-actions')!;
-    const tableControls = panel.querySelector('.templates__context-controls')!;
-    const imageControl = () => panel.querySelector('.templates__context-image');
-    expect(panel.getAttribute('aria-hidden')).toBe('true');
-    expect(tableControls.hasAttribute('inert')).toBe(true);
-    expect(imageControl()).toBeNull();
+    const tablist = receipt.querySelector('.templates__toolbar-tabs')!;
+    const tabs = () => Array.from(tablist.querySelectorAll('button'), tab => tab.textContent.trim());
+    const activeTab = () => tablist.querySelector('[aria-selected="true"]')?.textContent.trim();
+    const panel = (name: string) => receipt.querySelector<HTMLElement>(`#receipt-tools-${name}`)!;
+    expect(tabs()).toEqual(['Основные']);
+    expect(panel('main').hidden).toBe(false);
 
     editor.setSelection(0, Quill.sources.SILENT);
     harness.detectChanges();
-    expect(panel.getAttribute('aria-label')).toBe('Действия с таблицей');
-    expect(panel.hasAttribute('aria-hidden')).toBe(false);
-    expect(tableControls.hasAttribute('inert')).toBe(false);
-    expect(tableControls.querySelector('button[aria-controls="receipt-table-actions"]')).toBeTruthy();
-    expect(imageControl()).toBeNull();
+    expect(tabs()).toEqual(['Основные', 'Таблица']);
+    expect(activeTab()).toBe('Таблица');
+    expect(panel('table').hidden).toBe(false);
 
     editor.root.querySelector('td img')!.dispatchEvent(new MouseEvent('click', {bubbles: true}));
     harness.detectChanges();
-    expect(panel.getAttribute('aria-label')).toBe('Действия с изображением');
-    expect(tableControls.hasAttribute('inert')).toBe(true);
-    expect(imageControl()?.textContent).toBe('Размер изображения');
+    expect(tabs()).toEqual(['Основные', 'Таблица', 'Изображение']);
+    expect(activeTab()).toBe('Изображение');
+    expect(panel('image').hidden).toBe(false);
+    expect(panel('image').textContent.trim()).toBe('Размер изображения');
+
+    const tableTab = tablist.querySelector<HTMLButtonElement>('#receipt-tools-tab-table')!;
+    tableTab.click();
+    harness.detectChanges();
+    expect(panel('table').hidden).toBe(false);
+    expect(panel('image').hidden).toBe(true);
+    expect(editor.getSelection()?.length).toBe(1);
+    tableTab.dispatchEvent(new KeyboardEvent('keydown', {key: 'Home', bubbles: true, cancelable: true}));
+    harness.detectChanges();
+    expect(activeTab()).toBe('Основные');
+    expect(panel('main').hidden).toBe(false);
 
     editor.setSelection(editor.getText().indexOf('Обычный') + 1, Quill.sources.SILENT);
     harness.detectChanges();
-    expect(receipt.querySelector('.templates__context-actions')).toBe(panel);
-    expect(panel.getAttribute('aria-hidden')).toBe('true');
-    expect(tableControls.hasAttribute('inert')).toBe(true);
-    expect(imageControl()).toBeNull();
+    expect(tabs()).toEqual(['Основные']);
+    expect(activeTab()).toBe('Основные');
 
     editor.root.querySelector('p img')!.dispatchEvent(new MouseEvent('click', {bubbles: true}));
     harness.detectChanges();
-    expect(panel.getAttribute('aria-label')).toBe('Действия с изображением');
+    expect(tabs()).toEqual(['Основные', 'Изображение']);
+    expect(activeTab()).toBe('Изображение');
   });
 
   it('keeps Enter and Shift+Enter inside a merged cell and saves both line breaks', async () => {

@@ -29,7 +29,19 @@
   }
   <div id="receipt-tab-panel" [attr.role]="hasTabs() ? 'tabpanel' : null"
        [attr.aria-labelledby]="hasTabs() ? 'receipt-tab-' + activeTab() : null">
-  <div class="templates__toolbar" role="group" aria-label="Форматирование текста" [hidden]="!ready()">
+  <div #toolbarTabsElement class="templates__tabs templates__toolbar-tabs" role="tablist"
+       aria-label="Инструменты редактора" [hidden]="!ready()" (keydown)="navigateToolbarTabs($event, toolbarTabsElement)">
+    @for (tab of toolbarTabs(); track tab.id) {
+      @if (tab.available) {
+        <button type="button" role="tab" [id]="'receipt-tools-tab-' + tab.id"
+                [attr.aria-controls]="'receipt-tools-' + tab.id" [attr.aria-selected]="toolbarTab() === tab.id"
+                [attr.tabindex]="toolbarTab() === tab.id ? 0 : -1" [disabled]="busy()"
+                (mousedown)="$event.preventDefault()" (click)="selectToolbarTab(tab.id)">{{ tab.label }}</button>
+      }
+    }
+  </div>
+  <div id="receipt-tools-main" class="templates__toolbar" role="tabpanel" aria-labelledby="receipt-tools-tab-main"
+       [hidden]="!ready() || toolbarTab() !== 'main'">
     <div class="templates__typography">
       <select #fontSelect class="templates__insert templates__font-select" aria-label="Шрифт" [disabled]="busy()"
               (change)="formatTypography('font', fontSelect.value)">
@@ -128,12 +140,9 @@
                                panelId="receipt-dynamic-fields" [fields]="fields()" [disabled]="busy()"
                                (opened)="activeDropdown.set(null)" (picked)="insertField($event)" />
   </div>
-  @if (ready()) {
-    @let showTableActions = inTable() && !imageSelected();
-    <fieldset class="templates__context-actions"
-              [attr.aria-label]="imageSelected() ? 'Действия с изображением' : 'Действия с таблицей'"
-              [attr.aria-hidden]="showTableActions || imageSelected() ? null : true" [disabled]="busy()">
-      <div class="templates__context-controls" [attr.inert]="showTableActions ? null : ''">
+  <div id="receipt-tools-table" class="templates__toolbar" role="tabpanel" aria-labelledby="receipt-tools-tab-table"
+       [hidden]="!ready() || toolbarTab() !== 'table'">
+    <fieldset class="templates__table-tools" [disabled]="busy()">
         <div class="templates__dropdown templates__dropdown--table"
              (keydown.escape)="closeDropdownOnEscape($event, tableToggle, 'table')">
           <button #tableToggle class="templates__dropdown-toggle" type="button" aria-controls="receipt-table-actions"
@@ -173,13 +182,13 @@
             }
           </select>
         </label>
-      </div>
-      @if (imageSelected()) {
-        <button class="templates__insert templates__context-image" type="button" aria-haspopup="dialog"
-                (click)="openImageSize(imageSizeDialog, widthInput, heightInput)">Размер изображения</button>
-      }
     </fieldset>
-  }
+  </div>
+  <div id="receipt-tools-image" class="templates__toolbar" role="tabpanel" aria-labelledby="receipt-tools-tab-image"
+       [hidden]="!ready() || toolbarTab() !== 'image'">
+    <button class="templates__insert" type="button" aria-haspopup="dialog" [disabled]="busy()"
+            (click)="openImageSize(imageSizeDialog, widthInput, heightInput)">Размер изображения</button>
+  </div>
   <div #receiptEditor class="templates__editor" [hidden]="!ready()" (click)="selectEmbed($event)"
        (pointerdown)="beginPointerSelection($event)" (pointermove)="trackPointerSelection($event)"
        (pointerleave)="trackPointerSelection($event)" (keyup)="cellSelectionKeyup($event)"

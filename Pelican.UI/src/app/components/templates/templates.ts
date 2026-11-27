@@ -28,6 +28,7 @@ const tableActions = {
 } as const;
 
 interface ImageSize { width: number; height: number; }
+type ToolbarTab = 'main' | 'table' | 'image';
 type TableDimension = 'tableColumnWidth' | 'tableRowHeight';
 type TableSpan = 'tableColSpan' | 'tableRowSpan';
 type ClipboardAction = 'copy' | 'cut' | 'paste';
@@ -129,6 +130,12 @@ export class Templates {
     {value: 'tableRowHeight', label: 'Изменить высоту строки'},
   ] as const;
   protected readonly imageSelected = signal(false);
+  protected readonly toolbarTab = signal<ToolbarTab>('main');
+  protected readonly toolbarTabs = computed(() => [
+    {id: 'main', label: 'Основные', available: true},
+    {id: 'table', label: 'Таблица', available: this.inTable()},
+    {id: 'image', label: 'Изображение', available: this.imageSelected()},
+  ] satisfies {id: ToolbarTab; label: string; available: boolean}[]);
   protected readonly fonts = paperReceiptFonts.filter(font => font.value !== 'times');
   protected readonly fontSizes = paperReceiptFontSizes;
   protected readonly selectedFont = signal<string | null>('');
@@ -214,6 +221,31 @@ export class Templates {
     container.querySelector<HTMLButtonElement>(`#receipt-tab-${next}`)?.focus();
   }
 
+  protected selectToolbarTab(tab: ToolbarTab): void {
+    this.activeDropdown.set(null);
+    this.colorPaletteOpen.set(false);
+    this.fieldPicker()?.close();
+    this.toolbarTab.set(tab);
+  }
+
+  protected navigateToolbarTabs(event: KeyboardEvent, container: HTMLElement): void {
+    const tabs = Array.from(container.querySelectorAll<HTMLButtonElement>('button:not(:disabled)'));
+    const current = tabs.indexOf(event.target as HTMLButtonElement);
+    if (current < 0) return;
+
+    let next: number;
+    switch (event.key) {
+      case 'Home': next = 0; break;
+      case 'End': next = tabs.length - 1; break;
+      case 'ArrowLeft': next = (current + tabs.length - 1) % tabs.length; break;
+      case 'ArrowRight': next = (current + 1) % tabs.length; break;
+      default: return;
+    }
+    event.preventDefault();
+    tabs[next].focus();
+    tabs[next].click();
+  }
+
   private captureDraft(editor: Quill): void {
     const draft = this.drafts[this.activeTab()];
     const contents = editor.getContents();
@@ -282,6 +314,7 @@ export class Templates {
     this.editorMenuContext.set(null);
     this.inTable.set(false);
     this.imageSelected.set(false);
+    this.toolbarTab.set('main');
     this.selectedFont.set('');
     this.selectedFontSize.set(paperReceiptDefaultFontSize);
     this.selectedColor.set('#000000');
@@ -1092,12 +1125,14 @@ export class Templates {
     const cell = (editor.getModule('table') as Table).getTable(range)[2];
     this.orderedListSelected.set(!cell && editor.getFormat(range)['list'] === 'ordered');
     const formats = cell?.formats();
+    const previousContext = this.imageSelected() ? 'image' : this.inTable() ? 'table' : 'main';
     this.inTable.set(Boolean(cell));
     this.selectedTableBorder.set(formats?.['tableBorder'] ?? '');
     this.selectedTableAlignment.set(formats?.['tableAlignment'] ?? 'left');
     this.selectedVerticalAlignment.set(formats?.['tableVerticalAlign'] ?? 'top');
     this.imageSelected.set(range.length === 1 && editor.scroll.descendants(PaperReceiptImage, range.index, 1).length === 1);
-    if (this.activeDropdown() === 'table' && (!cell || this.imageSelected())) this.activeDropdown.set(null);
+    const context = this.imageSelected() ? 'image' : cell ? 'table' : 'main';
+    if (context !== previousContext) this.selectToolbarTab(context);
     this.updateTypography(editor, range);
   }
 
