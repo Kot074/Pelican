@@ -218,7 +218,6 @@ app-templates {
   white-space: nowrap;
   cursor: pointer;
 }
-.templates__toolbar-tabs[hidden] { display: none; }
 .templates__table-tools {
   border: 0;
   margin: 0;

@@ -66,9 +66,30 @@
 .templates__editor[data-pdf-content-width] .paper-receipt__field > [contenteditable='false'] {
   padding-block: 0;
 }
-.templates__toolbar {
+.templates__tabs.templates__toolbar-tabs {
+  margin-block-end: -1px;
+  border-bottom: 0;
+}
+
+.templates__tabs.templates__toolbar-tabs[hidden] { display: none; }
+
+.templates__tabs.templates__toolbar-tabs button {
+  position: relative;
+  padding: .35rem .55rem;
+  border: 1px solid #ccc;
+  border-radius: 6px 6px 0 0;
+  background: #f7f9fc;
+}
+
+.templates__toolbar,
+.templates__tabs.templates__toolbar-tabs button[aria-selected='true'] {
   background: #edf1f5;
 }
+
+.templates__tabs.templates__toolbar-tabs button[aria-selected='true'] {
+  border-bottom-color: transparent;
+}
+
 .templates__font-select { inline-size: 9.5rem; }
 .templates__editor .ql-editor td[data-column-width],
 [data-pdf-content-width] .ql-editor td[data-column-width] {
