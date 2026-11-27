@@ -341,7 +341,7 @@
                pattern="[0-9]{4}-(0[1-9]|1[0-2])" placeholder="ГГГГ-ММ" required>
       </label>
       <div class="conferences__agreement-actions">
-        <button class="conferences__button conferences__button--pending" type="submit"
+        <button class="conferences__button conferences__button--primary conferences__button--pending" type="submit"
                 [disabled]="agreementPending()" [attr.aria-busy]="agreementPending()" aria-label="Открыть PDF">
           <span class="conferences__pending-label">Открыть PDF</span>
           @if (agreementPending()) {

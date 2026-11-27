@@ -140,7 +140,8 @@
 }
 
 .conferences__dialog.conferences__agreement {
-  width: min(26rem, calc(100% - 2rem));
+  box-sizing: border-box;
+  width: min(22rem, calc(100% - 2rem));
 }
 
 .conferences__agreement-form,
@@ -154,7 +155,8 @@
 }
 
 .conferences__agreement-form input {
-  width: 100%;
+  box-sizing: border-box;
+  width: min(11rem, 100%);
   min-width: 0;
   padding: .5rem;
   border: 1px solid var(--border);
@@ -162,8 +164,14 @@
   font: inherit;
 }
 
+.conferences__agreement-form input[type="number"] {
+  width: min(6rem, 100%);
+}
+
 .conferences__agreement-actions {
   display: flex;
   flex-wrap: wrap;
+  justify-content: flex-end;
   gap: .5rem;
+  margin-top: .25rem;
 }
