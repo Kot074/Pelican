@@ -4,7 +4,7 @@ import Quill, {type Op} from 'quill';
 import {firstValueFrom} from 'rxjs';
 import {ToastService} from '../../../services/toast.service';
 import {
-  paperReceiptDocumentFormats, paperReceiptFormats, setPaperReceiptContents, type PaperReceiptDocument,
+  paperReceiptDocumentFormats, paperReceiptFormats, setPaperReceiptContents, setPaperReceiptPdfWidth, type PaperReceiptDocument,
 } from '../../common/paper-receipt-document';
 import {ToastContainer} from '../../common/toast/toast-container';
 
@@ -48,10 +48,12 @@ export class PaperReceiptPreview {
       const {operations, documentOperations = [], revision} = await firstValueFrom(this.http.get<PaperReceiptDocument>(url));
       const letter = this.letterViewer ??= this.createViewer(this.letterHost().nativeElement, paperReceiptFormats);
       const document = this.documentViewer ??= this.createViewer(this.documentHost().nativeElement, paperReceiptDocumentFormats);
+      setPaperReceiptPdfWidth(document, 'receipt');
       setPaperReceiptContents(letter, operations);
       setPaperReceiptContents(document, documentOperations);
       letter.root.scrollTop = 0;
-      document.root.scrollTop = 0;
+      document.container.scrollTop = 0;
+      document.container.scrollLeft = 0;
       this.ready.set(true);
       if (!this.hasContent(operations)) {
         this.toast.error('Сопроводительное письмо пусто. Проверьте шаблон письма и поля доклада.');

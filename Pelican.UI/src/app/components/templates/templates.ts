@@ -15,7 +15,7 @@ import {
   updatePaperReceiptListMarkers,
   PaperReceiptImage, paperReceiptImageLimit, paperReceiptImageTypes, paperReceiptSizeLimit, paperReceiptTableAlignments,
   PaperReceiptEditor, PaperReceiptLineBreak, PaperReceiptPageBreak, paperReceiptCellParagraphs, paperReceiptTableBorders,
-  paperReceiptTableDimensionLimit, paperReceiptVerticalAlignments, setPaperReceiptContents,
+  paperReceiptTableDimensionLimit, paperReceiptVerticalAlignments, setPaperReceiptContents, setPaperReceiptPdfWidth,
   type PaperReceiptDocument, type PaperReceiptField,
 } from '../common/paper-receipt-document';
 import {TemplateFieldPicker} from './template-field-picker/template-field-picker';
@@ -222,10 +222,15 @@ export class Templates {
 
   private loadDraft(editor: Quill, draft: TemplateDraft): void {
     editor.history.clear();
+    setPaperReceiptPdfWidth(editor, this.activeTab() === 'document'
+      ? this.templateKind() === 'certificate' ? 'certificate' : 'receipt'
+      : undefined);
     setPaperReceiptContents(editor, draft.operations);
     draft.baseline ??= editor.getContents();
     editor.setSelection(null, Quill.sources.SILENT);
     editor.root.scrollTop = 0;
+    editor.container.scrollTop = 0;
+    editor.container.scrollLeft = 0;
     editor.history.clear();
     if (draft.history) editor.history.stack = draft.history;
     editor.history.currentRange = null;

@@ -13,6 +13,32 @@ namespace Pelican.Proxy.Tests;
 
 public sealed class PaperReceiptTemplateTests
 {
+    [Theory]
+    [InlineData(PaperPdfLayout.Receipt, 178)]
+    [InlineData(PaperPdfLayout.Certificate, 180)]
+    public void Fits_wide_table_and_indented_image_within_print_area(PaperPdfLayout layout, double width)
+    {
+        var operations = PaperReceiptContent.ReadTemplate($$$"""
+            [{"insert":{"image":"{{{Pixel}}}"},"attributes":{"width":"1000"}},{"insert":"\n","attributes":{"firstLineIndent":"1"}},
+             {"insert":"A"},{"insert":"\n","attributes":{"table":"row-1","tableColumnWidth":"700px"}},
+             {"insert":"{{{new string('W', 150)}}}"},{"insert":"\n","attributes":{"table":"row-1","tableColumnWidth":"350px"}}]
+            """);
+        var section = PaperReceiptPdf.CreateDocument(operations, layout: layout).Sections[0];
+        Assert.Equal(width, section.PageSetup.PageWidth.Millimeter - section.PageSetup.LeftMargin.Millimeter -
+            section.PageSetup.RightMargin.Millimeter, 3);
+        var paragraph = Assert.IsType<MigraDoc.DocumentObjectModel.Paragraph>(section.Elements[0]);
+        var image = Assert.IsType<MigraDoc.DocumentObjectModel.Shapes.Image>(paragraph.Elements[0]);
+        Assert.Equal(width, image.Width.Millimeter + paragraph.Format.FirstLineIndent.Millimeter, 3);
+        var table = Assert.IsType<MigraDoc.DocumentObjectModel.Tables.Table>(section.Elements[1]);
+        Assert.Equal(0, table.Rows.LeftIndent.Millimeter);
+        Assert.Equal(width * 2 / 3, table.Columns[0].Width.Millimeter, 3);
+        Assert.Equal(width / 3, table.Columns[1].Width.Millimeter, 3);
+        var cellParagraph = Assert.IsType<MigraDoc.DocumentObjectModel.Paragraph>(table.Rows[0].Cells[1].Elements[0]);
+        var text = Assert.IsType<MigraDoc.DocumentObjectModel.FormattedText>(cellParagraph.Elements[0]);
+        Assert.Contains(text.Elements, element => element is MigraDoc.DocumentObjectModel.Character
+            { SymbolName: MigraDoc.DocumentObjectModel.SymbolName.LineBreak });
+    }
+
     [Fact]
     public void Agreement_fields_are_scoped_to_its_template_and_render_request_values()
     {

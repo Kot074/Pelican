@@ -20,6 +20,41 @@
   container-type: inline-size;
   scrollbar-gutter: stable;
 }
+[data-pdf-content-width] {
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+.templates__editor[data-pdf-content-width] { height: 55dvh; }
+.templates__editor[data-pdf-content-width] > .ql-editor,
+.paper-receipt__document[data-pdf-content-width] > .ql-editor {
+  position: relative;
+  inline-size: var(--receipt-pdf-width);
+  height: auto;
+  min-height: 100%;
+  margin-inline: auto;
+  padding-inline: 0;
+  overflow: visible;
+  scrollbar-gutter: auto;
+  outline: 1px solid #e4e7eb;
+  overflow-wrap: anywhere;
+  font-family: 'Times New Roman', Times, serif;
+}
+[data-pdf-content-width] .ql-editor td[data-column-width] {
+  width: var(--receipt-pdf-cell-width, auto) !important;
+}
+.templates__editor[data-pdf-content-width] .ql-editor td,
+.paper-receipt__document[data-pdf-content-width] .ql-editor td {
+  width: var(--receipt-pdf-cell-width, auto);
+}
+[data-pdf-content-width] .ql-editor td[colspan] {
+  width: var(--receipt-merged-width, auto) !important;
+}
+[data-pdf-content-width] .ql-editor img {
+  max-width: 100%;
+  max-height: 250mm;
+  object-fit: contain;
+}
+[data-pdf-content-width] .ql-editor img[width]:not([height]) { height: auto; }
 .templates__editor .ql-editor table, .paper-receipt__document .ql-editor table {
   width: var(--receipt-table-width, 100%);
   border-collapse: separate;

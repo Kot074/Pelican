@@ -25,6 +25,18 @@ it('saves Word colors and supported images while omitting unsupported clipboard 
   fixture.detectChanges();
 
   const editor = Quill.find(host.querySelector('.templates__editor')!) as Quill;
+  expect(editor.container.style.getPropertyValue('--receipt-pdf-width')).toBe('178mm');
+  editor.setContents([
+    {insert: 'A'},
+    {insert: '\n', attributes: {table: 'row-1', tableColumnWidth: '700px'}},
+    {insert: 'B'},
+    {insert: '\n', attributes: {table: 'row-1', tableColumnWidth: '350px'}},
+  ]);
+  const cells = [...editor.root.querySelectorAll<HTMLTableCellElement>('td')];
+  const widths = cells.map(cell => Number.parseFloat(cell.style.getPropertyValue('--receipt-pdf-cell-width')));
+  expect(widths).toHaveLength(2);
+  expect(widths[0]).toBeCloseTo(widths[1] * 2);
+  expect(widths[0] + widths[1]).toBeCloseTo(178 * 96 / 25.4);
   vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
   editor.setText('7.');
   editor.formatText(0, 2, 'bold', true);

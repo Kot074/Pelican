@@ -1,8 +1,10 @@
 using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using MigraDoc.DocumentObjectModel;
 using MigraDoc.DocumentObjectModel.Tables;
 using MigraDoc.Rendering;
+using PdfSharp.Drawing;
 using PdfSharp.Fonts;
 using SkiaSharp;
 
@@ -25,6 +27,9 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
     private const string DefaultFontName = "Times New Roman";
     private const double DefaultFontSize = 12;
     private const double A4WidthMillimeters = 210;
+    private const double MillimetersPerPixel = 25.4 / 96;
+    private const double CellPaddingPixels = 5;
+    private static readonly Regex UnbrokenText = new(@"[^ \t\r\n]+", RegexOptions.NonBacktracking);
 
     private static readonly Lazy<bool> FontSetup = new(() =>
     {
@@ -69,6 +74,7 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
         document.Styles["Normal"]!.Font.Size = DefaultFontSize;
         var section = document.AddSection();
         section.PageSetup.PageFormat = PageFormat.A4;
+        section.PageSetup.PageWidth = Unit.FromMillimeter(A4WidthMillimeters);
         var certificate = layout == PaperPdfLayout.Certificate;
         var sideMargin = certificate ? 10 : 16;
         var leftMargin = certificate ? 20 : sideMargin;
@@ -93,7 +99,7 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
                 var start = index - 1;
                 while (index < lines.Length && Attribute(lines[index].Attributes, "table") is not null)
                     index++;
-                AddTable(section, lines[start..index], contentWidth, certificate, cancellationToken);
+                AddTable(section, lines[start..index], contentWidth, cancellationToken);
                 ordered = default;
             }
             else
@@ -142,7 +148,7 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
             yield return new Line(runs, default);
     }
 
-    private static void AddTable(Section section, Line[] lines, double contentWidth, bool alignTableBorder,
+    private static void AddTable(Section section, Line[] lines, double contentWidth,
         CancellationToken cancellationToken)
     {
         var rows = new List<List<Line>>();
@@ -157,7 +163,8 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
         }
 
         var table = section.AddTable();
-        if (alignTableBorder) table.Rows.LeftIndent = Unit.Zero;
+        table.Rows.LeftIndent = Unit.Zero;
+        table.LeftPadding = table.RightPadding = Unit.FromMillimeter(CellPaddingPixels * MillimetersPerPixel);
         table.Rows.Alignment = Attribute(lines[0].Attributes, "tableAlignment") switch
         {
             "center" => RowAlignment.Center,
@@ -167,7 +174,7 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
         var count = rows.Max(row => row.Count);
         var widths = Enumerable.Range(0, count).Select(column => rows
             .Where(row => column < row.Count)
-            .Select(row => TablePixels(row[column].Attributes, "tableColumnWidth") * 25.4 / 96)
+            .Select(row => TablePixels(row[column].Attributes, "tableColumnWidth") * MillimetersPerPixel)
             .FirstOrDefault(width => width > 0)).ToArray();
         var unspecified = widths.Count(width => width == 0);
         var fallback = Math.Max(contentWidth - widths.Sum(), contentWidth * unspecified / count) / Math.Max(1, unspecified);
@@ -220,7 +227,9 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
                     _ => BorderStyle.Single
                 };
                 var ordered = new PaperReceiptContent.ListNumbering();
-                AddLine(cell.AddParagraph, line, Math.Max(1, widths.Skip(x).Take(cell.MergeRight + 1).Sum() * scale - 4), ref ordered);
+                var cellWidth = widths.Skip(x).Take(cell.MergeRight + 1).Sum() * scale;
+                var cellInsets = (2 * CellPaddingPixels + (border == "transparent" ? 0 : 1)) * MillimetersPerPixel;
+                AddLine(cell.AddParagraph, line, Math.Max(1, cellWidth - cellInsets), ref ordered);
             }
         }
     }
@@ -274,17 +283,18 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
         }
         foreach (var run in runs)
         {
+            var indent = Math.Max(0, paragraph.Format.FirstLineIndent.Millimeter) + paragraph.Format.LeftIndent.Millimeter;
+            var availableWidth = Math.Max(1, width - indent);
             if (run.Image)
             {
-                AddImage(paragraph, run, width);
+                AddImage(paragraph, run, availableWidth);
                 continue;
             }
-            var parent = paragraph;
             var link = Attribute(run.Attributes, "link");
             var text = Uri.TryCreate(link, UriKind.Absolute, out var uri) &&
                 uri.Scheme is "https" or "http" or "mailto" or "tel" or "sms"
-                ? paragraph.AddHyperlink(uri.AbsoluteUri, HyperlinkType.Url).AddFormattedText(run.Text)
-                : paragraph.AddFormattedText(run.Text);
+                ? paragraph.AddHyperlink(uri.AbsoluteUri, HyperlinkType.Url).AddFormattedText()
+                : paragraph.AddFormattedText();
 
             text.Font.Bold = Flag(run.Attributes, "bold");
             text.Font.Italic = Flag(run.Attributes, "italic");
@@ -304,7 +314,59 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
             if (Attribute(run.Attributes, "color") is { Length: 7 } color && color[0] == '#' &&
                 uint.TryParse(color.AsSpan(1), NumberStyles.HexNumber, CultureInfo.InvariantCulture, out var rgb))
                 text.Font.Color = Color.FromRgb((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+            AddWrappedText(text, run.Text, Unit.FromMillimeter(availableWidth).Point);
         }
+    }
+
+    private static void AddWrappedText(FormattedText target, string text, double availablePoints)
+    {
+        var size = target.Font.Size.IsEmpty ? DefaultFontSize : target.Font.Size.Point;
+        var start = 0;
+        XFont? font = null;
+        using var measure = new LazyMeasure();
+        foreach (Match word in UnbrokenText.Matches(text))
+        {
+            if (word.Length * size * 2 <= availablePoints)
+                continue;
+            if (font is null)
+            {
+                _ = FontSetup.Value;
+                var style = (target.Font.Bold ? XFontStyleEx.Bold : XFontStyleEx.Regular) |
+                    (target.Font.Italic ? XFontStyleEx.Italic : XFontStyleEx.Regular);
+                font = new XFont(target.Font.Name, size, style);
+            }
+            var graphics = measure.Graphics;
+            if (graphics.MeasureString(word.Value, font).Width <= availablePoints)
+                continue;
+
+            var elements = StringInfo.GetTextElementEnumerator(word.Value);
+            var lineWidth = 0.0;
+            while (elements.MoveNext())
+            {
+                var elementWidth = graphics.MeasureString(elements.GetTextElement(), font).Width;
+                if (lineWidth > 0 && lineWidth + elementWidth > availablePoints)
+                {
+                    var end = word.Index + elements.ElementIndex;
+                    target.AddText(text[start..end]);
+                    target.AddLineBreak();
+                    start = end;
+                    lineWidth = 0;
+                }
+                lineWidth += elementWidth;
+            }
+        }
+        if (start < text.Length)
+            target.AddText(text[start..]);
+    }
+
+    private sealed class LazyMeasure : IDisposable
+    {
+        private XGraphics? graphics;
+
+        public XGraphics Graphics => graphics ??=
+            XGraphics.CreateMeasureContext(new XSize(1, 1), XGraphicsUnit.Point, XPageDirection.Downwards);
+
+        public void Dispose() => graphics?.Dispose();
     }
 
     private static void AddImage(Paragraph paragraph, Run run, double width)
@@ -331,7 +393,7 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
             pixelWidth = requestedWidth > 0 ? Math.Min(pixelWidth, widthFromHeight) : widthFromHeight;
         }
         image.Width = Unit.FromMillimeter(Math.Min(width,
-            Math.Min(pixelWidth * 25.4 / 96, 250.0 * info.Width / info.Height)));
+            Math.Min(pixelWidth * MillimetersPerPixel, 250.0 * info.Width / info.Height)));
         image.LockAspectRatio = true;
     }
 

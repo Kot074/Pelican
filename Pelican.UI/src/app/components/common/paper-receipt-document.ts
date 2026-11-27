@@ -553,7 +553,19 @@ class PaperReceiptCellSpan extends PaperReceiptCellAttribute {
 Quill.register(new PaperReceiptCellSpan('tableColSpan', 'data-table-col-span', {scope: Parchment.Scope.BLOCK}));
 Quill.register(new PaperReceiptCellSpan('tableRowSpan', 'data-table-row-span', {scope: Parchment.Scope.BLOCK}));
 
-function displayTableSpans(rows: HTMLTableCellElement[][], automaticWidth: string): void {
+export function setPaperReceiptPdfWidth(editor: Quill, layout?: 'certificate' | 'receipt'): void {
+  const host = editor.container;
+  if (!layout) {
+    delete host.dataset['pdfContentWidth'];
+    host.style.removeProperty('--receipt-pdf-width');
+    return;
+  }
+  const millimeters = layout === 'certificate' ? 180 : 178;
+  host.dataset['pdfContentWidth'] = String(millimeters);
+  host.style.setProperty('--receipt-pdf-width', `${millimeters}mm`);
+}
+
+function displayTableSpans(rows: HTMLTableCellElement[][], automaticWidth: string, pdfWidths?: string[]): void {
   const covered = new Set<HTMLTableCellElement>();
   rows.forEach((row, rowIndex) => row.forEach((cell, columnIndex) => {
     let columns = Number(cell.dataset['tableColSpan']) || 1;
@@ -582,8 +594,13 @@ function displayTableSpans(rows: HTMLTableCellElement[][], automaticWidth: strin
       }
     }
     const widths = columns > 1 && !hidden
-      ? rows[0].slice(columnIndex, columnIndex + columns).map(other => other.getAttribute(columnWidthAttribute) || automaticWidth)
+      ? pdfWidths?.slice(columnIndex, columnIndex + columns) ??
+        rows[0].slice(columnIndex, columnIndex + columns).map(other => other.getAttribute(columnWidthAttribute) || automaticWidth)
       : [];
+    const columnWidth = pdfWidths?.[columnIndex] ?? '';
+    if (cell.style.getPropertyValue('--receipt-pdf-cell-width') !== columnWidth) {
+      cell.style.setProperty('--receipt-pdf-cell-width', columnWidth);
+    }
     const width = widths.length && widths.every(Boolean) ? `calc(${widths.join(' + ')})` : '';
     if (cell.style.getPropertyValue('--receipt-merged-width') !== width) {
       cell.style.setProperty('--receipt-merged-width', width);
@@ -608,14 +625,32 @@ class PaperReceiptTable extends TableContainer {
 
     // Fixed table layout keeps automatic columns at their original share of the editor.
     const automaticWidth = explicitWidth ? `calc(100cqi / ${columns.length})` : '';
-    displayTableSpans(rows, automaticWidth);
+    const millimeters = Number(table.closest<HTMLElement>('[data-pdf-content-width]')?.dataset['pdfContentWidth']);
+    const pageWidth = millimeters * 96 / 25.4;
+    const pdfWidths = pageWidth > 0 && columns.length > 0
+      ? columns.map((_, index) => {
+          const width = rows.map(row => row[index]?.getAttribute(columnWidthAttribute)).find(Boolean);
+          return width ? Number.parseFloat(width) : 0;
+        })
+      : undefined;
+    let pdfTableWidth: number | undefined;
+    if (pdfWidths) {
+      const specified = pdfWidths.reduce((total, width) => total + width, 0);
+      const automatic = pdfWidths.filter(width => !width).length;
+      const fallback = automatic ? Math.max((pageWidth - specified) / automatic, pageWidth / pdfWidths.length) : 0;
+      const requested = specified + automatic * fallback;
+      pdfTableWidth = Math.min(pageWidth, requested);
+      const scale = pdfTableWidth / requested;
+      pdfWidths.forEach((width, index) => { pdfWidths[index] = (width || fallback) * scale; });
+    }
+    displayTableSpans(rows, automaticWidth, pdfWidths?.map(width => `${width}px`));
     for (const [index, row] of Array.from(table.rows).entries()) {
       const cells = rows[index];
       const height = cells.some(cell => cell.hidden || cell.rowSpan > 1)
         ? cells.find(cell => cell.dataset['rowHeight'])?.dataset['rowHeight'] ?? '' : '';
       if (row.style.height !== height) row.style.height = height;
     }
-    const tableWidth = explicitWidth
+    const tableWidth = pdfTableWidth !== undefined ? `${pdfTableWidth}px` : explicitWidth
       ? `calc(${explicitWidth}px + 100cqi * ${automaticColumns} / ${columns.length})` : '';
     for (const [property, value] of [
       ['--receipt-auto-column-width', automaticWidth],
