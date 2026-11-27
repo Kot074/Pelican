@@ -21,14 +21,12 @@ import {
 } from '../common/paper-receipt-document';
 import {TemplateFieldPicker} from './template-field-picker/template-field-picker';
 import {readTemplateClipboard, writeTemplateClipboard, type TemplateClipboard} from './templates-clipboard';
-
 import {ToastService} from '../../services/toast.service';
 
 const tableActions = {
   addRow: 'insertRowBelow', addColumn: 'insertColumnRight',
   deleteRow: 'deleteRow', deleteColumn: 'deleteColumn', deleteTable: 'deleteTable',
 } as const;
-import {ToastService} from '../../services/toast.service';
 
 interface ImageSize { width: number; height: number; }
 type ToolbarTab = 'main' | 'table' | 'image';
