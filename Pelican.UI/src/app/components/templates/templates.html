@@ -30,28 +30,13 @@
   <div id="receipt-tab-panel" [attr.role]="hasTabs() ? 'tabpanel' : null"
        [attr.aria-labelledby]="hasTabs() ? 'receipt-tab-' + activeTab() : null">
   <div class="templates__toolbar" role="group" aria-label="Форматирование текста" [hidden]="!ready()">
-    <div #colorPicker class="templates__color-picker" (mousedown)="$event.preventDefault()">
-      <button #colorTrigger type="button" class="templates__insert templates__color-trigger" aria-label="Цвет текста"
-              title="Цвет текста" aria-controls="receipt-color-palette" [attr.aria-expanded]="colorPaletteOpen()"
-              [disabled]="busy()" (click)="colorPaletteOpen.set(!colorPaletteOpen())">
-        <span aria-hidden="true" [style.text-decoration-color]="selectedColor()">A</span>
-      </button>
-      <div id="receipt-color-palette" class="templates__palette" role="group" aria-label="Цвета текста"
-           [hidden]="!colorPaletteOpen()">
-        @for (color of textColors; track color.value) {
-          <button type="button" class="templates__swatch" [title]="color.label" [attr.aria-label]="color.label"
-                  [attr.aria-pressed]="selectedColor() === color.value" [style.background-color]="color.value"
-                  [disabled]="busy()" (click)="chooseTextColor(color.value)"></button>
-        }
-      </div>
-    </div>
     <div class="templates__typography">
-      <select #fontSelect class="templates__insert" aria-label="Шрифт" [disabled]="busy()"
+      <select #fontSelect class="templates__insert templates__font-select" aria-label="Шрифт" [disabled]="busy()"
               (change)="formatTypography('font', fontSelect.value)">
         @if (selectedFont() === null) {
           <option value="" disabled selected>Разные шрифты</option>
         }
-        <option value="times" [selected]="selectedFont() === '' || selectedFont() === 'times'">Times New Roman (по умолчанию)</option>
+        <option value="times" [selected]="selectedFont() === '' || selectedFont() === 'times'">Times New Roman</option>
         @for (font of fonts; track font.value) {
           <option [value]="font.value" [selected]="selectedFont() === font.value">{{ font.label }}</option>
         }
@@ -63,6 +48,21 @@
           <option [value]="size" [selected]="selectedFontSize() === size">{{ size.slice(0, -2) }} pt</option>
         }
       </select>
+      <div #colorPicker class="templates__color-picker" (mousedown)="$event.preventDefault()">
+        <button #colorTrigger type="button" class="templates__insert templates__color-trigger" aria-label="Цвет текста"
+                title="Цвет текста" aria-controls="receipt-color-palette" [attr.aria-expanded]="colorPaletteOpen()"
+                [disabled]="busy()" (click)="colorPaletteOpen.set(!colorPaletteOpen())">
+          <span aria-hidden="true" [style.text-decoration-color]="selectedColor()">A</span>
+        </button>
+        <div id="receipt-color-palette" class="templates__palette" role="group" aria-label="Цвета текста"
+             [hidden]="!colorPaletteOpen()">
+          @for (color of textColors; track color.value) {
+            <button type="button" class="templates__swatch" [title]="color.label" [attr.aria-label]="color.label"
+                    [attr.aria-pressed]="selectedColor() === color.value" [style.background-color]="color.value"
+                    [disabled]="busy()" (click)="chooseTextColor(color.value)"></button>
+          }
+        </div>
+      </div>
     </div>
     <div #receiptToolbar class="templates__format-actions">
       <span class="ql-formats" role="group" aria-label="Начертание текста" (pointerdown)="keepFormattingSelection($event)">

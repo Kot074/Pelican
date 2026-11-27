@@ -38,7 +38,7 @@
   padding: var(--receipt-pdf-margins);
   overflow: visible;
   scrollbar-gutter: auto;
-  background: linear-gradient(#fff, #fff) content-box, #f0f3f6;
+  background: #fff;
   box-shadow: 0 1px 5px rgb(30 44 56 / 22%);
   overflow-wrap: anywhere;
   font-family: 'Times New Roman', Times, serif;
@@ -49,6 +49,7 @@
 .templates__page-tools {
   background: #edf1f5;
 }
+.templates__font-select { inline-size: 9.5rem; }
 .templates__page-tools {
   display: flex;
   flex-wrap: wrap;
