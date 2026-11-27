@@ -1011,9 +1011,23 @@ export class Templates {
     if (!editor || this.busy() || this.cellSelection || !(event.target instanceof Element)) return;
     const embed = event.target.closest('img, .paper-receipt__field, .paper-receipt__page-break');
     const blot = embed && Quill.find(embed);
+    if (!(blot instanceof PaperField && blot.contentNode.contains(event.target))
+      && this.normalizeFieldCaret(editor)) return;
     if (!(blot instanceof PaperReceiptImage) && !(blot instanceof PaperField) && !(blot instanceof PaperReceiptPageBreak)) return;
 
     editor.setSelection(editor.getIndex(blot), 1, Quill.sources.SILENT);
+  }
+
+  private normalizeFieldCaret(editor: Quill): boolean {
+    const range = editor.selection.getNativeRange();
+    if (!range?.native.collapsed) return false;
+    const {node, offset} = range.start;
+    const field = node.parentElement && Quill.find(node.parentElement);
+    if (!(field instanceof PaperField) || node !== field.rightGuard) return false;
+
+    // Quill interprets a zero offset inside an embed as its leading edge.
+    if (offset === 0) editor.selection.setNativeRange(field.rightGuard, field.rightGuard.length);
+    return true;
   }
 
   protected openImageSizeOnDoubleClick(event: MouseEvent, dialog: HTMLDialogElement,
@@ -1289,12 +1303,16 @@ export class Templates {
     });
     editor.selectedTableCells = () => this.cellSelection?.cells;
     editor.root.addEventListener('beforeinput', event => {
+      if (!event.isComposing) this.normalizeFieldCaret(editor);
       if (!event.cancelable || event.isComposing || event.defaultPrevented
         || (event.inputType !== 'insertParagraph' && event.inputType !== 'insertLineBreak')) return;
       const range = editor.getSelection();
       if (range && this.insertCellLineBreak(editor, range)) event.preventDefault();
     });
-    editor.root.addEventListener('keydown', event => this.cellSelectionKeydown(editor, event), {capture: true});
+    editor.root.addEventListener('keydown', event => {
+      if (!event.isComposing) this.normalizeFieldCaret(editor);
+      this.cellSelectionKeydown(editor, event);
+    }, {capture: true});
     editor.on('editor-change', (event, value, _previous, source) => {
       if (event === 'text-change') updatePaperReceiptListMarkers(editor.root);
       if (event === 'text-change' && !this.formattingCellSelection) this.clearCellSelection();

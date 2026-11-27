@@ -1254,6 +1254,49 @@ describe('Administration navigation', () => {
     }
   });
 
+  it.each(['typing', 'Enter'])('keeps the caret after a dynamic field when using %s', async action => {
+    const harness = await RouterTestingHarness.create('/templates');
+    const page = harness.routeNativeElement!.querySelector('.content')!;
+    const receipt = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-title"]')!;
+    receipt.showModal = vi.fn(() => { receipt.open = true; });
+    page.querySelector<HTMLButtonElement>('.page-actions__button')!.click();
+    TestBed.inject(HttpTestingController).expectOne({method: 'GET', url: templateUrl}).flush({operations: [
+      {insert: {paperField: 'title'}}, {insert: 'текст\n'},
+    ]});
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+
+    const host = receipt.querySelector('.templates__editor')!;
+    const editor = Quill.find(host) as Quill;
+    vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
+    const field = editor.root.querySelector<HTMLElement>('.paper-receipt__field')!;
+    const guard = field.lastChild as Text;
+    const selection = document.getSelection()!;
+    editor.root.focus();
+    selection.collapse(guard, 0);
+    field.click();
+    expect(editor.getSelection()).toMatchObject({index: 1, length: 0});
+
+    // Simulate the browser exposing the same boundary again before the edit.
+    selection.collapse(guard, 0);
+    if (action === 'Enter') {
+      editor.root.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+    } else {
+      editor.root.dispatchEvent(new InputEvent('beforeinput', {
+        inputType: 'insertText', data: 'А', bubbles: true, cancelable: true,
+      }));
+      const offset = selection.anchorOffset;
+      guard.insertData(offset, 'А');
+      selection.collapse(guard, offset + 1);
+      editor.update();
+    }
+
+    expect(editor.getContents().ops).toEqual([
+      {insert: {paperField: 'title'}}, {insert: action === 'Enter' ? '\nтекст\n' : 'Атекст\n'},
+    ]);
+    expect(editor.getSelection()).toMatchObject({index: 2, length: 0});
+  });
+
   it('formats text and dynamic fields and saves both image dimensions', async () => {
     const harness = await RouterTestingHarness.create('/templates');
     const page = harness.routeNativeElement!.querySelector('.content')!;
