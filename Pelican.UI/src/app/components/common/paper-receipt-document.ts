@@ -230,7 +230,7 @@ for (const [name, [attribute, values]] of Object.entries(paperReceiptMarkerForma
   }));
 }
 
-export function updatePaperReceiptListMarkers(root: HTMLElement): void {
+export function updatePaperReceiptListMarkers(root: HTMLElement, interactive = false): void {
   let parent = 0;
   let child = 0;
   for (const line of root.querySelectorAll<HTMLElement>(':scope > :not(ol), :scope > ol > li')) {
@@ -239,6 +239,12 @@ export function updatePaperReceiptListMarkers(root: HTMLElement): void {
       parent = child = 0;
       marker?.removeAttribute('data-list-marker');
       if (marker?.style.fontSize) marker.style.removeProperty('font-size');
+      if (interactive && marker?.hasAttribute('tabindex')) {
+        marker.removeAttribute('tabindex');
+        marker.removeAttribute('role');
+        marker.removeAttribute('aria-label');
+        marker.removeAttribute('aria-pressed');
+      }
       continue;
     }
     const explicit = Number(line.dataset['listNumber']);
@@ -254,6 +260,15 @@ export function updatePaperReceiptListMarkers(root: HTMLElement): void {
     }
     if (marker) {
       if (marker.dataset['listMarker'] !== label) marker.dataset['listMarker'] = label;
+      if (interactive) {
+        if (!marker.hasAttribute('tabindex')) {
+          marker.tabIndex = 0;
+          marker.setAttribute('role', 'button');
+          marker.setAttribute('aria-pressed', 'false');
+        }
+        const accessibleLabel = `Номер пункта ${label}`;
+        if (marker.getAttribute('aria-label') !== accessibleLabel) marker.setAttribute('aria-label', accessibleLabel);
+      }
       const size = line.dataset['listMarkerSize'] ?? '';
       const fontSize = paperReceiptFontSizes.includes(size) ? size : '';
       if (marker.style.fontSize !== fontSize) marker.style.fontSize = fontSize;
@@ -405,9 +420,13 @@ const cellParagraphFormatSuffix = {
 
 const cellTextToggles = ['bold', 'italic', 'underline'] as const;
 const cellTextFormats: readonly string[] = [...cellTextToggles, 'font', 'size', 'color'];
+const listMarkerTypography: Record<string, string> = {
+  bold: 'listMarkerBold', italic: 'listMarkerItalic', font: 'listMarkerFont', size: 'listMarkerSize',
+};
 
 export class PaperReceiptEditor extends Quill {
   selectedTableCells?: () => readonly TableCell[] | undefined;
+  selectedListMarkerIndex?: () => number | undefined;
 
   getSelectedCellText() {
     return this.selectedTableCells?.()?.filter(cell => !cell.domNode.hidden).flatMap(cell => {
@@ -427,6 +446,13 @@ export class PaperReceiptEditor extends Quill {
     if (!range) return {};
 
     const formats = super.getFormat(range);
+    if (this.hasListMarkerSelection(range)) {
+      for (const name of cellTextFormats) delete formats[name];
+      for (const [name, attribute] of Object.entries(listMarkerTypography)) {
+        if (formats[attribute]) formats[name] = name === 'bold' || name === 'italic' ? true : formats[attribute];
+      }
+      return formats;
+    }
     const text = this.getSelectedCellText();
     if (text) {
       for (const name of cellTextToggles) {
@@ -455,6 +481,13 @@ export class PaperReceiptEditor extends Quill {
 
   override format(name: string, value: unknown, source?: Parameters<Quill['format']>[2]): Delta {
     if (cellTextFormats.includes(name)) {
+      const markerIndex = this.selectedListMarkerIndex?.();
+      if (markerIndex !== undefined) {
+        const attribute = listMarkerTypography[name];
+        if (!attribute) return new Delta();
+        const markerValue = value && (name === 'bold' || name === 'italic') ? '1' : value;
+        return this.formatLine(markerIndex, 1, attribute, markerValue, source);
+      }
       const text = this.getSelectedCellText();
       if (text) {
         const change = new Delta();
@@ -487,6 +520,10 @@ export class PaperReceiptEditor extends Quill {
     const applied = this.updateContents(change, source);
     this.setSelection(range, Quill.sources.SILENT);
     return applied;
+  }
+
+  private hasListMarkerSelection(range: Range): boolean {
+    return range.length === 0 && range.index === this.selectedListMarkerIndex?.();
   }
 
   private selectedParagraphs(range: Range) {

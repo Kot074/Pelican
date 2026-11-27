@@ -4,7 +4,7 @@ Template authors need to control the typography of ordered list numbers independ
 
 ## What Changes
 
-- Add controls for marker weight, italics, font family, and font size for the current ordered list item.
+- Select the ordered list number directly and use the existing formatting toolbar for its weight, italics, font family, and font size.
 - Persist and render marker typography in the editor, previews, formatted email, and PDF.
 
 ## Capabilities

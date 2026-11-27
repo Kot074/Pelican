@@ -1167,15 +1167,12 @@ describe('Administration navigation', () => {
     expect(editor.root.querySelector('ol')).toBeNull();
   });
 
-  it('formats only an ordered list number and restores its controls after saving', async () => {
+  it('selects a list number directly and formats it with the standard toolbar', async () => {
     const harness = await RouterTestingHarness.create('/templates');
     const page = harness.routeNativeElement!.querySelector('.content')!;
     const receipt = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="receipt-title"]')!;
-    const dialog = page.querySelector<HTMLDialogElement>('dialog[aria-labelledby="template-list-marker-title"]')!;
-    for (const modal of [receipt, dialog]) {
-      modal.showModal = vi.fn(() => { modal.open = true; });
-      modal.close = vi.fn(() => { modal.open = false; });
-    }
+    receipt.showModal = vi.fn(() => { receipt.open = true; });
+    receipt.close = vi.fn(() => { receipt.open = false; });
     const open = page.querySelector<HTMLButtonElement>('.page-actions__button')!;
     const http = TestBed.inject(HttpTestingController);
     open.click();
@@ -1187,23 +1184,26 @@ describe('Administration navigation', () => {
     harness.detectChanges();
     const editor = Quill.find(receipt.querySelector('.templates__editor')!) as Quill;
     vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
-    const trigger = Array.from(receipt.querySelectorAll('button')).find(button => button.textContent === 'Формат номера')!;
-    const form = dialog.querySelector('form')!;
-    const bold = form.querySelector<HTMLInputElement>('[name="bold"]')!;
-    const italic = form.querySelector<HTMLInputElement>('[name="italic"]')!;
-    const font = form.querySelector<HTMLSelectElement>('[name="font"]')!;
-    const size = form.querySelector<HTMLSelectElement>('[name="size"]')!;
+    const bold = receipt.querySelector<HTMLButtonElement>('.ql-bold')!;
+    const italic = receipt.querySelector<HTMLButtonElement>('.ql-italic')!;
+    const font = receipt.querySelector<HTMLSelectElement>('select[aria-label="Шрифт"]')!;
+    const size = receipt.querySelector<HTMLSelectElement>('select[aria-label="Кегль в пунктах"]')!;
+    const marker = () => editor.root.querySelector<HTMLElement>('[data-list-marker="7"]')!;
     const selectFirst = () => {
-      editor.setSelection(0, 0, Quill.sources.SILENT);
+      marker().click();
       harness.detectChanges();
-      trigger.click();
-      expect(dialog.open).toBe(true);
+      expect(marker().getAttribute('aria-pressed')).toBe('true');
+    };
+    const choose = (select: HTMLSelectElement, value: string) => {
+      select.focus();
+      select.value = value;
+      select.dispatchEvent(new Event('change'));
     };
     selectFirst();
-    bold.checked = italic.checked = true;
-    font.value = 'georgia';
-    size.value = '24pt';
-    form.dispatchEvent(new Event('submit', {cancelable: true}));
+    bold.click();
+    italic.click();
+    choose(font, 'georgia');
+    choose(size, '24pt');
 
     const expected = [
       {insert: 'First'}, {insert: '\n', attributes: {
@@ -1225,16 +1225,23 @@ describe('Administration navigation', () => {
     open.click();
     http.expectOne({method: 'GET', url: templateUrl}).flush(save.request.body);
     await harness.fixture.whenStable();
-    selectFirst();
-    expect(bold.checked && italic.checked).toBe(true);
+    expect(marker().getAttribute('aria-pressed')).toBe('false');
+    marker().focus();
+    marker().dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true, cancelable: true}));
+    harness.detectChanges();
+    expect(marker().getAttribute('aria-pressed')).toBe('true');
+    expect(bold.getAttribute('aria-pressed')).toBe('true');
+    expect(italic.getAttribute('aria-pressed')).toBe('true');
     expect(font.value).toBe('georgia');
     expect(size.value).toBe('24pt');
-    bold.checked = italic.checked = false;
-    font.value = size.value = '';
-    form.dispatchEvent(new Event('submit', {cancelable: true}));
-    expect(editor.getContents(5, 1).ops).toEqual([
-      {insert: '\n', attributes: {list: 'ordered', listNumber: '7'}},
-    ]);
+    bold.click();
+    expect(editor.getContents(5, 1).ops[0].attributes?.['listMarkerBold']).toBeUndefined();
+    const line = marker().parentElement!;
+    line.dispatchEvent(new PointerEvent('pointerdown', {bubbles: true, button: 0, isPrimary: true}));
+    expect(marker().getAttribute('aria-pressed')).toBe('false');
+    editor.setSelection(0, 5, Quill.sources.SILENT);
+    bold.click();
+    expect(editor.getContents(0, 5).ops).toEqual([{insert: 'First', attributes: {bold: true}}]);
   });
 
   it.each([

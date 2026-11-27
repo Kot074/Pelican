@@ -172,6 +172,7 @@
 
 [data-list-marker-bold="1"] > .ql-ui[data-list-marker] { font-weight: bold; }
 [data-list-marker-italic="1"] > .ql-ui[data-list-marker] { font-style: italic; }
+.ql-editor li[data-list="ordered"][data-list-marker-size] > .ql-ui[data-list-marker] { position: static; }
 .ql-editor li[data-list="ordered"][data-list-marker-size] > .ql-ui[data-list-marker]::before {
   margin-left: 0;
   min-width: 0;

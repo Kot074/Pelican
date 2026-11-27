@@ -1,7 +1,7 @@
 ## 1. Template editor
 
-- [x] 1.1 Add and persist independent marker typography.
-- [x] 1.2 Cover editing and reloading marker formatting with unit tests.
+- [x] 1.1 Select the number in the editor and format it through the existing toolbar.
+- [x] 1.2 Cover direct selection, toolbar formatting, and reloading with unit tests.
 
 ## 2. Rendering
 

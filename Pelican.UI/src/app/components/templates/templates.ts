@@ -119,7 +119,7 @@ export class Templates {
   protected readonly inTable = signal(false);
   protected readonly orderedListSelected = signal(false);
   protected readonly listMarkerSelected = signal(false);
-  private listMarkerRange?: Range;
+  private selectedListMarker?: HTMLElement;
   protected readonly editorMenuContext = signal<EditorMenuContext | null>(null);
   protected readonly tableSizing = signal<{dimension: TableDimension; range: Range} | null>(null);
   protected readonly maxTableDimension = paperReceiptTableDimensionLimit;
@@ -274,6 +274,7 @@ export class Templates {
   }
 
   private loadDraft(editor: Quill, draft: TemplateDraft): void {
+    this.clearListMarkerSelection();
     editor.history.clear();
     const document = this.activeTab() === 'document';
     setPaperReceiptPdfWidth(editor, document ? this.pageMargins() : undefined);
@@ -281,7 +282,6 @@ export class Templates {
     this.schedulePagination?.();
     draft.baseline ??= editor.getContents();
     editor.setSelection(null, Quill.sources.SILENT);
-    this.listMarkerSelected.set(false);
     editor.root.scrollTop = 0;
     editor.container.scrollTop = 0;
     editor.container.scrollLeft = 0;
@@ -316,6 +316,7 @@ export class Templates {
   }
 
   private resetEditorControls(): void {
+    this.clearListMarkerSelection();
     this.fieldPicker()?.close();
     this.hasVisibilitySelection.set(false);
     this.clearCellSelection();
@@ -696,6 +697,11 @@ export class Templates {
       }
       return;
     }
+    if (this.listMarkerAt(event.target)) {
+      event.preventDefault();
+      return;
+    }
+    this.clearListMarkerSelection();
     this.clearCellSelection();
     const anchor = event.pointerType === 'touch' ? undefined : this.cellAtPointer(event);
     this.selectionPointer = {id: event.pointerId, anchor, focus: anchor};
@@ -1014,7 +1020,13 @@ export class Templates {
 
   protected selectEmbed(event: MouseEvent): void {
     const editor = this.editor;
-    if (!editor || this.busy() || this.cellSelection || !(event.target instanceof Element)) return;
+    if (!editor || this.busy() || !(event.target instanceof Element)) return;
+    const marker = this.listMarkerAt(event.target);
+    if (marker) {
+      this.selectListMarker(editor, marker);
+      return;
+    }
+    if (this.cellSelection) return;
     const embed = event.target.closest('img, .paper-receipt__field, .paper-receipt__page-break');
     const blot = embed && Quill.find(embed);
     if (!(blot instanceof PaperField && blot.contentNode.contains(event.target))
@@ -1022,6 +1034,46 @@ export class Templates {
     if (!(blot instanceof PaperReceiptImage) && !(blot instanceof PaperField) && !(blot instanceof PaperReceiptPageBreak)) return;
 
     editor.setSelection(editor.getIndex(blot), 1, Quill.sources.SILENT);
+  }
+
+  private listMarkerAt(target: EventTarget | null): HTMLElement | null {
+    return target instanceof Element ? target.closest('.ql-ui[data-list-marker][tabindex]') : null;
+  }
+
+  private listMarkerIndex(editor: Quill, marker?: HTMLElement): number | undefined {
+    const line = marker?.parentElement;
+    if (!line || !editor.root.contains(line) || line.dataset['list'] !== 'ordered') return;
+    const blot = Quill.find(line);
+    return blot && !(blot instanceof Quill) ? editor.getIndex(blot) : undefined;
+  }
+
+  private selectListMarker(editor: Quill, marker: HTMLElement): void {
+    const index = this.listMarkerIndex(editor, marker);
+    if (index === undefined || this.busy()) return;
+    this.clearListMarkerSelection();
+    this.clearCellSelection();
+    this.selectedListMarker = marker;
+    this.listMarkerSelected.set(true);
+    marker.setAttribute('aria-pressed', 'true');
+    const range = {index, length: 0};
+    editor.setSelection(range, Quill.sources.SILENT);
+    this.updateSelection(editor, range);
+    (editor.getModule('toolbar') as Toolbar).update(range);
+  }
+
+  protected clearListMarkerSelection(): void {
+    if (!this.selectedListMarker) return;
+    if (this.selectedListMarker.hasAttribute('aria-pressed')) {
+      this.selectedListMarker.setAttribute('aria-pressed', 'false');
+    }
+    this.selectedListMarker = undefined;
+    this.listMarkerSelected.set(false);
+    const editor = this.editor;
+    const range = editor?.selection.lastRange;
+    if (editor && range) {
+      this.updateTypography(editor, range);
+      (editor.getModule('toolbar') as Toolbar).update(range);
+    }
   }
 
   private normalizeFieldCaret(editor: Quill): boolean {
@@ -1146,9 +1198,6 @@ export class Templates {
   private updateSelection(editor: Quill, range: Range): void {
     const cell = (editor.getModule('table') as Table).getTable(range)[2];
     this.orderedListSelected.set(!cell && editor.getFormat(range)['list'] === 'ordered');
-    const lines = editor.getLines(range.index, Math.max(1, range.length));
-    this.listMarkerSelected.set(lines.length === 1 && lines[0].statics.blotName === 'list'
-      && lines[0].formats()['list'] === 'ordered');
     const formats = cell?.formats();
     const previousContext = this.imageSelected() ? 'image' : this.inTable() ? 'table' : 'main';
     this.inTable.set(Boolean(cell));
@@ -1316,7 +1365,9 @@ export class Templates {
       placeholder: 'Введите текст шаблона',
     });
     editor.selectedTableCells = () => this.cellSelection?.cells;
+    editor.selectedListMarkerIndex = () => this.listMarkerIndex(editor, this.selectedListMarker);
     editor.root.addEventListener('beforeinput', event => {
+      this.clearListMarkerSelection();
       if (!event.isComposing) this.normalizeFieldCaret(editor);
       if (!event.cancelable || event.isComposing || event.defaultPrevented) return;
       const deletesContent = event.inputType === 'deleteContentBackward' || event.inputType === 'deleteContentForward';
@@ -1327,14 +1378,30 @@ export class Templates {
         : this.insertCellLineBreak(editor, range))) event.preventDefault();
     });
     editor.root.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && this.listMarkerSelected()) {
+        event.preventDefault();
+        this.clearListMarkerSelection();
+        return;
+      }
+      const marker = this.listMarkerAt(event.target);
+      if (marker && (event.key === 'Enter' || event.key === ' ')) {
+        event.preventDefault();
+        this.selectListMarker(editor, marker);
+        return;
+      }
+      if (!event.ctrlKey && !event.metaKey && event.key !== 'Tab') this.clearListMarkerSelection();
       if (!event.isComposing) this.normalizeFieldCaret(editor);
       this.cellSelectionKeydown(editor, event);
     }, {capture: true});
     editor.on('editor-change', (event, value, _previous, source) => {
-      if (event === 'text-change') updatePaperReceiptListMarkers(editor.root);
+      if (event === 'text-change') {
+        updatePaperReceiptListMarkers(editor.root, true);
+        if (editor.selectedListMarkerIndex?.() === undefined) this.clearListMarkerSelection();
+      }
       if (event === 'text-change' && !this.formattingCellSelection) this.clearCellSelection();
-      if (event === 'selection-change' && value && 'index' in value && !this.updatePointerCells()) {
-        this.updateCellSelection(editor, value);
+      if (event === 'selection-change' && value && 'index' in value) {
+        if (value.length || value.index !== editor.selectedListMarkerIndex?.()) this.clearListMarkerSelection();
+        if (!this.updatePointerCells()) this.updateCellSelection(editor, value);
       }
       const range = event === 'selection-change' && value && 'index' in value ? value
         : event === 'text-change' && source === Quill.sources.USER ? editor.selection.lastRange : null;
@@ -1356,38 +1423,6 @@ export class Templates {
   private pasteListNumber(delta: Delta, number: string | null): Delta {
     if (!number || !paperReceiptListNumber.test(number) || delta.length() === 0) return delta;
     return delta.compose(new Delta().retain(delta.length() - 1).retain(1, {list: 'ordered', listNumber: number}));
-  }
-
-  protected openListMarkerFormat(dialog: HTMLDialogElement, form: HTMLFormElement): void {
-    const editor = this.editor;
-    const range = editor?.getSelection(true);
-    if (!editor || !range || !this.listMarkerSelected() || this.busy() || dialog.open) return;
-    const [line] = editor.getLine(range.index);
-    if (!line || line.statics.blotName !== 'list') return;
-    const formats = line.formats();
-    if (formats['list'] !== 'ordered') return;
-
-    this.listMarkerRange = range;
-    (form.elements.namedItem('bold') as HTMLInputElement).checked = formats['listMarkerBold'] === '1';
-    (form.elements.namedItem('italic') as HTMLInputElement).checked = formats['listMarkerItalic'] === '1';
-    (form.elements.namedItem('font') as HTMLSelectElement).value = formats['listMarkerFont'] ?? '';
-    (form.elements.namedItem('size') as HTMLSelectElement).value = formats['listMarkerSize'] ?? '';
-    dialog.showModal();
-  }
-
-  protected applyListMarkerFormat(dialog: HTMLDialogElement, form: HTMLFormElement): void {
-    const editor = this.editor;
-    const range = this.listMarkerRange;
-    if (!editor || !range || !dialog.open || this.busy()) return;
-    const values = new FormData(form);
-    dialog.close();
-    editor.formatLine(range.index, 1, {
-      listMarkerBold: values.has('bold') ? '1' : false,
-      listMarkerItalic: values.has('italic') ? '1' : false,
-      listMarkerFont: values.get('font') || false,
-      listMarkerSize: values.get('size') || false,
-    }, Quill.sources.USER);
-    editor.setSelection(range, Quill.sources.SILENT);
   }
 
   protected changeListLevel(nested: boolean): void {
