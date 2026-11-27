@@ -173,6 +173,20 @@
       }
     </fieldset>
   }
+  @if (ready() && activeTab() === 'document') {
+    <div class="templates__page-tools" role="group" aria-label="Поля страницы в миллиметрах">
+      <span>Поля, мм</span>
+      @for (side of pageSides; track side.key) {
+        <label>{{ side.label }}
+          <input #margin type="number" min="5" max="70" step="1" required
+                 [value]="pageMargins()[side.key]" [disabled]="busy()" (change)="changePageMargin(side.key, margin)">
+        </label>
+      }
+      <button class="templates__insert" type="button" [disabled]="busy()" (click)="toggleWholePage()">
+        {{ pageZoom() === 1 ? 'Лист целиком' : 'Масштаб 100%' }}
+      </button>
+    </div>
+  }
   <div #receiptEditor class="templates__editor" [hidden]="!ready()" (click)="selectEmbed($event)"
        (pointerdown)="beginPointerSelection($event)" (pointermove)="trackPointerSelection($event)"
        (pointerleave)="trackPointerSelection($event)" (keyup)="cellSelectionKeyup($event)"

@@ -26,6 +26,10 @@ it('saves Word colors and supported images while omitting unsupported clipboard 
 
   const editor = Quill.find(host.querySelector('.templates__editor')!) as Quill;
   expect(editor.container.style.getPropertyValue('--receipt-pdf-width')).toBe('178mm');
+  const margin = host.querySelector<HTMLInputElement>('.templates__page-tools label:last-of-type input')!;
+  margin.value = '25';
+  margin.dispatchEvent(new Event('change'));
+  expect(editor.container.style.getPropertyValue('--receipt-pdf-width')).toBe('169mm');
   editor.setContents([
     {insert: 'A'},
     {insert: '\n', attributes: {table: 'row-1', tableColumnWidth: '700px'}},
@@ -36,7 +40,7 @@ it('saves Word colors and supported images while omitting unsupported clipboard 
   const widths = cells.map(cell => Number.parseFloat(cell.style.getPropertyValue('--receipt-pdf-cell-width')));
   expect(widths).toHaveLength(2);
   expect(widths[0]).toBeCloseTo(widths[1] * 2);
-  expect(widths[0] + widths[1]).toBeCloseTo(178 * 96 / 25.4);
+  expect(widths[0] + widths[1]).toBeCloseTo(169 * 96 / 25.4);
   vi.spyOn(editor, 'scrollSelectionIntoView').mockImplementation(() => {});
   editor.setText('7.');
   editor.formatText(0, 2, 'bold', true);
@@ -81,6 +85,7 @@ it('saves Word colors and supported images while omitting unsupported clipboard 
 
   const request = http.expectOne({method: 'PUT', url: endpoint});
   expect(request.request.body.documentOperations).toEqual([
+    {insert: {pageMargins: {top: 16, right: 25, bottom: 16, left: 16}}},
     {insert: 'Условия договора', attributes: {bold: true, color: '#000000'}},
     {insert: ' '},
     {insert: 'Ссылка', attributes: {color: '#0000ff'}},

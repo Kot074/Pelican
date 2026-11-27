@@ -71,6 +71,11 @@ internal static class PaperReceiptContent
         foreach (var operation in operations.EnumerateArray())
         {
             var insert = operation.GetProperty("insert");
+            if (PaperPdfMargins.Read(operation) is not null)
+            {
+                rendered.Add(operation.Deserialize<JsonObject>());
+                continue;
+            }
             if (GetVisibility(operation) is { } checks && checks.Any(check => !check.Matches(fields)))
             {
                 hiddenText = true;

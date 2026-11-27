@@ -4,7 +4,7 @@ import Quill, {type Op} from 'quill';
 import {firstValueFrom} from 'rxjs';
 import {ToastService} from '../../../services/toast.service';
 import {
-  paperReceiptDocumentFormats, paperReceiptFormats, setPaperReceiptContents, setPaperReceiptPdfWidth, type PaperReceiptDocument,
+  paperPdfMargins, paperReceiptDocumentFormats, paperReceiptFormats, setPaperReceiptContents, setPaperReceiptPdfWidth, type PaperReceiptDocument,
 } from '../../common/paper-receipt-document';
 import {ToastContainer} from '../../common/toast/toast-container';
 
@@ -48,7 +48,7 @@ export class PaperReceiptPreview {
       const {operations, documentOperations = [], revision} = await firstValueFrom(this.http.get<PaperReceiptDocument>(url));
       const letter = this.letterViewer ??= this.createViewer(this.letterHost().nativeElement, paperReceiptFormats);
       const document = this.documentViewer ??= this.createViewer(this.documentHost().nativeElement, paperReceiptDocumentFormats);
-      setPaperReceiptPdfWidth(document, 'receipt');
+      setPaperReceiptPdfWidth(document, paperPdfMargins(documentOperations, false));
       setPaperReceiptContents(letter, operations);
       setPaperReceiptContents(document, documentOperations);
       letter.root.scrollTop = 0;

@@ -16,7 +16,7 @@ import {
   PaperReceiptImage, paperReceiptImageLimit, paperReceiptImageTypes, paperReceiptSizeLimit, paperReceiptTableAlignments,
   PaperReceiptEditor, PaperReceiptLineBreak, PaperReceiptPageBreak, paperReceiptCellParagraphs, paperReceiptTableBorders,
   paperReceiptTableDimensionLimit, paperReceiptVerticalAlignments, setPaperReceiptContents, setPaperReceiptPdfWidth,
-  type PaperReceiptDocument, type PaperReceiptField,
+  paperPdfMargins, isPaperPdfMargins, type PaperPdfMargins, type PaperReceiptDocument, type PaperReceiptField,
 } from '../common/paper-receipt-document';
 import {TemplateFieldPicker} from './template-field-picker/template-field-picker';
 import {readTemplateClipboard, writeTemplateClipboard, type TemplateClipboard} from './templates-clipboard';
@@ -92,6 +92,14 @@ export class Templates {
   private extendingSelectionWithShift = false;
   private drafts: Record<TemplateTab, TemplateDraft> = {letter: {operations: []}, document: {operations: []}};
   protected readonly activeTab = signal<TemplateTab>('letter');
+  protected readonly pageMargins = signal<PaperPdfMargins>(paperPdfMargins([], false));
+  protected readonly pageZoom = signal(1);
+  protected readonly pageSides = [
+    {key: 'top', label: 'Верхнее'}, {key: 'bottom', label: 'Нижнее'},
+    {key: 'left', label: 'Левое'}, {key: 'right', label: 'Правое'},
+  ] as const;
+  private savedMargins = paperPdfMargins([], false);
+  private hasSavedMargins = false;
   protected readonly busy = signal(false);
   protected readonly ready = signal(false);
   protected readonly error = signal('');
@@ -162,7 +170,12 @@ export class Templates {
     try {
       const {operations, documentOperations, fields} = await firstValueFrom(this.http.get<PaperReceiptDocument>(this.endpoint()));
       this.fields.set(fields ?? []);
-      this.drafts = {letter: {operations}, document: {operations: documentOperations ?? []}};
+      const pdf = documentOperations ?? [];
+      this.savedMargins = paperPdfMargins(pdf, kind === 'certificate');
+      this.hasSavedMargins = pdf.length > 0 && isPaperPdfMargins(pdf[0]);
+      this.pageMargins.set(this.savedMargins);
+      this.pageZoom.set(1);
+      this.drafts = {letter: {operations}, document: {operations: pdf}};
       this.loadDraft(editor, this.drafts[this.activeTab()]);
       this.ready.set(true);
     } catch {
@@ -222,9 +235,9 @@ export class Templates {
 
   private loadDraft(editor: Quill, draft: TemplateDraft): void {
     editor.history.clear();
-    setPaperReceiptPdfWidth(editor, this.activeTab() === 'document'
-      ? this.templateKind() === 'certificate' ? 'certificate' : 'receipt'
-      : undefined);
+    const document = this.activeTab() === 'document';
+    setPaperReceiptPdfWidth(editor, document ? this.pageMargins() : undefined);
+    editor.container.style.setProperty('--receipt-pdf-zoom', String(document ? this.pageZoom() : 1));
     setPaperReceiptContents(editor, draft.operations);
     draft.baseline ??= editor.getContents();
     editor.setSelection(null, Quill.sources.SILENT);
@@ -235,6 +248,31 @@ export class Templates {
     if (draft.history) editor.history.stack = draft.history;
     editor.history.currentRange = null;
     editor.history.cutoff();
+  }
+
+  protected changePageMargin(side: keyof PaperPdfMargins, input: HTMLInputElement): void {
+    const editor = this.editor;
+    if (!editor) return;
+    if (!input.validity.valid) {
+      this.error.set('Введите целое число от 5 до 70 мм.');
+      input.valueAsNumber = this.pageMargins()[side];
+      return;
+    }
+    this.error.set('');
+    this.pageMargins.update(margins => ({...margins, [side]: input.valueAsNumber}));
+    setPaperReceiptPdfWidth(editor, this.pageMargins());
+  }
+
+  protected toggleWholePage(): void {
+    const host = this.editor?.container;
+    if (!host) return;
+    const zoom = this.pageZoom() === 1
+      ? Math.min((host.clientWidth - 24) / (210 * 96 / 25.4), (host.clientHeight - 24) / (297 * 96 / 25.4), .99)
+      : 1;
+    this.pageZoom.set(Math.max(.1, zoom));
+    host.style.setProperty('--receipt-pdf-zoom', String(this.pageZoom()));
+    host.scrollTop = 0;
+    host.scrollLeft = 0;
   }
 
   private resetEditorControls(): void {
@@ -744,7 +782,8 @@ export class Templates {
 
     const current = cell.formats()[dimension] as string | undefined;
     const bounds = cell.domNode.getBoundingClientRect();
-    const size = current ? Number(current.slice(0, -2)) : dimension === 'tableColumnWidth' ? bounds.width : bounds.height;
+    const zoom = this.activeTab() === 'document' ? this.pageZoom() : 1;
+    const size = current ? Number(current.slice(0, -2)) : (dimension === 'tableColumnWidth' ? bounds.width : bounds.height) / zoom;
     this.tableSizing.set({dimension, range});
     this.changeDetector.detectChanges();
     this.tableSizeInput().nativeElement.valueAsNumber = Math.max(1, Math.min(this.maxTableDimension, Math.round(size)));
@@ -1075,7 +1114,14 @@ export class Templates {
     const {letter, document} = this.drafts;
     const payload: Partial<PaperReceiptDocument> = {};
     if (letter.changed) payload.operations = letter.operations;
-    if (document.changed) payload.documentOperations = document.operations;
+    const margins = this.pageMargins();
+    const marginsChanged = this.pageSides.some(({key}) => margins[key] !== this.savedMargins[key]);
+    if (document.changed || marginsChanged) {
+      const content = document.operations.filter(operation => !isPaperPdfMargins(operation));
+      payload.documentOperations = this.hasSavedMargins || marginsChanged
+        ? [{insert: {pageMargins: margins}}, ...content]
+        : content;
+    }
     const {operations, documentOperations} = payload;
     if (!operations && !documentOperations) {
       dialog.close();

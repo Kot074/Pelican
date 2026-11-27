@@ -320,8 +320,10 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         bool certificate = false, bool agreement = false) =>
         operations.ValueKind == JsonValueKind.Array &&
         Encoding.UTF8.GetByteCount(operations.GetRawText()) <= TemplateSizeLimit &&
-        operations.EnumerateArray().All(operation => PaperReceiptContent.IsSupportedOperation(operation, sharedKeys, certificate, agreement) ||
-            (allowPageBreaks && PaperReceiptContent.IsPageBreakOperation(operation)));
+        operations.EnumerateArray().Select((operation, index) => (operation, index)).All(item =>
+            PaperReceiptContent.IsSupportedOperation(item.operation, sharedKeys, certificate, agreement) ||
+            (allowPageBreaks && (PaperReceiptContent.IsPageBreakOperation(item.operation) ||
+                item.index == 0 && PaperPdfMargins.Read(item.operation) is not null)));
 
     private sealed record PreparedReceipt(Guid AuthorId, JsonElement Letter, JsonElement Document, string Revision);
 }

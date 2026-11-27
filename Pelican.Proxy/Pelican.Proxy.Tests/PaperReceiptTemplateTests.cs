@@ -13,6 +13,32 @@ namespace Pelican.Proxy.Tests;
 
 public sealed class PaperReceiptTemplateTests
 {
+    [Fact]
+    public async Task Saves_page_margins_with_the_document_and_applies_them_when_rendering()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<PelicanDataDbContext>().UseSqlite(connection).Options;
+        await using var database = new PelicanDataDbContext(options);
+        await database.Database.EnsureCreatedAsync();
+        var editor = Controller(database, "Admin");
+        var operations = PaperReceiptContent.ReadTemplate("""
+            [{"insert":{"pageMargins":{"top":12,"right":24,"bottom":30,"left":35}}},{"insert":"Текст\n"}]
+            """);
+        var ct = CancellationToken.None;
+        Assert.IsType<NoContentResult>(await editor.SaveAgreement(new(DocumentOperations: operations), ct));
+        Assert.IsType<BadRequestObjectResult>(await editor.SavePaymentNotification(new(Operations: operations), ct));
+        var saved = Assert.IsType<PaperReceiptTemplateDocument>(
+            Assert.IsType<OkObjectResult>(await editor.GetAgreement(ct)).Value);
+        var rendered = PaperReceiptContent.Render(saved.DocumentOperations!.Value, new Dictionary<string, string>());
+        var section = PaperReceiptPdf.CreateDocument(rendered).Sections[0];
+        Assert.Equal(12, section.PageSetup.TopMargin.Millimeter, 3);
+        Assert.Equal(24, section.PageSetup.RightMargin.Millimeter, 3);
+        Assert.Equal(30, section.PageSetup.BottomMargin.Millimeter, 3);
+        Assert.Equal(35, section.PageSetup.LeftMargin.Millimeter, 3);
+        Assert.Single(section.Elements);
+    }
+
     [Theory]
     [InlineData(PaperPdfLayout.Receipt, 178)]
     [InlineData(PaperPdfLayout.Certificate, 180)]

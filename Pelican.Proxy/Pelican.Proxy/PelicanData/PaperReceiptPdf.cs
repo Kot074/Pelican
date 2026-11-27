@@ -27,6 +27,7 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
     private const string DefaultFontName = "Times New Roman";
     private const double DefaultFontSize = 12;
     private const double A4WidthMillimeters = 210;
+    private const double A4HeightMillimeters = 297;
     private const double MillimetersPerPixel = 25.4 / 96;
     private const double CellPaddingPixels = 5;
     private static readonly Regex UnbrokenText = new(@"[^ \t\r\n]+", RegexOptions.NonBacktracking);
@@ -75,13 +76,14 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
         var section = document.AddSection();
         section.PageSetup.PageFormat = PageFormat.A4;
         section.PageSetup.PageWidth = Unit.FromMillimeter(A4WidthMillimeters);
-        var certificate = layout == PaperPdfLayout.Certificate;
-        var sideMargin = certificate ? 10 : 16;
-        var leftMargin = certificate ? 20 : sideMargin;
-        section.PageSetup.TopMargin = section.PageSetup.BottomMargin =
-            section.PageSetup.RightMargin = Unit.FromMillimeter(sideMargin);
-        section.PageSetup.LeftMargin = Unit.FromMillimeter(leftMargin);
-        var contentWidth = A4WidthMillimeters - leftMargin - sideMargin;
+        section.PageSetup.PageHeight = Unit.FromMillimeter(A4HeightMillimeters);
+        var margins = PaperPdfMargins.Resolve(operations, layout);
+        section.PageSetup.TopMargin = Unit.FromMillimeter(margins.Top);
+        section.PageSetup.RightMargin = Unit.FromMillimeter(margins.Right);
+        section.PageSetup.BottomMargin = Unit.FromMillimeter(margins.Bottom);
+        section.PageSetup.LeftMargin = Unit.FromMillimeter(margins.Left);
+        var contentWidth = A4WidthMillimeters - margins.Left - margins.Right;
+        var imageHeightLimit = Math.Min(250, A4HeightMillimeters - margins.Top - margins.Bottom);
 
         var lines = ReadLines(operations, cancellationToken).ToArray();
         var ordered = new PaperReceiptContent.ListNumbering();
@@ -99,12 +101,12 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
                 var start = index - 1;
                 while (index < lines.Length && Attribute(lines[index].Attributes, "table") is not null)
                     index++;
-                AddTable(section, lines[start..index], contentWidth, cancellationToken);
+                AddTable(section, lines[start..index], contentWidth, imageHeightLimit, cancellationToken);
                 ordered = default;
             }
             else
             {
-                AddLine(section.AddParagraph, line, contentWidth, ref ordered);
+                AddLine(section.AddParagraph, line, contentWidth, imageHeightLimit, ref ordered);
             }
         }
         return document;
@@ -148,7 +150,7 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
             yield return new Line(runs, default);
     }
 
-    private static void AddTable(Section section, Line[] lines, double contentWidth,
+    private static void AddTable(Section section, Line[] lines, double contentWidth, double imageHeightLimit,
         CancellationToken cancellationToken)
     {
         var rows = new List<List<Line>>();
@@ -229,12 +231,13 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
                 var ordered = new PaperReceiptContent.ListNumbering();
                 var cellWidth = widths.Skip(x).Take(cell.MergeRight + 1).Sum() * scale;
                 var cellInsets = (2 * CellPaddingPixels + (border == "transparent" ? 0 : 1)) * MillimetersPerPixel;
-                AddLine(cell.AddParagraph, line, Math.Max(1, cellWidth - cellInsets), ref ordered);
+                AddLine(cell.AddParagraph, line, Math.Max(1, cellWidth - cellInsets), imageHeightLimit, ref ordered);
             }
         }
     }
 
-    private static void AddLine(Func<Paragraph> add, Line line, double width, ref PaperReceiptContent.ListNumbering ordered)
+    private static void AddLine(Func<Paragraph> add, Line line, double width, double imageHeightLimit,
+        ref PaperReceiptContent.ListNumbering ordered)
     {
         List<Run> paragraph = [];
         foreach (var run in line.Runs)
@@ -246,19 +249,19 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
             }
             AddParagraph(add(), paragraph, Attribute(run.Attributes, "paragraphAlign") ?? Attribute(line.Attributes, "align"),
                 Attribute(run.Attributes, "paragraphList"), Attribute(run.Attributes, "paragraphFirstLineIndent") == "1",
-                width, ref ordered);
+                width, imageHeightLimit, ref ordered);
             paragraph.Clear();
         }
         var indentAttribute = Attribute(line.Attributes, "table") is null ? "firstLineIndent" : "cellFirstLineIndent";
         AddParagraph(add(), paragraph, Attribute(line.Attributes, "cellAlign") ?? Attribute(line.Attributes, "align"),
             Attribute(line.Attributes, "cellList") ?? Attribute(line.Attributes, "list"),
-            Attribute(line.Attributes, indentAttribute) == "1", width, ref ordered,
+            Attribute(line.Attributes, indentAttribute) == "1", width, imageHeightLimit, ref ordered,
             PaperReceiptContent.ListNumber(Attribute(line.Attributes, "listNumber")),
             Attribute(line.Attributes, "listLevel") == "2");
     }
 
     private static void AddParagraph(Paragraph paragraph, List<Run> runs, string? alignment, string? list,
-        bool firstLineIndented, double width, ref PaperReceiptContent.ListNumbering ordered, int? listNumber = null,
+        bool firstLineIndented, double width, double imageHeightLimit, ref PaperReceiptContent.ListNumbering ordered, int? listNumber = null,
         bool nested = false)
     {
         if (firstLineIndented)
@@ -287,7 +290,7 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
             var availableWidth = Math.Max(1, width - indent);
             if (run.Image)
             {
-                AddImage(paragraph, run, availableWidth);
+                AddImage(paragraph, run, availableWidth, imageHeightLimit);
                 continue;
             }
             var link = Attribute(run.Attributes, "link");
@@ -369,7 +372,7 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
         public void Dispose() => graphics?.Dispose();
     }
 
-    private static void AddImage(Paragraph paragraph, Run run, double width)
+    private static void AddImage(Paragraph paragraph, Run run, double width, double heightLimit)
     {
         var comma = run.Text.IndexOf(',');
         var bytes = Convert.FromBase64String(run.Text[(comma + 1)..]);
@@ -393,7 +396,7 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
             pixelWidth = requestedWidth > 0 ? Math.Min(pixelWidth, widthFromHeight) : widthFromHeight;
         }
         image.Width = Unit.FromMillimeter(Math.Min(width,
-            Math.Min(pixelWidth * MillimetersPerPixel, 250.0 * info.Width / info.Height)));
+            Math.Min(pixelWidth * MillimetersPerPixel, heightLimit * info.Width / info.Height)));
         image.LockAspectRatio = true;
     }
 

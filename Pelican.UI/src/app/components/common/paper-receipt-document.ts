@@ -553,16 +553,38 @@ class PaperReceiptCellSpan extends PaperReceiptCellAttribute {
 Quill.register(new PaperReceiptCellSpan('tableColSpan', 'data-table-col-span', {scope: Parchment.Scope.BLOCK}));
 Quill.register(new PaperReceiptCellSpan('tableRowSpan', 'data-table-row-span', {scope: Parchment.Scope.BLOCK}));
 
-export function setPaperReceiptPdfWidth(editor: Quill, layout?: 'certificate' | 'receipt'): void {
+export interface PaperPdfMargins { top: number; right: number; bottom: number; left: number; }
+
+export function paperPdfMargins(operations: Op[], certificate: boolean): PaperPdfMargins {
+  const insert = operations[0]?.insert;
+  if (insert && typeof insert === 'object' && 'pageMargins' in insert) {
+    return {...insert['pageMargins'] as PaperPdfMargins};
+  }
+  return certificate ? {top: 10, right: 10, bottom: 10, left: 20} : {top: 16, right: 16, bottom: 16, left: 16};
+}
+
+export function isPaperPdfMargins(operation: Op): boolean {
+  return !!operation.insert && typeof operation.insert === 'object' && 'pageMargins' in operation.insert;
+}
+
+export function setPaperReceiptPdfWidth(editor: Quill, margins?: PaperPdfMargins): void {
   const host = editor.container;
-  if (!layout) {
+  if (!margins) {
     delete host.dataset['pdfContentWidth'];
     host.style.removeProperty('--receipt-pdf-width');
+    host.style.removeProperty('--receipt-pdf-margins');
+    host.style.removeProperty('--receipt-pdf-image-height');
     return;
   }
-  const millimeters = layout === 'certificate' ? 180 : 178;
+  const millimeters = 210 - margins.left - margins.right;
   host.dataset['pdfContentWidth'] = String(millimeters);
   host.style.setProperty('--receipt-pdf-width', `${millimeters}mm`);
+  host.style.setProperty('--receipt-pdf-margins', `${margins.top}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm`);
+  host.style.setProperty('--receipt-pdf-image-height', `${Math.min(250, 297 - margins.top - margins.bottom)}mm`);
+  for (const table of editor.root.querySelectorAll('table')) {
+    const blot = Quill.find(table);
+    if (blot instanceof PaperReceiptTable) blot.updateLayout();
+  }
 }
 
 function displayTableSpans(rows: HTMLTableCellElement[][], automaticWidth: string, pdfWidths?: string[]): void {
@@ -611,7 +633,10 @@ function displayTableSpans(rows: HTMLTableCellElement[][], automaticWidth: strin
 class PaperReceiptTable extends TableContainer {
   override optimize(context: Record<string, unknown>): void {
     super.optimize(context);
+    this.updateLayout();
+  }
 
+  updateLayout(): void {
     const table = this.domNode as HTMLTableElement;
     const rows = Array.from(table.rows, row => Array.from(row.cells));
     const columns = rows[0] ?? [];
@@ -697,7 +722,7 @@ export function isPaperReceiptImage(value: string): boolean {
 }
 
 export function setPaperReceiptContents(editor: Quill, operations: Op[]): void {
-  editor.setContents(operations.map(operation => {
+  editor.setContents(operations.filter(operation => !isPaperPdfMargins(operation)).map(operation => {
     const source = operation.attributes;
     if (!source || (!('header' in source) && !('table' in source))) return operation;
 
