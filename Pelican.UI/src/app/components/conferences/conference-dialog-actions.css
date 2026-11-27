@@ -151,7 +151,14 @@
 }
 
 .conferences__agreement-form {
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  align-items: end;
   gap: .75rem;
+}
+
+.conferences__agreement-conference-number,
+.conferences__agreement-actions {
+  grid-column: 1 / -1;
 }
 
 .conferences__agreement-form input {
@@ -162,6 +169,10 @@
   border: 1px solid var(--border);
   border-radius: 6px;
   font: inherit;
+}
+
+.conferences__agreement-conference-number input {
+  width: 100%;
 }
 
 .conferences__agreement-form input[type="number"] {

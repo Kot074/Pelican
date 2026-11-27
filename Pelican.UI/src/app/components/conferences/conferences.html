@@ -330,7 +330,7 @@
           aria-labelledby="agreement-title" (cancel)="agreementPending() && $event.preventDefault()">
     <h2 id="agreement-title">Сформировать договор</h2>
     <form ngNoForm class="conferences__agreement-form" (submit)="openAgreement($event, agreementDialog)">
-      <label>Номер конференции
+      <label class="conferences__agreement-conference-number">Номер конференции
         <input name="conferenceNumber" type="text" maxlength="100" required>
       </label>
       <label>Кол-во экземпляров
