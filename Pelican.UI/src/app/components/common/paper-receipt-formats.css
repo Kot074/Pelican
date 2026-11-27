@@ -43,6 +43,19 @@
   overflow-wrap: anywhere;
   font-family: 'Times New Roman', Times, serif;
 }
+.templates__editor[data-pdf-content-width] > .ql-editor[contenteditable] {
+  display: flow-root;
+  min-height: var(--templates-pages-height, 297mm);
+  background: var(--templates-pages-background, #fff);
+  box-shadow: none;
+}
+.templates__editor[data-pdf-content-width] .ql-editor > *,
+.templates__editor[data-pdf-content-width] .ql-editor > :is(ol, ul) > li {
+  margin-block-start: var(--templates-page-offset, 0px);
+}
+.templates__editor[data-pdf-content-width] .ql-editor > .paper-receipt__page-break {
+  margin-block: 0 var(--templates-page-offset, 0px);
+}
 .templates__toolbar,
 .templates__context-actions {
   background: #edf1f5;

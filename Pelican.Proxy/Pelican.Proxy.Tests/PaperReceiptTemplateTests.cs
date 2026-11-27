@@ -650,6 +650,25 @@ public sealed class PaperReceiptTemplateTests
         Assert.Equal(2, pdf.PageCount);
     }
 
+    [Fact]
+    public async Task PaginatesLongParagraphAfterFieldSubstitution()
+    {
+        var template = PaperReceiptContent.ReadTemplate("""
+            [{"insert":"Тема: "},{"insert":{"paperField":"title"}},{"insert":"\n"}]
+            """);
+        var operations = PaperReceiptContent.Render(template, new Dictionary<string, string>
+        {
+            ["title"] = string.Concat(Enumerable.Repeat("Продолжение подставленного текста. ", 250))
+        });
+        var renderer = new PaperReceiptPdf(Microsoft.Extensions.Logging.Abstractions.NullLogger<PaperReceiptPdf>.Instance);
+        var bytes = await renderer.CreateAsync(operations, CancellationToken.None);
+        using var stream = new MemoryStream(bytes);
+        using var pdf = PdfSharp.Pdf.IO.PdfReader.Open(stream);
+        Assert.True(pdf.PageCount > 1);
+        for (var index = 0; index < pdf.PageCount; index++)
+            Assert.True(pdf.Pages[index].Contents.Elements.Count > 0);
+    }
+
     [Theory]
     [InlineData(SkiaSharp.SKEncodedImageFormat.Png, "png")]
     [InlineData(SkiaSharp.SKEncodedImageFormat.Jpeg, "jpeg")]

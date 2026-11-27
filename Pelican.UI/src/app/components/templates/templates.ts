@@ -1,5 +1,6 @@
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
-import {ChangeDetectorRef, Component, computed, ElementRef, inject, signal, viewChild, ViewEncapsulation} from '@angular/core';
+import {ChangeDetectorRef, Component, computed, DestroyRef, ElementRef, inject, signal, viewChild, ViewEncapsulation} from '@angular/core';
+import {observeTemplatePagination} from './template-pagination';
 import Quill, {Delta, type Op, type Range} from 'quill';
 import {TableCell, type TableContainer, type TableRow} from 'quill/formats/table.js';
 import type Clipboard from 'quill/modules/clipboard.js';
@@ -71,6 +72,8 @@ interface CellSelectionPointer {
   },
 })
 export class Templates {
+  private readonly destroyRef = inject(DestroyRef);
+  private schedulePagination?: () => void;
   private readonly http = inject(HttpClient);
   private readonly fieldPicker = viewChild<TemplateFieldPicker>('fieldPicker');
   private readonly changeDetector = inject(ChangeDetectorRef);
@@ -236,6 +239,7 @@ export class Templates {
     const document = this.activeTab() === 'document';
     setPaperReceiptPdfWidth(editor, document ? this.pageMargins() : undefined);
     setPaperReceiptContents(editor, draft.operations);
+    this.schedulePagination?.();
     draft.baseline ??= editor.getContents();
     editor.setSelection(null, Quill.sources.SILENT);
     editor.root.scrollTop = 0;
@@ -267,6 +271,7 @@ export class Templates {
     }
     this.pageMargins.set(margins);
     setPaperReceiptPdfWidth(editor, margins);
+    this.schedulePagination?.();
     dialog.close();
   }
 
@@ -1269,6 +1274,9 @@ export class Templates {
     editor.root.lang = 'ru';
     editor.root.setAttribute('aria-multiline', 'true');
     editor.root.setAttribute('aria-label', 'Текст шаблона');
+    const pagination = observeTemplatePagination(editor, dialog);
+    this.schedulePagination = pagination.schedule;
+    this.destroyRef.onDestroy(pagination.dispose);
     return editor;
   }
 
