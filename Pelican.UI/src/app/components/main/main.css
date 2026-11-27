@@ -163,6 +163,7 @@
 
 .menu__submenu a {
   display: block;
+  inline-size: max-content;
   padding: .5rem 0 0;
   margin-block-end: .5rem;
   white-space: nowrap;
