@@ -10,6 +10,37 @@ namespace Pelican.Proxy.PelicanData.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            if (ActiveProvider == "Microsoft.EntityFrameworkCore.Sqlite")
+            {
+                migrationBuilder.AddColumn<string>(
+                    name: "Key",
+                    table: "pelican_shared_template_fields",
+                    type: "varchar(4)",
+                    maxLength: 4,
+                    nullable: true);
+
+                migrationBuilder.Sql("""
+                    WITH numbered AS (
+                        SELECT Id, ROW_NUMBER() OVER (ORDER BY Id) AS ordinal
+                        FROM pelican_shared_template_fields
+                    )
+                    UPDATE pelican_shared_template_fields AS field
+                    SET "Key" = (
+                        SELECT printf('%04d', ordinal)
+                        FROM numbered
+                        WHERE numbered.Id = field.Id AND ordinal <= 9999
+                    );
+                    """);
+
+                RequireKey(migrationBuilder);
+                migrationBuilder.CreateIndex(
+                    name: "IX_pelican_shared_template_fields_Key",
+                    table: "pelican_shared_template_fields",
+                    column: "Key",
+                    unique: true);
+                return;
+            }
+
             migrationBuilder.Sql("""
                 SET @pelican_field_key_ddl = IF(
                     EXISTS (
@@ -37,16 +68,7 @@ namespace Pelican.Proxy.PelicanData.Migrations
                 WHERE field.`Key` IS NULL;
                 """);
 
-            migrationBuilder.AlterColumn<string>(
-                name: "Key",
-                table: "pelican_shared_template_fields",
-                type: "varchar(4)",
-                maxLength: 4,
-                nullable: false,
-                oldClrType: typeof(string),
-                oldType: "varchar(4)",
-                oldMaxLength: 4,
-                oldNullable: true);
+            RequireKey(migrationBuilder);
 
             migrationBuilder.Sql("""
                 SET @pelican_field_key_ddl = IF(
@@ -62,6 +84,20 @@ namespace Pelican.Proxy.PelicanData.Migrations
                 EXECUTE pelican_field_key_stmt;
                 DEALLOCATE PREPARE pelican_field_key_stmt;
                 """);
+        }
+
+        private static void RequireKey(MigrationBuilder migrationBuilder)
+        {
+            migrationBuilder.AlterColumn<string>(
+                name: "Key",
+                table: "pelican_shared_template_fields",
+                type: "varchar(4)",
+                maxLength: 4,
+                nullable: false,
+                oldClrType: typeof(string),
+                oldType: "varchar(4)",
+                oldMaxLength: 4,
+                oldNullable: true);
         }
 
         /// <inheritdoc />

@@ -125,11 +125,18 @@ public sealed class PelicanDataApiIntegrationTests
     {
         await using var host = await CreateHostAsync(ensureCreated: false);
 
+        await using var scope = host.Server.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<PelicanDataDbContext>();
+        await context.Database.MigrateAsync("20261123082657_AddSharedTemplateFields");
+        await context.Database.ExecuteSqlRawAsync("""
+            INSERT INTO pelican_shared_template_fields (Id, Label, Value)
+            VALUES ('00000000-0000-0000-0000-000000000002', 'Second', 'B'),
+                   ('00000000-0000-0000-0000-000000000001', 'First', 'A');
+            """);
+
         await PelicanDataDatabaseInitializer.ApplyMigrationsAsync(host.Server.Services);
         await PelicanDataDatabaseInitializer.ApplyMigrationsAsync(host.Server.Services);
 
-        await using var scope = host.Server.Services.CreateAsyncScope();
-        var context = scope.ServiceProvider.GetRequiredService<PelicanDataDbContext>();
         var tableNames = await GetTableNamesAsync(context);
 
         Assert.Contains("pelican_users_users", tableNames);
@@ -141,6 +148,11 @@ public sealed class PelicanDataApiIntegrationTests
         var fileNameTable = tableNames.Single(name => name == "pelican_event_editor_file_names");
         var fileNameTableDefinition = await GetColumnDefinitionAsync(context, fileNameTable, "Name");
         Assert.Contains("COLLATE NOCASE", fileNameTableDefinition, StringComparison.OrdinalIgnoreCase);
+
+        var fields = await context.Set<SharedTemplateField>().OrderBy(field => field.Key).ToArrayAsync();
+        Assert.Collection(fields,
+            field => Assert.Equal(("0001", "First", "A"), (field.Key, field.Label, field.Value)),
+            field => Assert.Equal(("0002", "Second", "B"), (field.Key, field.Label, field.Value)));
     }
 
     private static async Task<string> GetColumnDefinitionAsync(PelicanDataDbContext context, string table, string column)
