@@ -177,14 +177,8 @@
             <div class="conferences__paper-action-buttons">
               <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy()"
                       (click)="certificatePrint.open(item.id, paperId, form.authorId)">Печать справки</button>
-              <button class="conferences__button conferences__button--pending" type="button"
-                      [disabled]="busy() || agreementPending()" [attr.aria-busy]="agreementPending()"
-                      aria-label="Сформировать договор" (click)="openAgreement(item.id, paperId)">
-                <span class="conferences__pending-label">Сформировать договор</span>
-                @if (agreementPending()) {
-                  <span class="conferences__spinner conferences__spinner--button" aria-hidden="true"></span>
-                }
-              </button>
+              <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy()"
+                      (click)="showAgreementForm(agreementDialog, item.id, paperId)">Сформировать договор</button>
             </div>
           </div>
         </div>
@@ -332,6 +326,33 @@
     }
   </dialog>
   <app-certificate-print #certificatePrint></app-certificate-print>
+  <dialog #agreementDialog class="conferences__dialog conferences__agreement"
+          aria-labelledby="agreement-title" (cancel)="agreementPending() && $event.preventDefault()">
+    <h2 id="agreement-title">Сформировать договор</h2>
+    <form ngNoForm class="conferences__agreement-form" (submit)="openAgreement($event, agreementDialog)">
+      <label>Номер конференции
+        <input name="conferenceNumber" type="text" maxlength="100" required>
+      </label>
+      <label>Кол-во экземпляров
+        <input name="copies" type="number" min="1" max="2147483647" step="1" required>
+      </label>
+      <label>Выход сборника запланирован на
+        <input name="releasePeriod" type="month" min="0001-01" max="9999-12"
+               pattern="[0-9]{4}-(0[1-9]|1[0-2])" placeholder="ГГГГ-ММ" required>
+      </label>
+      <div class="conferences__agreement-actions">
+        <button class="conferences__button conferences__button--pending" type="submit"
+                [disabled]="agreementPending()" [attr.aria-busy]="agreementPending()" aria-label="Открыть PDF">
+          <span class="conferences__pending-label">Открыть PDF</span>
+          @if (agreementPending()) {
+            <span class="conferences__spinner conferences__spinner--button" aria-hidden="true"></span>
+          }
+        </button>
+        <button class="conferences__button" type="button" [disabled]="agreementPending()"
+                (click)="agreementDialog.close()">Отмена</button>
+      </div>
+    </form>
+  </dialog>
   <app-paper-receipt-preview #receiptPreview [canSend]="canWrite()"
                              (receiptSent)="showReceiptSent()"></app-paper-receipt-preview>
 </section>

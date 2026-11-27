@@ -59,7 +59,7 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
 
         var (fields, aliases) = await LoadCatalog(cancellationToken);
         var operations = await LoadDocument(PaperReceiptTemplate.AgreementId, cancellationToken);
-        return Ok(new PaperReceiptTemplateDocument(ParseOperations("[]"), fields,
+        return Ok(new PaperReceiptTemplateDocument(ParseOperations("[]"), fields.Concat(AgreementContent.Fields).ToArray(),
             DocumentOperations: PaperReceiptContent.WithSharedFieldKeys(ParseOperations(operations ?? "[]"), aliases)));
     }
 
@@ -112,15 +112,16 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         var letter = document.Operations;
         var pdf = document.DocumentOperations;
         var isCertificate = templateId == PaperReceiptTemplate.CertificateId;
+        var isAgreement = templateId == PaperReceiptTemplate.AgreementId;
         if (templateId == PaperReceiptTemplate.PaymentNotificationId && pdf is not null)
             return BadRequest("Шаблон уведомления об оплате содержит только письмо.");
         if (templateId == PaperReceiptTemplate.CertificateId && letter.ValueKind != JsonValueKind.Undefined)
             return BadRequest("Шаблон справки содержит только документ.");
-        if (templateId == PaperReceiptTemplate.AgreementId && letter.ValueKind != JsonValueKind.Undefined)
+        if (isAgreement && letter.ValueKind != JsonValueKind.Undefined)
             return BadRequest("Шаблон договора содержит только документ.");
         if ((letter.ValueKind == JsonValueKind.Undefined && pdf is null) ||
             (letter.ValueKind != JsonValueKind.Undefined && !IsValidTemplate(letter, allowPageBreaks: false)) ||
-            (pdf is { } operations && !IsValidTemplate(operations, allowPageBreaks: true, certificate: isCertificate)))
+            (pdf is { } operations && !IsValidTemplate(operations, allowPageBreaks: true, certificate: isCertificate, agreement: isAgreement)))
         {
             return BadRequest("Шаблон содержит неизвестное поле или неподдерживаемый элемент.");
         }
@@ -129,7 +130,7 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         var shared = await database.Set<SharedTemplateField>().AsNoTracking().ToListAsync(cancellationToken);
         var keys = shared.SelectMany(field => new[] { field.Key, field.LegacyKey }).ToHashSet();
         if ((letter.ValueKind != JsonValueKind.Undefined && !IsValidTemplate(letter, false, keys)) ||
-            (pdf is { } doc && !IsValidTemplate(doc, true, keys, isCertificate)))
+            (pdf is { } doc && !IsValidTemplate(doc, true, keys, isCertificate, isAgreement)))
             return BadRequest("Одно из полей удалено из справочника. Обновите шаблон.");
         var template = await database.Set<PaperReceiptTemplate>()
             .FindAsync([templateId], cancellationToken);
@@ -180,10 +181,13 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         }
     }
 
-    [HttpGet("{id:guid}/papers/{paperId:guid}/agreement/pdf")]
-    public async Task<IActionResult> GenerateAgreementPdf(Guid id, Guid paperId,
+    [HttpPost("{id:guid}/papers/{paperId:guid}/agreement/pdf")]
+    [RequestSizeLimit(4096)]
+    public async Task<IActionResult> GenerateAgreementPdf(Guid id, Guid paperId, AgreementRequest request,
         [FromServices] IPaperReceiptPdf pdf, CancellationToken cancellationToken)
     {
+        if (!AgreementContent.IsValid(request))
+            return BadRequest(new { message = "Проверьте параметры договора." });
         var source = await LoadPaperSource(id, paperId, cancellationToken);
         if (source is null) return NotFound();
 
@@ -194,7 +198,7 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         var template = ParseOperations(operations);
         var fields = await PaperReceiptFields.Resolve(database, source.Paper, source.Conference,
             PaperReceiptContent.UsesField(template, "coauthors"), cancellationToken);
-        var document = PaperReceiptContent.Render(template, fields);
+        var document = AgreementContent.Render(template, fields, request);
         if (!PaperReceiptEmail.HasContent(document))
             return UnprocessableEntity(new { message = "Документ договора пуст." });
 
@@ -313,10 +317,10 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
     private static JsonElement ParseOperations(string operations) => PaperReceiptContent.ReadTemplate(operations);
 
     private static bool IsValidTemplate(JsonElement operations, bool allowPageBreaks, IReadOnlySet<string>? sharedKeys = null,
-        bool certificate = false) =>
+        bool certificate = false, bool agreement = false) =>
         operations.ValueKind == JsonValueKind.Array &&
         Encoding.UTF8.GetByteCount(operations.GetRawText()) <= TemplateSizeLimit &&
-        operations.EnumerateArray().All(operation => PaperReceiptContent.IsSupportedOperation(operation, sharedKeys, certificate) ||
+        operations.EnumerateArray().All(operation => PaperReceiptContent.IsSupportedOperation(operation, sharedKeys, certificate, agreement) ||
             (allowPageBreaks && PaperReceiptContent.IsPageBreakOperation(operation)));
 
     private sealed record PreparedReceipt(Guid AuthorId, JsonElement Letter, JsonElement Document, string Revision);

@@ -270,7 +270,7 @@ describe('Conferences', () => {
     buttonIn(host, paper.details.title).click();
     fixture.detectChanges();
     const heading = dialog.querySelector('header')!;
-    const actions = dialog.querySelector('[aria-label="Действия с докладом"]')!;
+    const actions = dialog.querySelector('.conferences__paper-actions')!;
     const url = endpoint + '/conference/papers/10/payment';
     const confirm = TestBed.inject(ConfirmService);
 
@@ -281,7 +281,7 @@ describe('Conferences', () => {
     fixture.detectChanges();
     expect(markPaid.disabled).toBe(true);
     expect(markPaid.getAttribute('aria-busy')).toBe('true');
-    expect(markPaid.querySelector('.conferences__spinner--payment')).not.toBeNull();
+    expect(markPaid.querySelector('.conferences__spinner--button')).not.toBeNull();
     expect(host.querySelector('.conferences__spinner[aria-label="Выполняется операция"]')).toBeNull();
     payment.flush({paidAt: '2026-11-23T22:00:00Z'});
     await Promise.resolve();
@@ -310,7 +310,7 @@ describe('Conferences', () => {
     await fixture.whenStable();
     const cancellation = http.expectOne({method: 'DELETE', url});
     fixture.detectChanges();
-    expect(refund.querySelector('.conferences__spinner--payment')).not.toBeNull();
+    expect(refund.querySelector('.conferences__spinner--button')).not.toBeNull();
     cancellation.flush({paidAt: null});
     await fixture.whenStable();
     fixture.detectChanges();
@@ -341,9 +341,24 @@ describe('Conferences', () => {
     try {
       const button = buttonIn(dialog, 'Сформировать договор');
       const url = endpoint + '/conference/papers/10/agreement/pdf';
+      const agreement = host.querySelector<HTMLDialogElement>('.conferences__agreement')!;
+      agreement.showModal = vi.fn(() => { agreement.open = true; });
+      agreement.close = vi.fn(() => { agreement.open = false; });
+      const form = agreement.querySelector('form')!;
       button.click();
+      expect(agreement.open).toBe(true);
+      expect(open).not.toHaveBeenCalled();
+      form.dispatchEvent(new SubmitEvent('submit', {cancelable: true}));
+      http.expectNone(url);
+      for (const [name, value] of Object.entries({conferenceNumber: 'IX-24', copies: '3', releasePeriod: '2027-02'})) {
+        form.querySelector<HTMLInputElement>(`[name="${name}"]`)!.value = value;
+      }
+      const submit = () => form.dispatchEvent(new SubmitEvent('submit', {cancelable: true}));
+      submit();
       expect(open).toHaveBeenCalledWith('about:blank', '_blank');
-      http.expectOne({method: 'GET', url}).flush(
+      const request = http.expectOne({method: 'POST', url});
+      expect(request.request.body).toEqual({conferenceNumber: 'IX-24', copies: 3, releaseMonth: 2, releaseYear: 2027});
+      request.flush(
         new Blob(['{"message":"Шаблон договора не сохранён."}'], {type: 'application/json'}),
         {status: 422, statusText: 'Unprocessable Entity'},
       );
@@ -352,9 +367,9 @@ describe('Conferences', () => {
       expect(failedTab.location.replace).not.toHaveBeenCalled();
 
       fixture.detectChanges();
-      button.click();
+      submit();
       const pdf = new Blob(['%PDF'], {type: 'application/pdf'});
-      http.expectOne({method: 'GET', url}).flush(pdf);
+      http.expectOne({method: 'POST', url}).flush(pdf);
       await fixture.whenStable();
       expect(pdfTab.opener).toBeNull();
       expect(createUrl).toHaveBeenCalledWith(pdf);
@@ -382,11 +397,12 @@ describe('Conferences', () => {
     receipt.close = vi.fn(() => { receipt.open = false; });
 
     const heading = dialog.querySelector('header')!;
-    const actions = dialog.querySelector('[aria-label="Действия с докладом"]')!;
+    const actions = dialog.querySelector('.conferences__paper-actions')!;
     expect(heading.nextElementSibling).toBe(actions);
     expect(buttonIn(heading, 'Сохранить доклад')).toBeTruthy();
     expect(buttonIn(heading, 'Удалить доклад')).toBeTruthy();
-    expect(Array.from(actions.querySelectorAll('button'), button => button.textContent.trim())).toEqual(['Уведомить', 'Печать справки', 'Оплачено']);
+    expect(Array.from(actions.querySelectorAll('button'), button => button.textContent.trim()))
+      .toEqual(['Уведомить', 'Оплачено', 'Печать справки', 'Сформировать договор']);
     buttonIn(actions, 'Уведомить').click();
     const url = endpoint + '/conference/papers/10/receipt';
     const revision = 'A'.repeat(64);

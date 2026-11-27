@@ -13,6 +13,29 @@ namespace Pelican.Proxy.Tests;
 
 public sealed class PaperReceiptTemplateTests
 {
+    [Fact]
+    public void Agreement_fields_are_scoped_to_its_template_and_render_request_values()
+    {
+        var request = new AgreementRequest(" IX-24 ", 3, 2, 2027);
+        Assert.True(AgreementContent.IsValid(request));
+        Assert.False(AgreementContent.IsValid(request with { Copies = 0 }));
+        Assert.False(AgreementContent.IsValid(request with { ReleaseMonth = 13 }));
+        Assert.False(AgreementContent.IsValid(request with { ConferenceNumber = " " }));
+
+        var template = PaperReceiptContent.ReadTemplate("""
+            [{"insert":{"paperField":"agreementConferenceNumber"}},{"insert":{"paperField":"agreementCopies"}},{"insert":{"paperField":"agreementRelease"}}]
+            """);
+        Assert.All(template.EnumerateArray(), operation =>
+        {
+            Assert.True(PaperReceiptContent.IsSupportedOperation(operation, agreement: true));
+            Assert.False(PaperReceiptContent.IsSupportedOperation(operation, certificate: true));
+            Assert.False(PaperReceiptContent.IsSupportedOperation(operation));
+        });
+        var rendered = AgreementContent.Render(template, new Dictionary<string, string>(), request);
+        Assert.Equal(new[] { "IX-24", "3", "февраль 2027 года" },
+            rendered.EnumerateArray().Select(operation => operation.GetProperty("insert").GetString()));
+    }
+
     private const string Pixel = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR5sAAAAASUVORK5CYII=";
 
     [Fact]

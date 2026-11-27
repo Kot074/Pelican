@@ -62,9 +62,29 @@ export class Conferences {
   }
 
   protected readonly agreementPending = signal(false);
+  protected agreementSource?: {conferenceId: string; paperId: string};
 
-  protected async openAgreement(conferenceId: string, paperId: string): Promise<void> {
-    if (this.agreementPending()) return;
+  protected showAgreementForm(dialog: HTMLDialogElement, conferenceId: string, paperId: string): void {
+    this.agreementSource = {conferenceId, paperId};
+    dialog.querySelector('form')?.reset();
+    dialog.showModal();
+  }
+
+  protected async openAgreement(event: SubmitEvent, dialog: HTMLDialogElement): Promise<void> {
+    event.preventDefault();
+    const form = event.currentTarget as HTMLFormElement;
+    if (this.agreementPending() || !this.agreementSource || !form.reportValidity()) return;
+    const data = new FormData(form);
+    const conferenceNumber = String(data.get('conferenceNumber') ?? '').trim();
+    const copies = Number(data.get('copies'));
+    const [releaseYear, releaseMonth] = String(data.get('releasePeriod') ?? '').split('-').map(Number);
+    if (!conferenceNumber || !Number.isInteger(copies) || copies < 1 || copies > 2147483647 ||
+        !(releaseYear >= 1 && releaseYear <= 9999 && releaseMonth >= 1 && releaseMonth <= 12)) {
+      this.toast.error('Проверьте параметры договора.');
+      return;
+    }
+
+    const {conferenceId, paperId} = this.agreementSource;
     const tab = window.open('about:blank', '_blank');
     if (!tab) {
       this.toast.error('Браузер заблокировал вкладку. Разрешите всплывающие окна и повторите попытку.');
@@ -75,13 +95,15 @@ export class Conferences {
     this.agreementPending.set(true);
     let url: string | undefined;
     try {
-      const pdf = await firstValueFrom(this.http.get(
-        `${this.endpoint}/${conferenceId}/papers/${paperId}/agreement/pdf`, {responseType: 'blob'}));
+      const pdf = await firstValueFrom(this.http.post(
+        `${this.endpoint}/${conferenceId}/papers/${paperId}/agreement/pdf`,
+        {conferenceNumber, copies, releaseMonth, releaseYear}, {responseType: 'blob'}));
       if (tab.closed) return;
 
       const pdfUrl = URL.createObjectURL(pdf);
       url = pdfUrl;
       tab.location.replace(pdfUrl);
+      dialog.close();
       const release = window.setInterval(() => {
         if (!tab.closed) return;
         window.clearInterval(release);
