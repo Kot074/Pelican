@@ -132,7 +132,7 @@
 .conferences__button--cancel-payment {
   border-color: #d5a3a3;
   background: #fbe8e8;
-  color: #8b3030;
+  color: #000;
 }
 
 .conferences__button--cancel-payment:hover:enabled {
