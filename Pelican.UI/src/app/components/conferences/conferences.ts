@@ -133,6 +133,7 @@ export class Conferences {
   protected readonly canWrite = computed(() => this.user()?.role === 'Admin');
   protected readonly busy = signal(false);
   protected readonly paymentPending = signal(false);
+  protected readonly cancelPaymentLabel = 'Отмена платежа';
   protected readonly operationFailed = signal(false);
   protected readonly archived = signal(false);
   protected readonly conferences = signal<Conference[]>([]);
@@ -343,7 +344,7 @@ export class Conferences {
   protected async changePayment(conferenceId: string, paperId: string, paid: boolean): Promise<void> {
     if (this.busy()) return;
     if (!paid && !await this.confirmation.open('Вернуть оплату доклада?', {
-      title: null, confirmText: 'Возврат', confirmVariant: 'primary',
+      title: this.cancelPaymentLabel, confirmText: 'Возврат', confirmVariant: 'primary',
     })) return;
 
     await this.run(async () => {

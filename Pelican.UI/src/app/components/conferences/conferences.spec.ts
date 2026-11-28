@@ -298,7 +298,7 @@ describe('Conferences', () => {
     expect(refund.disabled).toBe(false);
     refund.click();
     expect(confirm.getConfirmData()()?.message).toBe('Вернуть оплату доклада?');
-    expect(confirm.getConfirmData()()?.options.title).toBeNull();
+    expect(confirm.getConfirmData()()?.options.title).toBe(refund.textContent?.trim());
     http.expectNone({method: 'DELETE', url});
     confirm.onCancel();
     await fixture.whenStable();

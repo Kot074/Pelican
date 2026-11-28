@@ -159,7 +159,7 @@
               <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy()"
                       (click)="receiptPreview.open(item.id, paperId)">Уведомить</button>
               @if (canWrite() && !item.archived) {
-                @let paymentLabel = form.paidAt ? 'Отмена платежа' : 'Оплачено';
+                @let paymentLabel = form.paidAt ? cancelPaymentLabel : 'Оплачено';
                 <button class="conferences__button conferences__button--pending" type="button" [disabled]="busy()"
                         [class.conferences__button--cancel-payment]="!!form.paidAt"
                         [attr.aria-busy]="paymentPending()" [attr.aria-label]="paymentLabel"
