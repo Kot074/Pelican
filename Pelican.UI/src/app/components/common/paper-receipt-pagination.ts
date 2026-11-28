@@ -6,7 +6,7 @@ const gapBackground = '#e1e6eb';
 const pageOffset = '--templates-page-offset';
 const breakPadding = '--templates-break-padding';
 
-export function observeTemplatePagination(editor: Quill, dialog: HTMLDialogElement) {
+export function observePaperReceiptPagination(editor: Quill, dialog: HTMLDialogElement) {
   const root = editor.root;
   let shifted: HTMLElement[] = [];
   let frame = 0;

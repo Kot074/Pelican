@@ -43,7 +43,7 @@
   overflow-wrap: anywhere;
   font-family: 'Times New Roman', Times, serif;
 }
-.templates__editor[data-pdf-content-width] > .ql-editor[contenteditable] {
+:is(.templates__editor, .paper-receipt__document)[data-pdf-content-width] > .ql-editor {
   --templates-page-gap: 16px;
   display: flow-root;
   line-height: normal;
@@ -51,17 +51,20 @@
   background: var(--templates-pages-background, #fff);
   box-shadow: none;
 }
-.templates__editor[data-pdf-content-width] .ql-editor > *,
-.templates__editor[data-pdf-content-width] .ql-editor > :is(ol, ul) > li {
+:is(.templates__editor, .paper-receipt__document)[data-pdf-content-width] .ql-editor > *,
+:is(.templates__editor, .paper-receipt__document)[data-pdf-content-width] .ql-editor > :is(ol, ul) > li {
   margin-block-start: var(--templates-page-offset, 0px);
 }
-.templates__editor[data-pdf-content-width] .ql-editor > .paper-receipt__page-break {
+:is(.templates__editor, .paper-receipt__document)[data-pdf-content-width] .ql-editor > .paper-receipt__page-break {
   box-sizing: content-box;
   block-size: var(--templates-page-gap);
   margin-block: var(--templates-page-offset, 0px) 0;
   padding-block: 0 var(--templates-break-padding, 0px);
   border-block: 0;
   line-height: var(--templates-page-gap);
+}
+.paper-receipt__document[data-pdf-content-width] .paper-receipt__page-break {
+  visibility: hidden;
 }
 .templates__editor[data-pdf-content-width] .paper-receipt__field > [contenteditable='false'] {
   padding-block: 0;

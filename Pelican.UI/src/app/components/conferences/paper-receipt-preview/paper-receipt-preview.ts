@@ -1,11 +1,12 @@
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
-import {Component, ElementRef, inject, input, output, signal, viewChild} from '@angular/core';
+import {Component, DestroyRef, ElementRef, inject, input, output, signal, viewChild} from '@angular/core';
 import Quill, {type Op} from 'quill';
 import {firstValueFrom} from 'rxjs';
 import {ToastService} from '../../../services/toast.service';
 import {
   paperPdfMargins, paperReceiptDocumentFormats, paperReceiptFormats, setPaperReceiptContents, setPaperReceiptPdfWidth, type PaperReceiptDocument,
 } from '../../common/paper-receipt-document';
+import {observePaperReceiptPagination} from '../../common/paper-receipt-pagination';
 import {ToastContainer} from '../../common/toast/toast-container';
 
 type ReceiptTab = 'letter' | 'document';
@@ -19,12 +20,14 @@ type ReceiptTab = 'letter' | 'document';
 })
 export class PaperReceiptPreview {
   private readonly http = inject(HttpClient);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly toast = inject(ToastService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly letterHost = viewChild.required<ElementRef<HTMLElement>>('letter');
   private readonly documentHost = viewChild.required<ElementRef<HTMLElement>>('document');
   private letterViewer?: Quill;
   private documentViewer?: Quill;
+  private documentPagination?: ReturnType<typeof observePaperReceiptPagination>;
   protected readonly pendingReceipt = signal<{url: string; revision: string} | null>(null);
   protected readonly activeTab = signal<ReceiptTab>('letter');
   readonly canSend = input(false);
@@ -48,6 +51,10 @@ export class PaperReceiptPreview {
       const {operations, documentOperations = [], revision} = await firstValueFrom(this.http.get<PaperReceiptDocument>(url));
       const letter = this.letterViewer ??= this.createViewer(this.letterHost().nativeElement, paperReceiptFormats);
       const document = this.documentViewer ??= this.createViewer(this.documentHost().nativeElement, paperReceiptDocumentFormats);
+      if (!this.documentPagination) {
+        this.documentPagination = observePaperReceiptPagination(document, this.dialog().nativeElement);
+        this.destroyRef.onDestroy(this.documentPagination.dispose);
+      }
       setPaperReceiptPdfWidth(document, paperPdfMargins(documentOperations, false));
       setPaperReceiptContents(letter, operations);
       setPaperReceiptContents(document, documentOperations);
@@ -55,6 +62,7 @@ export class PaperReceiptPreview {
       document.container.scrollTop = 0;
       document.container.scrollLeft = 0;
       this.ready.set(true);
+      this.documentPagination.schedule();
       if (!this.hasContent(operations)) {
         this.toast.error('Сопроводительное письмо пусто. Проверьте шаблон письма и поля доклада.');
       } else if (!this.hasContent(documentOperations)) {
@@ -70,6 +78,11 @@ export class PaperReceiptPreview {
     }
   }
 
+  protected selectTab(tab: ReceiptTab): void {
+    this.activeTab.set(tab);
+    if (tab === 'document') this.documentPagination?.schedule();
+  }
+
   protected navigateTabs(event: KeyboardEvent, letterTab: HTMLButtonElement, documentTab: HTMLButtonElement): void {
     let next: ReceiptTab;
     switch (event.key) {
@@ -80,7 +93,7 @@ export class PaperReceiptPreview {
       default: return;
     }
     event.preventDefault();
-    this.activeTab.set(next);
+    this.selectTab(next);
     (next === 'letter' ? letterTab : documentTab).focus();
   }
 

@@ -7,10 +7,10 @@
        [hidden]="!ready()" (keydown)="navigateTabs($event, letterTab, documentTab)">
     <button #letterTab type="button" id="paper-receipt-tab-letter" role="tab" aria-controls="paper-receipt-panel-letter"
             [attr.aria-selected]="activeTab() === 'letter'" [attr.tabindex]="activeTab() === 'letter' ? 0 : -1"
-            (click)="activeTab.set('letter')">Сопроводительное письмо</button>
+            (click)="selectTab('letter')">Сопроводительное письмо</button>
     <button #documentTab type="button" id="paper-receipt-tab-document" role="tab" aria-controls="paper-receipt-panel-document"
             [attr.aria-selected]="activeTab() === 'document'" [attr.tabindex]="activeTab() === 'document' ? 0 : -1"
-            (click)="activeTab.set('document')">Документ</button>
+            (click)="selectTab('document')">Документ</button>
   </div>
   <div id="paper-receipt-panel-letter" class="paper-receipt__panel" role="tabpanel" aria-labelledby="paper-receipt-tab-letter"
        tabindex="0" [hidden]="!ready() || activeTab() !== 'letter'">

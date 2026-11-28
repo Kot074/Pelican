@@ -1,7 +1,7 @@
 import Quill from 'quill';
 import {expect, it, vi} from 'vitest';
-import '../common/paper-receipt-document';
-import {observeTemplatePagination} from './template-pagination';
+import './paper-receipt-document';
+import {observePaperReceiptPagination} from './paper-receipt-pagination';
 
 it('fits a manual break in the gap after a full A4 sheet', async () => {
   const dialog = document.createElement('dialog');
@@ -24,7 +24,7 @@ it('fits a manual break in the gap after a full A4 sheet', async () => {
   vi.spyOn(marker, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, markerTop, 600, 16));
   vi.spyOn(second, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, markerTop + 16, 600, 18));
   const original = editor.getContents();
-  const pagination = observeTemplatePagination(editor, dialog);
+  const pagination = observePaperReceiptPagination(editor, dialog);
   try {
     pagination.schedule();
     await new Promise<void>(resolve => requestAnimationFrame(() => resolve()));

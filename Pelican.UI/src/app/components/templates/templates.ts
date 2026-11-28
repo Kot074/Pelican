@@ -1,6 +1,6 @@
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {ChangeDetectorRef, Component, computed, DestroyRef, ElementRef, inject, signal, viewChild, ViewEncapsulation} from '@angular/core';
-import {observeTemplatePagination} from './template-pagination';
+import {observePaperReceiptPagination} from '../common/paper-receipt-pagination';
 import Quill, {Delta, type Op, type Range} from 'quill';
 import {TableCell, type TableContainer, type TableRow} from 'quill/formats/table.js';
 import type Clipboard from 'quill/modules/clipboard.js';
@@ -1414,7 +1414,7 @@ export class Templates {
     editor.root.lang = 'ru';
     editor.root.setAttribute('aria-multiline', 'true');
     editor.root.setAttribute('aria-label', 'Текст шаблона');
-    const pagination = observeTemplatePagination(editor, dialog);
+    const pagination = observePaperReceiptPagination(editor, dialog);
     this.schedulePagination = pagination.schedule;
     this.destroyRef.onDestroy(pagination.dispose);
     return editor;
