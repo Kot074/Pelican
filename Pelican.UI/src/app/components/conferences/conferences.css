@@ -128,6 +128,18 @@
 }
 
 .conferences__button--primary:hover:enabled { background: var(--accent-hover); }
+
+.conferences__button--cancel-payment {
+  border-color: #d5a3a3;
+  background: #fbe8e8;
+  color: #8b3030;
+}
+
+.conferences__button--cancel-payment:hover:enabled {
+  border-color: #b97474;
+  background: #f6d8d8;
+}
+
 .conferences button:disabled { opacity: .55; cursor: default; }
 
 .conferences :is(input, select, button):focus-visible {

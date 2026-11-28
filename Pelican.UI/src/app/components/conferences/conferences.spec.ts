@@ -293,8 +293,8 @@ describe('Conferences', () => {
     expect(badge?.title).toBe('Дата оплаты: 24.11.2026');
     expect(dialog.querySelector('app-toast-container .toast-success')?.textContent)
       .toContain('Уведомление об оплате успешно отправлено.');
-    const refund = buttonIn(actions, 'Возврат');
-    expect(refund.classList.contains('conferences__button--primary')).toBe(true);
+    const refund = buttonIn(actions, 'Отмена платежа');
+    expect(refund.classList.contains('conferences__button--cancel-payment')).toBe(true);
     expect(refund.disabled).toBe(false);
     refund.click();
     expect(confirm.getConfirmData()()?.message).toBe('Вернуть оплату доклада?');
