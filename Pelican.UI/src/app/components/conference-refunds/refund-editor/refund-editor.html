@@ -1,4 +1,4 @@
-<dialog #dialog class="refund-editor" aria-label="Возврат" (cancel)="pending() && $event.preventDefault()">
+<dialog #dialog class="refund-editor conference-controls" aria-label="Возврат" (cancel)="pending() && $event.preventDefault()">
   <h2>{{ editing ? 'Редактирование возврата' : 'Новый возврат' }}</h2>
   <form #editorForm="ngForm" (ngSubmit)="save()">
     <fieldset class="refund-editor__fields" [disabled]="pending()">
@@ -34,9 +34,10 @@
     </fieldset>
     @if (error()) { <p role="alert">{{ error() }}</p> }
     <div class="refund-editor__actions">
-      <button type="button" (click)="close()" [disabled]="pending()">Отмена</button>
-      <button type="submit" [disabled]="pending() || editorForm.invalid || !form.kinds.length" [attr.aria-busy]="pending()">
-        Сохранить @if (pending()) { <span class="refund-editor__spinner" aria-hidden="true"></span> }
+      <button class="conference-controls__button" type="button" (click)="close()" [disabled]="pending()">Отмена</button>
+      <button class="conference-controls__button conference-controls__button--primary conference-controls__button--pending"
+              type="submit" [disabled]="pending() || editorForm.invalid || !form.kinds.length" [attr.aria-busy]="pending()">
+        Сохранить @if (pending()) { <span class="conference-controls__spinner" aria-hidden="true"></span> }
       </button>
     </div>
   </form>

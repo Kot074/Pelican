@@ -1,5 +1,5 @@
-<section class="refunds">
-  <h2>Реестр возвратов</h2>
+<section class="refunds conference-controls">
+  <h1>Реестр возвратов</h1>
   <form class="refunds__filters" (ngSubmit)="load()">
     <label>Поиск по ФИО и конференции <input type="search" name="search" [(ngModel)]="filters.search"></label>
     <fieldset>
@@ -12,11 +12,13 @@
       <label>С <input type="date" name="refundFrom" [(ngModel)]="filters.refundFrom"></label>
       <label>По <input type="date" name="refundTo" [(ngModel)]="filters.refundTo"></label>
     </fieldset>
-    <button type="submit" [disabled]="invalidRange || loading()" [attr.aria-busy]="loading()">
-      Применить @if (loading()) { <span class="refunds__spinner" aria-hidden="true"></span> }
+    <button class="conference-controls__button conference-controls__button--primary conference-controls__button--pending"
+            type="submit" [disabled]="invalidRange || loading()" [attr.aria-busy]="loading()">
+      Применить @if (loading()) { <span class="conference-controls__spinner" aria-hidden="true"></span> }
     </button>
-    <button type="button" (click)="exportPdf()" [disabled]="loading() || exporting() || !!loadError()" [attr.aria-busy]="exporting()">
-      Выгрузить PDF @if (exporting()) { <span class="refunds__spinner" aria-hidden="true"></span> }
+    <button class="conference-controls__button conference-controls__button--pending"
+            type="button" (click)="exportPdf()" [disabled]="loading() || exporting() || !!loadError()" [attr.aria-busy]="exporting()">
+      Выгрузить PDF @if (exporting()) { <span class="conference-controls__spinner" aria-hidden="true"></span> }
     </button>
   </form>
   @if (invalidRange) { <p role="alert">Начальная дата должна быть раньше конечной или совпадать с ней.</p> }
@@ -29,7 +31,7 @@
       <tbody>
         @for (record of records(); track record.id) {
           <tr (click)="!loading() && editor.edit(record)">
-            <td><button type="button" [disabled]="loading()" (click)="$event.stopPropagation(); editor.edit(record)"
+            <td><button class="refunds__row-button" type="button" [disabled]="loading()" (click)="$event.stopPropagation(); editor.edit(record)"
                         [attr.aria-label]="'Редактировать возврат ' + record.number">{{ record.number }}</button></td>
             <td>{{ record.lastName }}</td><td>{{ record.firstName }}</td><td>{{ record.patronymic }}</td>
             <td>{{ record.kind }}</td><td>{{ record.conference }}</td>

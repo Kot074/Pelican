@@ -8,7 +8,7 @@ import {RefundRecord, refundsUrl} from '../refund-record';
   selector: 'app-refund-editor',
   imports: [FormsModule],
   templateUrl: './refund-editor.html',
-  styleUrl: './refund-editor.css',
+  styleUrls: ['../../common/conference-controls.css', './refund-editor.css'],
 })
 export class RefundEditor {
   private readonly http = inject(HttpClient);

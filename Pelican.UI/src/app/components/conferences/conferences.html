@@ -135,7 +135,8 @@
           <span class="conferences__panel">Обработал: {{ form.processorName }}</span>
           @if (canWrite() && !item.archived) {
             @if (form.id; as id) {
-              <button type="button" [disabled]="busy()" (click)="refundEditor.open(item.id, id)">Возврат</button>
+              <button class="conferences__button" type="button" [disabled]="busy()"
+                      (click)="refundEditor.open(item.id, id)">Возврат</button>
               <button class="conferences__picker-close conferences__picker-close--delete" type="button"
                       title="Удалить доклад" aria-label="Удалить доклад" [disabled]="busy()" (click)="removePaper(editor, id, item)">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"

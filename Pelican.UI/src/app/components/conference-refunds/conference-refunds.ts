@@ -10,7 +10,7 @@ import {RefundRecord, refundsUrl} from './refund-record';
   selector: 'app-conference-refunds',
   imports: [DatePipe, FormsModule, RefundEditor],
   templateUrl: './conference-refunds.html',
-  styleUrl: './conference-refunds.css',
+  styleUrls: ['../common/conference-controls.css', './conference-refunds.css'],
 })
 export class ConferenceRefunds {
   private readonly http = inject(HttpClient);

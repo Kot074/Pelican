@@ -1,21 +1,23 @@
-.refunds { padding: 1rem; min-width: 0; }
+:host { display: block; width: 100%; height: 100%; overflow-y: auto; }
+.refunds { padding: clamp(12px, 3vw, 20px); min-width: 0; }
+.refunds h1 { margin-bottom: 1.5rem; color: #1a1a1a; font-size: 1.8rem; font-weight: 600; }
 .refunds__filters { display: flex; align-items: end; flex-wrap: wrap; gap: .75rem; margin-bottom: 1rem; }
-.refunds__filters fieldset { display: flex; flex-wrap: wrap; gap: .5rem; margin: 0; border: 1px solid #d5dce7; }
-.refunds__filters label { display: grid; gap: .25rem; }
-.refunds__filters button { min-width: 9.5rem; }
+.refunds__filters fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  min-width: 0;
+  max-width: 100%;
+  padding: .5rem .75rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.refunds__filters legend { padding-inline: .25rem; font-weight: 500; }
+.refunds__row-button { border: 0; background: transparent; color: #235d9e; font: inherit; cursor: pointer; }
+.refunds__row-button:hover:enabled { text-decoration: underline; }
 .refunds__table-container { overflow: auto; }
 .refunds__table { width: 100%; border-collapse: collapse; }
 .refunds__table :is(th, td) { padding: .5rem; border: 1px solid #d5dce7; text-align: left; }
 .refunds__table th { background: #edf2f8; }
 .refunds__table tbody tr:has(button) { cursor: pointer; }
 .refunds__table tbody tr:has(button):hover { background: #f3f7fc; }
-.refunds__spinner {
-  display: inline-block;
-  width: .75em;
-  height: .75em;
-  border: 2px solid currentColor;
-  border-right-color: transparent;
-  border-radius: 50%;
-  animation: refunds-spin .7s linear infinite;
-}
-@keyframes refunds-spin { to { transform: rotate(360deg); } }
