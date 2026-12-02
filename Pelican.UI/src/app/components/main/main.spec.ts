@@ -97,10 +97,11 @@ describe('Administration navigation', () => {
     const links = Array.from(submenu.querySelectorAll('a'));
     expect(links.map(link => [link.textContent.trim(), link.getAttribute('href')])).toEqual([
       ['Конференции', '/conferences'],
+      ['Реестр возвратов', '/conference-refunds'],
       ['Шаблоны', '/templates'],
     ]);
 
-    links[1].click();
+    links[2].click();
     await harness.fixture.whenStable();
     harness.detectChanges();
     expect(TestBed.inject(Router).url).toBe('/templates');

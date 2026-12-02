@@ -1,0 +1,35 @@
+.refund-editor {
+  width: min(34rem, 92vw);
+  max-height: 90dvh;
+  border: 0;
+  border-radius: .75rem;
+  padding: 1.25rem;
+}
+.refund-editor::backdrop { background: rgb(16 24 40 / 50%); }
+.refund-editor h2 { margin-top: 0; }
+.refund-editor__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: .75rem;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.refund-editor__fields label { display: grid; align-content: start; gap: .25rem; min-width: 0; }
+.refund-editor__fields :is(input, select, textarea) { width: 100%; box-sizing: border-box; }
+.refund-editor__kinds { border: 1px solid #d5dce7; padding: .25rem .5rem; }
+.refund-editor__kinds summary { cursor: pointer; }
+.refund-editor__kinds label { display: flex; align-items: center; }
+.refund-editor__kinds input { width: auto; }
+.refund-editor__actions { display: flex; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }
+.refund-editor__actions button { min-width: 8rem; }
+.refund-editor__spinner {
+  display: inline-block;
+  width: .75em;
+  height: .75em;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: refund-editor-spin .7s linear infinite;
+}
+@keyframes refund-editor-spin { to { transform: rotate(360deg); } }

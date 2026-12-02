@@ -60,6 +60,20 @@ public sealed class PelicanDataDbContext(DbContextOptions<PelicanDataDbContext> 
             entity.HasOne<ConferenceEntity>().WithMany().HasForeignKey(item => item.ConferenceId);
         });
 
+        modelBuilder.Entity<ConferenceRefund>(entity =>
+        {
+            entity.ToTable("pelican_conferences_refunds");
+            foreach (var property in entity.Metadata.GetProperties().Where(property => property.ClrType == typeof(string)))
+                entity.Property(property.Name).HasMaxLength(500).ForMySQLHasCharset("utf8mb4");
+            entity.Property(item => item.RegistrationDate).HasColumnType("date");
+            entity.Property(item => item.DispatchDate).HasColumnType("date");
+            entity.Property(item => item.RefundDate).HasColumnType("date");
+            entity.Property(item => item.DeliveryDate).HasColumnType("date");
+            entity.Property(item => item.Amount).HasPrecision(12, 2);
+            entity.HasIndex(item => item.RegistrationDate);
+            entity.HasIndex(item => item.RefundDate);
+        });
+
         modelBuilder.Entity<ConsumerEntity>(entity =>
         {
             entity.ToTable("pelican_consumers_consumer");

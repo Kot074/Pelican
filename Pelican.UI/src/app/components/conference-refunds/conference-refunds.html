@@ -1,0 +1,49 @@
+<section class="refunds">
+  <h2>Реестр возвратов</h2>
+  <form class="refunds__filters" (ngSubmit)="load()">
+    <label>Поиск по ФИО и конференции <input type="search" name="search" [(ngModel)]="filters.search"></label>
+    <fieldset>
+      <legend>Дата регистрации</legend>
+      <label>С <input type="date" name="registrationFrom" [(ngModel)]="filters.registrationFrom"></label>
+      <label>По <input type="date" name="registrationTo" [(ngModel)]="filters.registrationTo"></label>
+    </fieldset>
+    <fieldset>
+      <legend>Дата возврата</legend>
+      <label>С <input type="date" name="refundFrom" [(ngModel)]="filters.refundFrom"></label>
+      <label>По <input type="date" name="refundTo" [(ngModel)]="filters.refundTo"></label>
+    </fieldset>
+    <button type="submit" [disabled]="invalidRange || loading()" [attr.aria-busy]="loading()">
+      Применить @if (loading()) { <span class="refunds__spinner" aria-hidden="true"></span> }
+    </button>
+    <button type="button" (click)="exportPdf()" [disabled]="loading() || exporting() || !!loadError()" [attr.aria-busy]="exporting()">
+      Выгрузить PDF @if (exporting()) { <span class="refunds__spinner" aria-hidden="true"></span> }
+    </button>
+  </form>
+  @if (invalidRange) { <p role="alert">Начальная дата должна быть раньше конечной или совпадать с ней.</p> }
+  @if (loadError()) { <p role="alert">{{ loadError() }}</p> }
+  @if (exportError()) { <p role="alert">{{ exportError() }}</p> }
+
+  <div class="refunds__table-container" [attr.aria-busy]="loading()">
+    <table class="refunds__table">
+      <thead><tr>@for (header of headers; track header) { <th scope="col">{{ header }}</th> }</tr></thead>
+      <tbody>
+        @for (record of records(); track record.id) {
+          <tr (click)="!loading() && editor.edit(record)">
+            <td><button type="button" [disabled]="loading()" (click)="$event.stopPropagation(); editor.edit(record)"
+                        [attr.aria-label]="'Редактировать возврат ' + record.number">{{ record.number }}</button></td>
+            <td>{{ record.lastName }}</td><td>{{ record.firstName }}</td><td>{{ record.patronymic }}</td>
+            <td>{{ record.kind }}</td><td>{{ record.conference }}</td>
+            <td>{{ record.registrationDate | date:'dd.MM.yyyy':'UTC' }}</td>
+            <td>{{ record.refundDate | date:'dd.MM.yyyy':'UTC' }}</td>
+            <td>{{ record.deliveryDate | date:'dd.MM.yyyy':'UTC' }}</td>
+            <td>{{ record.amount === null ? '' : money.format(record.amount) }}</td><td>{{ record.otherReason || record.reason }}</td>
+            <td></td><td>{{ record.npi }}</td>
+          </tr>
+        } @empty {
+          @if (!loading() && !loadError()) { <tr><td [attr.colspan]="headers.length">Записей нет</td></tr> }
+        }
+      </tbody>
+    </table>
+  </div>
+  <app-refund-editor #editor (saved)="refresh()" />
+</section>

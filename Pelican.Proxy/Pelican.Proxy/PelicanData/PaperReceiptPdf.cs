@@ -50,7 +50,7 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
             var input = operations.Clone();
             return await Task.Run(() =>
             {
-                _ = FontSetup.Value;
+                EnsureFonts();
                 var renderer = new PdfDocumentRenderer { Document = CreateDocument(input, token, layout) };
                 token.ThrowIfCancellationRequested();
                 renderer.RenderDocument();
@@ -66,6 +66,8 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
             throw new PaperReceiptPdfException(error);
         }
     }
+
+    internal static void EnsureFonts() => _ = FontSetup.Value;
 
     internal static Document CreateDocument(JsonElement operations, CancellationToken cancellationToken = default,
         PaperPdfLayout layout = PaperPdfLayout.Receipt)

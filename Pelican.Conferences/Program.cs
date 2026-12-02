@@ -11,6 +11,12 @@ builder.Services.AddHttpClient("Proxy", client =>
 var app = builder.Build();
 app.MapGet("/api/info", () => Results.Ok(new { name = "Pelican.Conferences" }));
 var conferences = app.MapGroup("/api/conferences");
+conferences.MapGet("/refunds", (HttpContext context, IHttpClientFactory clients) => Forward(context, clients, "/refunds"));
+conferences.MapGet("/refunds/pdf", (HttpContext context, IHttpClientFactory clients) => Forward(context, clients, "/refunds/pdf"));
+conferences.MapPut("/refunds/{id:guid}", (HttpContext context, IHttpClientFactory clients, Guid id) =>
+    Forward(context, clients, $"/refunds/{id}"));
+conferences.MapPost("/{id:guid}/papers/{paperId:guid}/refunds", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>
+    Forward(context, clients, $"/{id}/papers/{paperId}/refunds"));
 conferences.MapGet("/templates/paper-receipt", (HttpContext context, IHttpClientFactory clients) =>
     Forward(context, clients, "/templates/paper-receipt"));
 conferences.MapPut("/templates/paper-receipt", (HttpContext context, IHttpClientFactory clients) =>

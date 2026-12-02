@@ -1,0 +1,43 @@
+<dialog #dialog class="refund-editor" aria-label="Возврат" (cancel)="pending() && $event.preventDefault()">
+  <h2>{{ editing ? 'Редактирование возврата' : 'Новый возврат' }}</h2>
+  <form #editorForm="ngForm" (ngSubmit)="save()">
+    <fieldset class="refund-editor__fields" [disabled]="pending()">
+      <label>Номер <input name="number" [(ngModel)]="form.number" required maxlength="150"></label>
+      <div>
+        <span id="refund-kind-label">Характер возврата</span>
+        <details #kindPicker class="refund-editor__kinds">
+          <summary aria-labelledby="refund-kind-label refund-kind-selection" id="refund-kind-selection">
+            {{ form.kinds.join(', ') || 'Выберите значения' }}
+          </summary>
+          @for (kind of kinds; track kind) {
+            <label><input #option type="checkbox" [checked]="form.kinds.includes(kind)"
+                          (change)="toggle(kind, option.checked)"> {{ kind }}</label>
+          }
+        </details>
+      </div>
+      <label>Дата отправления <input type="date" name="dispatchDate" [(ngModel)]="form.dispatchDate"></label>
+      <label>Дата возврата <input type="date" name="refundDate" [(ngModel)]="form.refundDate"></label>
+      <label>Сумма возврата <input type="number" min="0" max="9999999999.99" step="0.01" name="amount" [(ngModel)]="form.amount"></label>
+      <label>Причина возврата
+        <select name="reason" [(ngModel)]="form.reason" required>
+          <option value="" disabled>Выберите причину</option>
+          @for (reason of reasons; track reason) { <option [value]="reason">{{ reason }}</option> }
+        </select>
+      </label>
+      @if (form.reason === 'Другое') {
+        <label>Другая причина <textarea name="otherReason" [(ngModel)]="form.otherReason" required maxlength="500"></textarea></label>
+      }
+      @if (editing) {
+        <label>Дата доставки <input type="date" name="deliveryDate" [(ngModel)]="form.deliveryDate"></label>
+        <label>НПИ <input name="npi" [(ngModel)]="form.npi" maxlength="150"></label>
+      }
+    </fieldset>
+    @if (error()) { <p role="alert">{{ error() }}</p> }
+    <div class="refund-editor__actions">
+      <button type="button" (click)="close()" [disabled]="pending()">Отмена</button>
+      <button type="submit" [disabled]="pending() || editorForm.invalid || !form.kinds.length" [attr.aria-busy]="pending()">
+        Сохранить @if (pending()) { <span class="refund-editor__spinner" aria-hidden="true"></span> }
+      </button>
+    </div>
+  </form>
+</dialog>
