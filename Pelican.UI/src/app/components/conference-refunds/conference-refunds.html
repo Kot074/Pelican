@@ -1,31 +1,57 @@
 <section class="refunds conference-controls">
-  <h1>Реестр возвратов</h1>
-  <form class="refunds__filters" (ngSubmit)="load()">
-    <label>Поиск по ФИО и конференции <input type="search" name="search" [(ngModel)]="filters.search"></label>
+  <header class="refunds__header">
+    <h1>Реестр возвратов</h1>
+    <button class="conference-controls__button conference-controls__button--pending"
+            type="button" (click)="exportPdf()"
+            [disabled]="loading() || exporting() || invalidRange || !!loadError()" [attr.aria-busy]="exporting()">
+      Выгрузить PDF @if (exporting()) { <span class="conference-controls__spinner" aria-hidden="true"></span> }
+    </button>
+  </header>
+  <div class="refunds__filter-actions">
+    <button class="conference-controls__button refunds__filter-toggle" type="button" aria-controls="refund-filters"
+            [attr.aria-expanded]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())">
+      Фильтры
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+           [class.refunds__chevron--open]="filtersOpen()" aria-hidden="true">
+        <path d="m6 9 6 6 6-6" />
+      </svg>
+    </button>
+    <button class="conference-controls__button refunds__reset" type="button"
+            aria-label="Сбросить фильтры" title="Сбросить фильтры"
+            [disabled]="!hasFilters" [attr.aria-busy]="resetting()" (click)="resetFilters()">
+      @if (resetting()) {
+        <span class="conference-controls__spinner" aria-hidden="true"></span>
+      } @else {
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 12a9 9 0 1 1 2.6 6.4M3 6v6h6" />
+        </svg>
+      }
+    </button>
+  </div>
+  <div id="refund-filters" class="refunds__filters" [hidden]="!filtersOpen()">
+    <label>Поиск по ФИО и конференции
+      <input type="search" [ngModel]="filters.search" (ngModelChange)="changeFilter('search', $event)">
+    </label>
     <fieldset>
       <legend>Дата регистрации</legend>
-      <label>С <input type="date" name="registrationFrom" [(ngModel)]="filters.registrationFrom"></label>
-      <label>По <input type="date" name="registrationTo" [(ngModel)]="filters.registrationTo"></label>
+      <label>С <input type="date" [ngModel]="filters.registrationFrom" (ngModelChange)="changeFilter('registrationFrom', $event)"></label>
+      <label>По <input type="date" [ngModel]="filters.registrationTo" (ngModelChange)="changeFilter('registrationTo', $event)"></label>
     </fieldset>
     <fieldset>
       <legend>Дата возврата</legend>
-      <label>С <input type="date" name="refundFrom" [(ngModel)]="filters.refundFrom"></label>
-      <label>По <input type="date" name="refundTo" [(ngModel)]="filters.refundTo"></label>
+      <label>С <input type="date" [ngModel]="filters.refundFrom" (ngModelChange)="changeFilter('refundFrom', $event)"></label>
+      <label>По <input type="date" [ngModel]="filters.refundTo" (ngModelChange)="changeFilter('refundTo', $event)"></label>
     </fieldset>
-    <button class="conference-controls__button conference-controls__button--primary conference-controls__button--pending"
-            type="submit" [disabled]="invalidRange || loading()" [attr.aria-busy]="loading()">
-      Применить @if (loading()) { <span class="conference-controls__spinner" aria-hidden="true"></span> }
-    </button>
-    <button class="conference-controls__button conference-controls__button--pending"
-            type="button" (click)="exportPdf()" [disabled]="loading() || exporting() || !!loadError()" [attr.aria-busy]="exporting()">
-      Выгрузить PDF @if (exporting()) { <span class="conference-controls__spinner" aria-hidden="true"></span> }
-    </button>
-  </form>
+  </div>
   @if (invalidRange) { <p role="alert">Начальная дата должна быть раньше конечной или совпадать с ней.</p> }
   @if (loadError()) { <p role="alert">{{ loadError() }}</p> }
   @if (exportError()) { <p role="alert">{{ exportError() }}</p> }
 
   <div class="refunds__table-container" [attr.aria-busy]="loading()">
+    @if (loading() && !resetting()) {
+      <span class="conference-controls__spinner refunds__table-spinner" role="status" aria-label="Загрузка реестра"></span>
+    }
     <table class="refunds__table">
       <thead><tr>@for (header of headers; track header) { <th scope="col">{{ header }}</th> }</tr></thead>
       <tbody>

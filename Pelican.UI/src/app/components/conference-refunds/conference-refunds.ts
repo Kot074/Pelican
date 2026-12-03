@@ -1,10 +1,15 @@
 import {DatePipe} from '@angular/common';
 import {HttpClient, HttpParams} from '@angular/common/http';
 import {Component, inject, signal} from '@angular/core';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormsModule} from '@angular/forms';
-import {firstValueFrom} from 'rxjs';
+import {catchError, EMPTY, finalize, firstValueFrom, of, Subject, switchMap, tap, timer} from 'rxjs';
 import {RefundEditor} from './refund-editor/refund-editor';
 import {RefundRecord, refundsUrl} from './refund-record';
+
+const emptyFilters = {search: '', registrationFrom: '', registrationTo: '', refundFrom: '', refundTo: ''};
+type RefundFilter = keyof typeof emptyFilters;
+type LoadRequest = {params: HttpParams; delay: number};
 
 @Component({
   selector: 'app-conference-refunds',
@@ -14,19 +19,49 @@ import {RefundRecord, refundsUrl} from './refund-record';
 })
 export class ConferenceRefunds {
   private readonly http = inject(HttpClient);
+  private readonly requests = new Subject<LoadRequest | null>();
   private applied = new HttpParams();
   protected readonly money = new Intl.NumberFormat('ru-RU', {minimumFractionDigits: 2, maximumFractionDigits: 2});
   protected readonly records = signal<RefundRecord[]>([]);
   protected readonly loading = signal(false);
+  protected readonly resetting = signal(false);
+  protected readonly filtersOpen = signal(true);
   protected readonly exporting = signal(false);
   protected readonly loadError = signal('');
   protected readonly exportError = signal('');
-  protected readonly filters = {search: '', registrationFrom: '', registrationTo: '', refundFrom: '', refundTo: ''};
+  protected filters = {...emptyFilters};
   protected readonly headers = ['Номер', 'Фамилия', 'Имя', 'Отчество', 'Характер возврата', 'Конференция',
     'Дата регистрации', 'Дата возврата', 'Дата доставки', 'Сумма возврата', 'Причина возврата', 'Статус', 'НПИ'];
 
   constructor() {
-    void this.load();
+    this.requests.pipe(
+      switchMap(request => {
+        if (!request) {
+          this.loading.set(false);
+          return EMPTY;
+        }
+        this.loading.set(true);
+        this.loadError.set('');
+        const start = request.delay ? timer(request.delay) : of(0);
+        return start.pipe(
+          switchMap(() => this.http.get<RefundRecord[]>(refundsUrl, {params: request.params})),
+          tap(records => {
+            this.records.set(records);
+            this.applied = request.params;
+          }),
+          catchError(() => {
+            this.loadError.set('Не удалось загрузить реестр возвратов.');
+            return EMPTY;
+          }),
+          finalize(() => {
+            this.loading.set(false);
+            this.resetting.set(false);
+          }),
+        );
+      }),
+      takeUntilDestroyed(),
+    ).subscribe();
+    this.load();
   }
 
   protected get invalidRange(): boolean {
@@ -35,34 +70,39 @@ export class ConferenceRefunds {
       refundFrom && refundTo && refundFrom > refundTo);
   }
 
-  protected async load(): Promise<void> {
-    if (this.invalidRange || this.loading()) return;
+  protected get hasFilters(): boolean {
+    return Object.values(this.filters).some(Boolean);
+  }
+
+  protected changeFilter(field: RefundFilter, value: string): void {
+    this.filters[field] = value;
+    this.load(field === 'search' ? 500 : 0);
+  }
+
+  protected resetFilters(): void {
+    this.filters = {...emptyFilters};
+    this.load();
+    this.resetting.set(this.loading());
+  }
+
+  private load(delay = 0): void {
+    if (this.invalidRange) {
+      this.requests.next(null);
+      return;
+    }
     let params = new HttpParams();
     for (const [name, value] of Object.entries(this.filters)) {
-      if (value) params = params.set(name, value);
+      if (value.trim()) params = params.set(name, value.trim());
     }
-    await this.fetch(params);
+    this.requests.next({params, delay});
   }
 
   protected refresh(): void {
-    void this.fetch(this.applied);
-  }
-
-  private async fetch(params: HttpParams): Promise<void> {
-    this.loading.set(true);
-    this.loadError.set('');
-    try {
-      this.records.set(await firstValueFrom(this.http.get<RefundRecord[]>(refundsUrl, {params})));
-      this.applied = params;
-    } catch {
-      this.loadError.set('Не удалось загрузить реестр возвратов.');
-    } finally {
-      this.loading.set(false);
-    }
+    this.load();
   }
 
   protected async exportPdf(): Promise<void> {
-    if (this.loading() || this.exporting()) return;
+    if (this.loading() || this.exporting() || this.invalidRange || this.loadError()) return;
     this.exporting.set(true);
     this.exportError.set('');
     try {
