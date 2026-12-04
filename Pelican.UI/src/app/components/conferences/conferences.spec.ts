@@ -280,16 +280,16 @@ describe('Conferences', () => {
 
     fixture.debugElement.query(By.directive(RefundEditor)).componentInstance.saved.emit();
     fixture.detectChanges();
-    expect(badge()?.textContent).toBe('Частичный возврат');
+    expect(badge()?.textContent).toBe('Применен возврат');
 
     buttonIn(host, paidPaper.details.title).click();
     fixture.detectChanges();
-    expect(badge()?.textContent).toBe('Частичный возврат');
+    expect(badge()?.textContent).toBe('Применен возврат');
     expect(dialog.querySelector('.conferences__paid')?.textContent).toBe('Оплачено');
 
     buttonIn(host, otherPaper.details.title).click();
     fixture.detectChanges();
-    expect(badge()?.textContent).toBe('Частичный возврат');
+    expect(badge()?.textContent).toBe('Применен возврат');
   });
 
   it('shows payment progress inside the button and only clears payment after confirmation', async () => {
