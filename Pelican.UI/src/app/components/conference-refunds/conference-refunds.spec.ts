@@ -40,18 +40,22 @@ describe('ConferenceRefunds filters', () => {
     toggle.click();
     fixture.detectChanges();
     expect(filters.hidden).toBe(true);
+    expect(reset.closest('[hidden]')).toBe(filters);
+    expect(toggle.closest('[hidden]')).toBeNull();
     expect(registrationFrom.value).toBe('2026-12-01');
     exportButton.click();
     const pdf = http.expectOne(request => request.url === `${refundsUrl}/pdf`);
     expect(pdf.request.params.toString()).toBe(current.request.params.toString());
     pdf.flush(new Blob(), {status: 500, statusText: 'Test failure'});
 
+    toggle.click();
+    fixture.detectChanges();
     reset.click();
     fixture.detectChanges();
     http.expectOne(refundsUrl).flush([]);
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(filters.hidden).toBe(true);
+    expect(filters.hidden).toBe(false);
     expect(registrationFrom.value).toBe('');
     expect(reset.disabled).toBe(true);
     http.verify();

@@ -7,49 +7,50 @@
       Выгрузить PDF @if (exporting()) { <span class="conference-controls__spinner" aria-hidden="true"></span> }
     </button>
   </header>
-  <div class="refunds__filter-actions">
-    <button class="conference-controls__button refunds__filter-toggle" type="button" aria-controls="refund-filters"
-            [attr.aria-expanded]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())">
-      Фильтры
+  <div class="refunds__filter-bar">
+    <div id="refund-filters" class="refunds__filters" [hidden]="!filtersOpen()">
+      <label class="refunds__search">Поиск
+        <input type="search" [ngModel]="filters.search" (ngModelChange)="changeFilter('search', $event)">
+      </label>
+      <fieldset>
+        <legend>Дата регистрации</legend>
+        <label>С <input type="date" [ngModel]="filters.registrationFrom" (ngModelChange)="changeFilter('registrationFrom', $event)"></label>
+        <label>По <input type="date" [ngModel]="filters.registrationTo" (ngModelChange)="changeFilter('registrationTo', $event)"></label>
+      </fieldset>
+      <fieldset>
+        <legend>Дата возврата</legend>
+        <label>С <input type="date" [ngModel]="filters.refundFrom" (ngModelChange)="changeFilter('refundFrom', $event)"></label>
+        <label>По <input type="date" [ngModel]="filters.refundTo" (ngModelChange)="changeFilter('refundTo', $event)"></label>
+      </fieldset>
+      <button class="conference-controls__button refunds__icon-button refunds__reset" type="button"
+              aria-label="Сбросить фильтры" title="Сбросить фильтры"
+              [disabled]="!hasFilters" [attr.aria-busy]="resetting()" (click)="resetFilters()">
+        @if (resetting()) {
+          <span class="conference-controls__spinner" aria-hidden="true"></span>
+        } @else {
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 1 2.6 6.4M3 6v6h6" />
+          </svg>
+        }
+      </button>
+    </div>
+    <button class="conference-controls__button refunds__icon-button" type="button" aria-controls="refund-filters"
+            [attr.aria-expanded]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())"
+            [attr.aria-label]="filtersOpen() ? 'Скрыть фильтры' : 'Показать фильтры'"
+            [title]="filtersOpen() ? 'Скрыть фильтры' : 'Показать фильтры'">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
            [class.refunds__chevron--open]="filtersOpen()" aria-hidden="true">
         <path d="m6 9 6 6 6-6" />
       </svg>
     </button>
-    <button class="conference-controls__button refunds__reset" type="button"
-            aria-label="Сбросить фильтры" title="Сбросить фильтры"
-            [disabled]="!hasFilters" [attr.aria-busy]="resetting()" (click)="resetFilters()">
-      @if (resetting()) {
-        <span class="conference-controls__spinner" aria-hidden="true"></span>
-      } @else {
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-             stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M3 12a9 9 0 1 1 2.6 6.4M3 6v6h6" />
-        </svg>
-      }
-    </button>
-  </div>
-  <div id="refund-filters" class="refunds__filters" [hidden]="!filtersOpen()">
-    <label>Поиск по ФИО и конференции
-      <input type="search" [ngModel]="filters.search" (ngModelChange)="changeFilter('search', $event)">
-    </label>
-    <fieldset>
-      <legend>Дата регистрации</legend>
-      <label>С <input type="date" [ngModel]="filters.registrationFrom" (ngModelChange)="changeFilter('registrationFrom', $event)"></label>
-      <label>По <input type="date" [ngModel]="filters.registrationTo" (ngModelChange)="changeFilter('registrationTo', $event)"></label>
-    </fieldset>
-    <fieldset>
-      <legend>Дата возврата</legend>
-      <label>С <input type="date" [ngModel]="filters.refundFrom" (ngModelChange)="changeFilter('refundFrom', $event)"></label>
-      <label>По <input type="date" [ngModel]="filters.refundTo" (ngModelChange)="changeFilter('refundTo', $event)"></label>
-    </fieldset>
   </div>
   @if (invalidRange) { <p role="alert">Начальная дата должна быть раньше конечной или совпадать с ней.</p> }
   @if (loadError()) { <p role="alert">{{ loadError() }}</p> }
   @if (exportError()) { <p role="alert">{{ exportError() }}</p> }
 
   <div class="refunds__table-container" [attr.aria-busy]="loading()">
-    @if (loading() && !resetting()) {
+    @if (loading() && (!resetting() || !filtersOpen())) {
       <span class="conference-controls__spinner refunds__table-spinner" role="status" aria-label="Загрузка реестра"></span>
     }
     <table class="refunds__table">
