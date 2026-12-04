@@ -4,6 +4,7 @@ import {Component, inject, signal} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormsModule} from '@angular/forms';
 import {catchError, EMPTY, finalize, firstValueFrom, of, Subject, switchMap, tap, timer} from 'rxjs';
+import {ConfirmService} from '../../services/confirm.service';
 import {RefundEditor} from './refund-editor/refund-editor';
 import {RefundRecord, refundsUrl} from './refund-record';
 
@@ -19,6 +20,7 @@ type LoadRequest = {params: HttpParams; delay: number};
 })
 export class ConferenceRefunds {
   private readonly http = inject(HttpClient);
+  private readonly confirmation = inject(ConfirmService);
   private readonly requests = new Subject<LoadRequest | null>();
   private applied = new HttpParams();
   protected readonly money = new Intl.NumberFormat('ru-RU', {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -27,8 +29,10 @@ export class ConferenceRefunds {
   protected readonly resetting = signal(false);
   protected readonly filtersOpen = signal(false);
   protected readonly exporting = signal(false);
+  protected readonly deletingId = signal<string | null>(null);
   protected readonly loadError = signal('');
   protected readonly exportError = signal('');
+  protected readonly deleteError = signal('');
   protected readonly rangeError = 'Дата «с» должна быть раньше даты «по» или совпадать с ней.';
   protected filters = {...emptyFilters};
   protected readonly headers = ['Номер', 'Фамилия', 'Имя', 'Отчество', 'Характер возврата', 'Конференция',
@@ -105,8 +109,27 @@ export class ConferenceRefunds {
     this.load();
   }
 
+  protected async deleteRecord(record: RefundRecord): Promise<void> {
+    if (this.loading() || this.deletingId() || this.exporting()) return;
+    if (!await this.confirmation.open(`Удалить запись о возврате № ${record.number}?`, {
+      title: 'Удаление возврата',
+    })) return;
+
+    this.deletingId.set(record.id);
+    this.deleteError.set('');
+    try {
+      await firstValueFrom(this.http.delete(`${refundsUrl}/${record.id}`));
+      this.records.update(records => records.filter(item => item.id !== record.id));
+      this.refresh();
+    } catch {
+      this.deleteError.set('Не удалось удалить запись о возврате. Повторите попытку.');
+    } finally {
+      this.deletingId.set(null);
+    }
+  }
+
   protected async exportPdf(): Promise<void> {
-    if (this.loading() || this.exporting() || this.invalidRange || this.loadError()) return;
+    if (this.loading() || this.exporting() || this.deletingId() || this.invalidRange || this.loadError()) return;
     this.exporting.set(true);
     this.exportError.set('');
     try {

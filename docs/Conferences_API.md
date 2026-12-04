@@ -159,6 +159,7 @@ UI открывает файл в новой вкладке. Изменения 
 | GET | `/refunds/pdf` | PDF с текущей выборкой в формате A4, альбомная ориентация |
 | POST | `/{conferenceId}/papers/{paperId}/refunds` | Создание возврата для существующего доклада |
 | PUT | `/refunds/{id}` | Обновление возврата |
+| DELETE | `/refunds/{id}` | Удаление возврата по ID. Возвращает HTTP 204, в том числе если запись уже отсутствует |
 
 Оба GET-маршрута принимают `search`, `registrationFrom`, `registrationTo`,
 `refundFrom` и `refundTo`. Даты передаются в формате `yyyy-MM-dd`; обе границы включаются.

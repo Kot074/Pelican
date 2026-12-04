@@ -73,6 +73,14 @@ public sealed class ConferenceRefundController(PelicanDataDbContext database) : 
         return NoContent();
     }
 
+    [HttpDelete("refunds/{id:guid}")]
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    {
+        if (!User.IsInRole("Admin")) return StatusCode(403);
+        await database.Set<ConferenceRefund>().Where(item => item.Id == id).ExecuteDeleteAsync(ct);
+        return NoContent();
+    }
+
     private static bool IsValid(ConferenceRefundInput input) =>
         input.Kinds.All(Kinds.Contains) && Reasons.Contains(input.Reason)
         && (input.Reason != "Другое" || !string.IsNullOrWhiteSpace(input.OtherReason))

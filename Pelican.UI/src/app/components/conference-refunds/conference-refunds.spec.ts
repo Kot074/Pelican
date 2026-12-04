@@ -1,10 +1,66 @@
 import {provideHttpClient} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {TestBed} from '@angular/core/testing';
+import {ConfirmService} from '../../services/confirm.service';
 import {ConferenceRefunds} from './conference-refunds';
 import {refundsUrl} from './refund-record';
 
 describe('ConferenceRefunds filters', () => {
+  it('deletes only after confirmation and refreshes the same filtered list', async () => {
+    TestBed.configureTestingModule({
+      imports: [ConferenceRefunds],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    const fixture = TestBed.createComponent(ConferenceRefunds);
+    const http = TestBed.inject(HttpTestingController);
+    const confirmation = TestBed.inject(ConfirmService);
+    const record = {id: 'first', number: '12', amount: null};
+    const remaining = {id: 'second', number: '13', amount: null};
+    http.expectOne(refundsUrl).flush([]);
+    fixture.detectChanges();
+
+    const host: HTMLElement = fixture.nativeElement;
+    const from = host.querySelector<HTMLInputElement>('input[type="date"]')!;
+    from.value = '2026-12-01';
+    from.dispatchEvent(new Event('input'));
+    const filteredUrl = refundsUrl + '?registrationFrom=2026-12-01';
+    http.expectOne(filteredUrl).flush([record, remaining]);
+    fixture.detectChanges();
+
+    const remove = host.querySelector<HTMLButtonElement>('[aria-label="Удалить возврат 12"]')!;
+    const request = {method: 'DELETE', url: refundsUrl + '/first'};
+    remove.click();
+    expect(confirmation.getConfirmData()()?.message).toContain('12');
+    confirmation.onCancel();
+    await fixture.whenStable();
+    http.expectNone(request);
+    expect(host.contains(remove)).toBe(true);
+
+    remove.click();
+    confirmation.onConfirm();
+    await Promise.resolve();
+    fixture.detectChanges();
+    expect(remove.getAttribute('aria-busy')).toBe('true');
+    http.expectOne(request).flush(null, {status: 500, statusText: 'Error'});
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(host.querySelector('[role="alert"]')?.textContent).toContain('Не удалось удалить');
+    expect(host.contains(remove)).toBe(true);
+
+    remove.click();
+    confirmation.onConfirm();
+    await Promise.resolve();
+    http.expectOne(request).flush(null, {status: 204, statusText: 'No Content'});
+    await Promise.resolve();
+    http.expectOne(filteredUrl).flush([remaining]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(host.contains(remove)).toBe(false);
+    expect(host.querySelector('[aria-label="Удалить возврат 13"]')).toBeTruthy();
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+    http.verify();
+  });
+
   it('cancels older requests, preserves collapsed filters, and resets the full selection', async () => {
     TestBed.configureTestingModule({
       imports: [ConferenceRefunds],

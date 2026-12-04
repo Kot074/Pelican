@@ -3,7 +3,7 @@
     <h1>Реестр возвратов</h1>
     <button class="conference-controls__button conference-controls__button--pending"
             type="button" (click)="exportPdf()"
-            [disabled]="loading() || exporting() || invalidRange || !!loadError()" [attr.aria-busy]="exporting()">
+            [disabled]="loading() || exporting() || !!deletingId() || invalidRange || !!loadError()" [attr.aria-busy]="exporting()">
       Выгрузить PDF @if (exporting()) { <span class="conference-controls__spinner" aria-hidden="true"></span> }
     </button>
   </header>
@@ -50,17 +50,18 @@
   </div>
   @if (loadError()) { <p role="alert">{{ loadError() }}</p> }
   @if (exportError()) { <p role="alert">{{ exportError() }}</p> }
+  @if (deleteError()) { <p role="alert">{{ deleteError() }}</p> }
 
   <div class="refunds__table-container" [attr.aria-busy]="loading()">
     @if (loading() && (!resetting() || !filtersOpen())) {
       <span class="conference-controls__spinner refunds__table-spinner" role="status" aria-label="Загрузка реестра"></span>
     }
     <table class="refunds__table">
-      <thead><tr>@for (header of headers; track header) { <th scope="col">{{ header }}</th> }</tr></thead>
+      <thead><tr>@for (header of headers; track header) { <th scope="col">{{ header }}</th> }<th scope="col">Действия</th></tr></thead>
       <tbody>
         @for (record of records(); track record.id) {
-          <tr (click)="!loading() && editor.edit(record)">
-            <td><button class="refunds__row-button" type="button" [disabled]="loading()" (click)="$event.stopPropagation(); editor.edit(record)"
+          <tr (click)="!loading() && !deletingId() && editor.edit(record)">
+            <td><button class="refunds__row-button" type="button" [disabled]="loading() || !!deletingId()" (click)="$event.stopPropagation(); editor.edit(record)"
                         [attr.aria-label]="'Редактировать возврат ' + record.number">{{ record.number }}</button></td>
             <td>{{ record.lastName }}</td><td>{{ record.firstName }}</td><td>{{ record.patronymic }}</td>
             <td>{{ record.kind }}</td><td>{{ record.conference }}</td>
@@ -69,9 +70,21 @@
             <td>{{ record.deliveryDate | date:'dd.MM.yyyy':'UTC' }}</td>
             <td>{{ record.amount === null ? '' : money.format(record.amount) }}</td><td>{{ record.otherReason || record.reason }}</td>
             <td></td><td>{{ record.npi }}</td>
+            <td>
+              <button class="conference-controls__button conference-controls__button--pending" type="button"
+                      [attr.aria-label]="'Удалить возврат ' + record.number"
+                      [attr.aria-busy]="deletingId() === record.id"
+                      [disabled]="loading() || !!deletingId() || exporting()"
+                      (click)="$event.stopPropagation(); deleteRecord(record)">
+                Удалить
+                @if (deletingId() === record.id) {
+                  <span class="conference-controls__spinner" aria-hidden="true"></span>
+                }
+              </button>
+            </td>
           </tr>
         } @empty {
-          @if (!loading() && !loadError()) { <tr><td [attr.colspan]="headers.length">Записей нет</td></tr> }
+          @if (!loading() && !loadError()) { <tr><td [attr.colspan]="headers.length + 1">Записей нет</td></tr> }
         }
       </tbody>
     </table>

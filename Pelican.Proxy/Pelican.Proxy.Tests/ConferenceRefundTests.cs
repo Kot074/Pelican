@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Pelican.Proxy.PelicanData;
 using Xunit;
@@ -51,7 +52,7 @@ public sealed class ConferenceRefundTests
     }
 
     [Fact]
-    public async Task NonAdminCannotReadOrExportRegistry()
+    public async Task NonAdminCannotReadExportOrDeleteRegistryEntries()
     {
         using var database = new PelicanDataDbContext(new DbContextOptionsBuilder<PelicanDataDbContext>().Options);
         var controller = new ConferenceRefundController(database)
@@ -67,5 +68,34 @@ public sealed class ConferenceRefundTests
         var filter = new ConferenceRefundFilter(null, null, null, null, null);
         Assert.Equal(403, Assert.IsType<StatusCodeResult>(await controller.List(filter, default)).StatusCode);
         Assert.Equal(403, Assert.IsType<StatusCodeResult>(await controller.Export(filter, default)).StatusCode);
+        Assert.Equal(403, Assert.IsType<StatusCodeResult>(await controller.Delete(Guid.NewGuid(), default)).StatusCode);
+    }
+
+    [Fact]
+    public async Task AdminDeletesOnlyTheRequestedRefundAndCanRetry()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var database = new PelicanDataDbContext(
+            new DbContextOptionsBuilder<PelicanDataDbContext>().UseSqlite(connection).Options);
+        await database.Database.EnsureCreatedAsync();
+        var target = new ConferenceRefund { Id = Guid.NewGuid(), PaperId = Guid.NewGuid() };
+        var remaining = new ConferenceRefund { Id = Guid.NewGuid(), PaperId = target.PaperId };
+        database.AddRange(target, remaining);
+        await database.SaveChangesAsync();
+        var controller = new ConferenceRefundController(database)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, "Admin")], "test"))
+                }
+            }
+        };
+
+        Assert.IsType<NoContentResult>(await controller.Delete(target.Id, default));
+        Assert.IsType<NoContentResult>(await controller.Delete(target.Id, default));
+        Assert.Equal(remaining.Id, await database.Set<ConferenceRefund>().Select(item => item.Id).SingleAsync());
     }
 }
