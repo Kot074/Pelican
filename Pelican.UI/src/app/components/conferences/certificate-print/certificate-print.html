@@ -3,7 +3,7 @@
   <h2 id="certificate-print-title">Печать справки</h2>
   <form #form class="certificate-print__form" (submit)="openPdf($event)">
     <label>Исх. номер
-      <input name="outgoingNumber" type="text" maxlength="100">
+      <input #outgoingNumber name="outgoingNumber" type="text" maxlength="150">
     </label>
     <label>Номер конференции
       <input name="number" type="text" pattern="[ -~]+" maxlength="100" required>

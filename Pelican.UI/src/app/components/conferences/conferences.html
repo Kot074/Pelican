@@ -178,7 +178,7 @@
           <div class="conferences__paper-document-actions" role="group" aria-label="Документы">
             <div class="conferences__paper-action-buttons">
               <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy()"
-                      (click)="certificatePrint.open(item.id, paperId, form.authorId)">Печать справки</button>
+                      (click)="certificatePrint.open(item.id, paperId, form.authorId, form.incomingNumber)">Печать справки</button>
               <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy()"
                       (click)="showAgreementForm(agreementDialog, item.id, paperId)">Сформировать договор</button>
             </div>

@@ -26,7 +26,7 @@ internal static class CertificateContent
         number.All(character => character is >= ' ' and <= '~') &&
         request.Date != default && request.ReleaseMonth is >= 1 and <= 12 &&
         request.ReleaseYear is >= 1 and <= 9999 &&
-        (request.OutgoingNumber is null || request.OutgoingNumber.Length <= 100 && !request.OutgoingNumber.Any(char.IsControl));
+        (request.OutgoingNumber is null || request.OutgoingNumber.Length <= 150 && !request.OutgoingNumber.Any(char.IsControl));
 
     internal static JsonElement Render(JsonElement template, IReadOnlyDictionary<string, string> fields,
         CertificateRequest request)

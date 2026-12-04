@@ -18,18 +18,20 @@ export class CertificatePrint {
   private readonly http = inject(HttpClient);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly form = viewChild.required<ElementRef<HTMLFormElement>>('form');
+  private readonly outgoingNumber = viewChild.required<ElementRef<HTMLInputElement>>('outgoingNumber');
   private endpoint = '';
   private opening = 0;
   protected readonly gender = signal('');
   protected readonly busy = signal(false);
   protected readonly error = signal('');
 
-  open(conferenceId: string, paperId: string, authorId: string): void {
+  open(conferenceId: string, paperId: string, authorId: string, incomingNumber: string): void {
     const dialog = this.dialog().nativeElement;
     if (dialog.open) return;
     const opening = ++this.opening;
     this.endpoint = `/conferencesApi/conferences/${conferenceId}/papers/${paperId}/certificate/pdf`;
     this.form().nativeElement.reset();
+    this.outgoingNumber().nativeElement.value = incomingNumber;
     this.gender.set('');
     this.error.set('');
     dialog.showModal();

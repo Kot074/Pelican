@@ -80,6 +80,14 @@ public sealed class CertificateContentTests
     }
 
     [Fact]
+    public void AllowsOutgoingNumberAsLongAsTheIncomingPaperNumber()
+    {
+        var request = new CertificateRequest("", "A-25", new DateOnly(2026, 11, 24), 12, 2026, false, new string('А', 150));
+        Assert.True(CertificateContent.IsValid(request));
+        Assert.False(CertificateContent.IsValid(request with { OutgoingNumber = new string('А', 151) }));
+    }
+
+    [Fact]
     public void CertificatePdfUsesRequestedMarginsAndFitsTableWithinThem()
     {
         var operations = PaperReceiptContent.ReadTemplate("""

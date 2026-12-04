@@ -14,13 +14,15 @@ it('opens the generated PDF in a new tab and closes that tab on failure', async 
   const host: HTMLElement = fixture.nativeElement;
   const dialog = host.querySelector('dialog')!;
   dialog.showModal = vi.fn(() => { dialog.open = true; });
-  fixture.componentInstance.open('conference', 'paper', 'author');
+  fixture.componentInstance.open('conference', 'paper', 'author', 'Вх-17/26');
 
   const http = TestBed.inject(HttpTestingController);
   http.expectOne('/consumersApi/consumers/author').flush({patronymic: 'Али кызы'});
   const form = dialog.querySelector('form')!;
   form.querySelector<HTMLInputElement>('input[name="number"]')!.value = 'CONF-24';
-  form.querySelector<HTMLInputElement>('input[name="outgoingNumber"]')!.value = 'Исх-17/26';
+  const outgoingNumber = form.querySelector<HTMLInputElement>('input[name="outgoingNumber"]')!;
+  expect(outgoingNumber.value).toBe('Вх-17/26');
+  outgoingNumber.value = 'Исх-17/26';
   form.querySelector<HTMLInputElement>('input[name="date"]')!.value = '2026-11-24';
   form.querySelector<HTMLInputElement>('input[type="month"]')!.value = '2027-01';
 
@@ -57,6 +59,10 @@ it('opens the generated PDF in a new tab and closes that tab on failure', async 
     expect(createUrl).toHaveBeenCalledWith(pdf);
     expect(pdfTab.location.replace).toHaveBeenCalledWith('blob:certificate');
     expect(pdfTab.close).not.toHaveBeenCalled();
+    dialog.open = false;
+    fixture.componentInstance.open('conference', 'another-paper', 'author', 'Вх-18/26');
+    http.expectOne('/consumersApi/consumers/author').flush({});
+    expect(outgoingNumber.value).toBe('Вх-18/26');
     http.verify();
   } finally {
     open.mockRestore();
