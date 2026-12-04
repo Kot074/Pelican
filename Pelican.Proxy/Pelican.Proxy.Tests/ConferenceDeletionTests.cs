@@ -80,6 +80,30 @@ public sealed class ConferenceDeletionTests
     }
 
     [Fact]
+    public async Task MySqlRefundDeleteUsesAParameterAndNoTableAlias()
+    {
+        var options = new DbContextOptionsBuilder<PelicanDataDbContext>()
+            .UseMySQL("Server=localhost;Database=query_test;User=query_test;Password=unused")
+            .AddInterceptors(new StopConnection(), new CaptureCommand()).Options;
+        await using var database = new PelicanDataDbContext(options);
+        var controller = new ConferenceRefundController(database)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, "Admin")], "test"))
+                }
+            }
+        };
+        var id = Guid.NewGuid();
+
+        var error = await Assert.ThrowsAsync<ConnectionReachedException>(() => controller.Delete(id, default));
+        Assert.Equal("DELETE FROM pelican_conferences_refunds WHERE Id = @p0", error.Message);
+        Assert.Equal(id, Assert.Single(error.Values));
+    }
+
+    [Fact]
     public async Task DeleteRemovesOnlyPaperInSpecifiedConference()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
