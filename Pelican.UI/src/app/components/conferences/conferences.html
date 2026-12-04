@@ -167,7 +167,7 @@
                       (click)="receiptPreview.open(item.id, paperId)">Уведомить</button>
               @if (canWrite() && !item.archived) {
                 @let paymentLabel = form.paidAt ? cancelPaymentLabel : 'Оплачено';
-                <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy()"
+                <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy() || !form.paidAt"
                         (click)="refundEditor.open(item.id, paperId)">Возврат</button>
                 <button class="conferences__button conferences__button--pending" type="button" [disabled]="busy()"
                         [class.conferences__button--cancel-payment]="!!form.paidAt"
@@ -184,9 +184,9 @@
           </div>
           <div class="conferences__paper-document-actions" role="group" aria-label="Документы">
             <div class="conferences__paper-action-buttons">
-              <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy()"
+              <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy() || !form.paidAt"
                       (click)="certificatePrint.open(item.id, paperId, form.authorId, form.incomingNumber)">Печать справки</button>
-              <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy()"
+              <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy() || !form.paidAt"
                       (click)="showAgreementForm(agreementDialog, item.id, paperId)">Сформировать договор</button>
             </div>
           </div>

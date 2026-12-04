@@ -305,6 +305,10 @@ describe('Conferences', () => {
     const url = endpoint + '/conference/papers/10/payment';
     const confirm = TestBed.inject(ConfirmService);
 
+    const paidActions = ['Возврат', 'Печать справки', 'Сформировать договор']
+      .map(label => buttonIn(actions, label));
+    expect(paidActions.map(button => button.disabled)).toEqual([true, true, true]);
+
     const markPaid = buttonIn(actions, 'Оплачено');
     expect(markPaid.classList.contains('conferences__button--primary')).toBe(false);
     markPaid.click();
@@ -322,6 +326,7 @@ describe('Conferences', () => {
     const badge = heading.querySelector<HTMLElement>('.conferences__paid');
     expect(badge?.textContent).toBe('Оплачено');
     expect(badge?.title).toBe('Дата оплаты: 24.11.2026');
+    expect(paidActions.map(button => button.disabled)).toEqual([false, false, false]);
     expect(dialog.querySelector('app-toast-container .toast-success')?.textContent)
       .toContain('Уведомление об оплате успешно отправлено.');
     const refund = buttonIn(actions, 'Отмена платежа');
@@ -351,11 +356,12 @@ describe('Conferences', () => {
     expect(heading.querySelector('.conferences__paid')).toBeNull();
     expect(heading.textContent).not.toContain('Применен возврат');
     expect(buttonIn(actions, 'Оплачено')).toBeTruthy();
+    expect(paidActions.map(button => button.disabled)).toEqual([true, true, true]);
   });
 
   it('opens the agreement PDF in a new tab and closes the tab on generation failure', async () => {
     const paper = {
-      ...papers[0], authorId: 'author', pricing: {pageCost: 0, total: 0},
+      ...papers[0], paidAt: '2026-11-23T22:00:00Z', authorId: 'author', pricing: {pageCost: 0, total: 0},
       details: {...papers[0].details, costs: {}, coauthors: [], pages: 2},
     };
     const {fixture, host} = await openPapers([paper]);
