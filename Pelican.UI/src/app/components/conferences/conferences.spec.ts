@@ -294,6 +294,7 @@ describe('Conferences', () => {
     expect(dialog.querySelector('app-toast-container .toast-success')?.textContent)
       .toContain('Уведомление об оплате успешно отправлено.');
     const refund = buttonIn(actions, 'Отмена платежа');
+    expect(refund.previousElementSibling).toBe(buttonIn(actions, 'Возврат'));
     expect(refund.classList.contains('conferences__button--cancel-payment')).toBe(true);
     expect(refund.disabled).toBe(false);
     refund.click();
@@ -402,7 +403,7 @@ describe('Conferences', () => {
     expect(buttonIn(heading, 'Сохранить доклад')).toBeTruthy();
     expect(buttonIn(heading, 'Удалить доклад')).toBeTruthy();
     expect(Array.from(actions.querySelectorAll('button'), button => button.textContent.trim()))
-      .toEqual(['Уведомить', 'Оплачено', 'Печать справки', 'Сформировать договор']);
+      .toEqual(['Уведомить', 'Возврат', 'Оплачено', 'Печать справки', 'Сформировать договор']);
     buttonIn(actions, 'Уведомить').click();
     const url = endpoint + '/conference/papers/10/receipt';
     const revision = 'A'.repeat(64);
