@@ -128,8 +128,15 @@
       @let saveBlocked = busy() || paperForm.invalid || missingNumber || missingTitle || !form.authorId;
       <header class="conferences__picker-title conferences__paper-heading">
         <h2 id="conference-paper-title">{{ form.id ? 'Доклад' : 'Новый доклад' }}</h2>
-        @if (form.paidAt; as paidAt) {
-          <span class="conferences__paid" role="status" [title]="'Дата оплаты: ' + paymentDate(paidAt)">Оплачено</span>
+        @if (form.paidAt || form.hasPartialRefund) {
+          <div class="conferences__paper-statuses">
+            @if (form.paidAt; as paidAt) {
+              <span class="conferences__paid" role="status" [title]="'Дата оплаты: ' + paymentDate(paidAt)">Оплачено</span>
+            }
+            @if (form.hasPartialRefund) {
+              <span class="conferences__partial-refund" role="status">Частичный возврат</span>
+            }
+          </div>
         }
         <div class="conferences__paper-heading-meta">
           <span class="conferences__panel">Обработал: {{ form.processorName }}</span>
@@ -357,5 +364,5 @@
   </dialog>
   <app-paper-receipt-preview #receiptPreview [canSend]="canWrite()"
                              (receiptSent)="showReceiptSent()"></app-paper-receipt-preview>
-  <app-refund-editor #refundEditor />
+  <app-refund-editor #refundEditor (saved)="partialRefundSaved()" />
 </section>

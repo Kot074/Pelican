@@ -1,11 +1,13 @@
 import {provideHttpClient} from '@angular/common/http';
 import {HttpTestingController, provideHttpClientTesting} from '@angular/common/http/testing';
 import {TestBed} from '@angular/core/testing';
+import {By} from '@angular/platform-browser';
 import {ActivatedRoute, convertToParamMap, ParamMap, provideRouter, Router} from '@angular/router';
 import {beforeEach, afterEach, describe, expect, it, vi} from 'vitest';
 import {ConfirmService} from '../../services/confirm.service';
 import {LoginService} from '../../services/login.service';
 import {ConfirmDialog} from '../common/confirm-dialog/confirm-dialog';
+import {RefundEditor} from '../conference-refunds/refund-editor/refund-editor';
 import {Conferences} from './conferences';
 
 describe('Conferences', () => {
@@ -259,6 +261,35 @@ describe('Conferences', () => {
     vi.advanceTimersByTime(1);
     fixture.detectChanges();
     expect(incomingNumbers(host)).toEqual(['2/10']);
+  });
+
+  it('shows partial refunds for the corresponding paper alongside its payment status', async () => {
+    const pricing = {pageCost: 0, total: 0};
+    const paidPaper = {...papers[0], paidAt: '2026-11-24T00:00:00Z', hasPartialRefund: true, pricing,
+      details: {...papers[0].details, costs: {}, coauthors: []}};
+    const otherPaper = {...papers[1], hasPartialRefund: false, pricing,
+      details: {...papers[1].details, costs: {}, coauthors: []}};
+    const {fixture, host} = await openPapers([paidPaper, otherPaper]);
+    const dialog = host.querySelector<HTMLDialogElement>('dialog.conferences__dialog')!;
+    dialog.showModal = vi.fn();
+    const badge = () => dialog.querySelector('.conferences__partial-refund');
+
+    buttonIn(host, otherPaper.details.title).click();
+    fixture.detectChanges();
+    expect(badge()).toBeNull();
+
+    fixture.debugElement.query(By.directive(RefundEditor)).componentInstance.saved.emit();
+    fixture.detectChanges();
+    expect(badge()?.textContent).toBe('Частичный возврат');
+
+    buttonIn(host, paidPaper.details.title).click();
+    fixture.detectChanges();
+    expect(badge()?.textContent).toBe('Частичный возврат');
+    expect(dialog.querySelector('.conferences__paid')?.textContent).toBe('Оплачено');
+
+    buttonIn(host, otherPaper.details.title).click();
+    fixture.detectChanges();
+    expect(badge()?.textContent).toBe('Частичный возврат');
   });
 
   it('shows payment progress inside the button and only clears payment after confirmation', async () => {

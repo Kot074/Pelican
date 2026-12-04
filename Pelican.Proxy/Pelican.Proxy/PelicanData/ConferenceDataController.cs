@@ -86,8 +86,13 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
     {
         if (!await database.Set<ConferenceEntity>().AnyAsync(item => item.Id == id, ct)) return NotFound();
         var papers = await database.Set<ConferencePaper>().AsNoTracking()
-            .Where(item => item.ConferenceId == id).OrderByDescending(item => item.ReceivedAt).ToListAsync(ct);
-        return Ok(papers.Select(ToResponse));
+            .Where(item => item.ConferenceId == id).OrderByDescending(item => item.ReceivedAt)
+            .Select(paper => new
+            {
+                Paper = paper,
+                HasPartialRefund = database.Set<ConferenceRefund>().Any(refund => refund.PaperId == paper.Id)
+            }).ToListAsync(ct);
+        return Ok(papers.Select(item => ToResponse(item.Paper, item.HasPartialRefund)));
     }
 
     [HttpPost("{id:guid}/papers")]
@@ -234,6 +239,8 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         var phone = input.Phone ?? author.Phones.OrderBy(item => item.Id).ElementAtOrDefault(author.PrimaryPhoneIndex)?.Number ?? "";
         paper.Details = JsonSerializer.Serialize(new PaperDetails(input.Title.Trim(), input.Section, input.Pages, phone,
             input.Coauthors, input.Costs, input.NoPrintedCopy), JsonOptions);
+        var hasPartialRefund = paperId.HasValue &&
+            await database.Set<ConferenceRefund>().AnyAsync(refund => refund.PaperId == paper.Id, ct);
         try
         {
             await database.SaveChangesAsync(ct);
@@ -243,10 +250,10 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         {
             return Conflict("Входящий номер уже используется в этой конференции.");
         }
-        return Ok(ToResponse(paper));
+        return Ok(ToResponse(paper, hasPartialRefund));
     }
 
-    private static object ToResponse(ConferencePaper paper)
+    private static object ToResponse(ConferencePaper paper, bool hasPartialRefund)
     {
         var details = JsonSerializer.Deserialize<PaperDetails>(paper.Details, JsonOptions)!;
         return new
@@ -254,6 +261,7 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
             paper.Id, paper.IncomingNumber, paper.AuthorId, paper.AuthorName, paper.ProcessorName,
             ReceivedAt = DateTime.SpecifyKind(paper.ReceivedAt, DateTimeKind.Utc),
             PaidAt = PaymentDate(paper),
+            HasPartialRefund = hasPartialRefund,
             Details = details with { Costs = details.Costs.Where(entry => ConferencePricing.Fields.Contains(entry.Key)).ToDictionary() },
             Pricing = ConferencePricing.Calculate(details.Costs, details.Pages)
         };
