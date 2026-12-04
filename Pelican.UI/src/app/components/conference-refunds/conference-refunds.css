@@ -19,7 +19,7 @@
 .refunds__filters fieldset {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  flex: 0 1 18rem;
+  flex: 0 1 21rem;
   gap: .5rem;
   min-width: 0;
   max-width: 100%;
@@ -54,6 +54,9 @@
   .refunds__filters fieldset { flex-grow: 1; }
 }
 @media (max-width: 30rem) {
+  .refunds__filter-bar { position: relative; min-height: 2.75rem; }
+  .conference-controls .refunds__filter-toggle { position: absolute; inset-inline-end: 0; inset-block-end: 0; }
+  .refunds__reset { margin-inline: auto 3.5rem; }
   .refunds__filters fieldset { flex-basis: 100%; padding-inline: .375rem; }
-  .refunds__filters input[type="date"] { font-size: .875rem; }
+  .refunds__filters input[type="date"] { padding-inline: .25rem; font-size: .875rem; }
 }

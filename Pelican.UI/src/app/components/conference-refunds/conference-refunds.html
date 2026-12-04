@@ -35,7 +35,7 @@
         }
       </button>
     </div>
-    <button class="conference-controls__button refunds__icon-button" type="button" aria-controls="refund-filters"
+    <button class="conference-controls__button refunds__icon-button refunds__filter-toggle" type="button" aria-controls="refund-filters"
             [attr.aria-expanded]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())"
             [attr.aria-label]="filtersOpen() ? 'Скрыть фильтры' : 'Показать фильтры'"
             [title]="filtersOpen() ? 'Скрыть фильтры' : 'Показать фильтры'">
