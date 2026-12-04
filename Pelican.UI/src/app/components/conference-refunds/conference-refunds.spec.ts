@@ -34,8 +34,18 @@ describe('ConferenceRefunds filters', () => {
 
     enterDate(registrationFrom, '2026-12-01');
     const first = http.expectOne(request => request.params.get('registrationFrom') === '2026-12-01');
-    enterDate(registrationTo, '2026-12-03');
+    enterDate(registrationTo, '2026-11-30');
     expect(first.cancelled).toBe(true);
+    http.expectNone(request => request.url === refundsUrl);
+    expect(registrationFrom.getAttribute('aria-invalid')).toBe('true');
+    expect(registrationTo.getAttribute('aria-invalid')).toBe('true');
+    expect(registrationTo.title).toContain('Дата «С»');
+    expect(filters.querySelectorAll('[aria-invalid="true"]')).toHaveLength(2);
+    expect(host.querySelector('[role="alert"]')).toBeNull();
+
+    enterDate(registrationTo, '2026-12-03');
+    expect(registrationTo.hasAttribute('title')).toBe(false);
+    expect(registrationFrom.hasAttribute('aria-invalid')).toBe(false);
     const current = http.expectOne(request => request.params.get('registrationTo') === '2026-12-03');
     expect(exportButton.disabled).toBe(true);
     current.flush([]);

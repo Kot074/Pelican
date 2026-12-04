@@ -29,6 +29,7 @@ export class ConferenceRefunds {
   protected readonly exporting = signal(false);
   protected readonly loadError = signal('');
   protected readonly exportError = signal('');
+  protected readonly rangeError = 'Дата «С» должна быть раньше даты «По» или совпадать с ней.';
   protected filters = {...emptyFilters};
   protected readonly headers = ['Номер', 'Фамилия', 'Имя', 'Отчество', 'Характер возврата', 'Конференция',
     'Дата регистрации', 'Дата возврата', 'Дата доставки', 'Сумма возврата', 'Причина возврата', 'Статус', 'НПИ'];
@@ -64,10 +65,13 @@ export class ConferenceRefunds {
     this.load();
   }
 
+  protected rangeInvalid(from: string, to: string): boolean {
+    return !!(from && to && from > to);
+  }
+
   protected get invalidRange(): boolean {
     const {registrationFrom, registrationTo, refundFrom, refundTo} = this.filters;
-    return !!(registrationFrom && registrationTo && registrationFrom > registrationTo ||
-      refundFrom && refundTo && refundFrom > refundTo);
+    return this.rangeInvalid(registrationFrom, registrationTo) || this.rangeInvalid(refundFrom, refundTo);
   }
 
   protected get hasFilters(): boolean {
