@@ -27,7 +27,12 @@
   border: 1px solid var(--border);
   border-radius: 8px;
 }
-.refunds__filters input[type="date"] { width: 100%; padding-inline: clamp(.25rem, 1vw, 1rem); }
+.refunds__filters fieldset label {
+  grid-template-columns: max-content minmax(0, 1fr);
+  align-items: center;
+  gap: .25rem;
+}
+.refunds__filters input[type="date"] { width: 100%; padding-inline: clamp(.25rem, .75vw, .75rem); }
 .refunds__filters legend { padding-inline: .25rem; font-weight: 500; }
 .refunds__row-button { border: 0; background: transparent; color: #235d9e; font: inherit; cursor: pointer; }
 .refunds__row-button:hover:enabled { text-decoration: underline; }
@@ -47,4 +52,8 @@
 @media (max-width: 48rem) {
   .refunds__search { flex-basis: 100%; }
   .refunds__filters fieldset { flex-grow: 1; }
+}
+@media (max-width: 30rem) {
+  .refunds__filters fieldset { flex-basis: 100%; padding-inline: .375rem; }
+  .refunds__filters input[type="date"] { font-size: .875rem; }
 }
