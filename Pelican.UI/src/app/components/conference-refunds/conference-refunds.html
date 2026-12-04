@@ -57,7 +57,7 @@
       <span class="conference-controls__spinner refunds__table-spinner" role="status" aria-label="Загрузка реестра"></span>
     }
     <table class="refunds__table">
-      <thead><tr>@for (header of headers; track header) { <th scope="col">{{ header }}</th> }<th scope="col">Действия</th></tr></thead>
+      <thead><tr>@for (header of headers; track header) { <th scope="col">{{ header }}</th> }<td></td></tr></thead>
       <tbody>
         @for (record of records(); track record.id) {
           <tr (click)="!loading() && !deletingId() && editor.edit(record)">
@@ -71,14 +71,19 @@
             <td>{{ record.amount === null ? '' : money.format(record.amount) }}</td><td>{{ record.otherReason || record.reason }}</td>
             <td></td><td>{{ record.npi }}</td>
             <td>
-              <button class="conference-controls__button conference-controls__button--pending" type="button"
+              <button class="conference-controls__button refunds__delete-button" type="button"
+                      title="Удалить"
                       [attr.aria-label]="'Удалить возврат ' + record.number"
                       [attr.aria-busy]="deletingId() === record.id"
                       [disabled]="loading() || !!deletingId() || exporting()"
                       (click)="$event.stopPropagation(); deleteRecord(record)">
-                Удалить
                 @if (deletingId() === record.id) {
                   <span class="conference-controls__spinner" aria-hidden="true"></span>
+                } @else {
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                       stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M3 6h18M8 6V3h8v3M5 6l1 14h12l1-14M10 10v6m4-6v6" />
+                  </svg>
                 }
               </button>
             </td>

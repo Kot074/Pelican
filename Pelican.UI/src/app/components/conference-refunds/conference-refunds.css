@@ -56,7 +56,16 @@
 }
 .refunds__table { width: 100%; border-collapse: collapse; }
 .refunds__table :is(th, td) { padding: .5rem; border: 1px solid #d5dce7; text-align: left; }
-.refunds__table th { background: #edf2f8; }
+.refunds__table thead { background: #edf2f8; }
+.refunds .conference-controls__button.refunds__delete-button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  color: #a12727;
+}
+.refunds__delete-button .conference-controls__spinner { position: static; }
 .refunds__table tbody tr:has(button) { cursor: pointer; }
 .refunds__table tbody tr:has(button):hover { background: #f3f7fc; }
 
