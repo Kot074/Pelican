@@ -21,9 +21,8 @@
 .refunds__filter-toggle[aria-expanded="true"] { border-end-start-radius: 0; border-end-end-radius: 0; }
 .refunds__chevron--open { transform: rotate(180deg); }
 .refunds__filters {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: .75rem;
   padding: .75rem;
   border: 1px solid var(--border);
@@ -31,8 +30,9 @@
   border-radius: 0 0 8px 8px;
 }
 .refunds__filters[hidden] { display: none; }
-.refunds__search { flex: 1 1 0; }
-.refunds__dates { display: flex; flex: 0 0 100%; min-width: 0; flex-wrap: wrap; gap: .75rem; }
+.refunds__search { grid-column: 1 / -1; }
+.refunds__dates { display: flex; min-width: 0; flex-wrap: wrap; gap: .75rem; }
+.refunds__reset { grid-column: 2; place-self: end; }
 .refunds__date-range { display: flex; align-items: center; gap: .5rem; max-width: 100%; overflow-x: auto; }
 .refunds__date-range > span { flex: none; white-space: nowrap; font-weight: 500; }
 .refunds__filters label {
@@ -44,7 +44,7 @@
 .refunds__filters input[type="date"] { width: 8.25rem; padding-inline: .5rem; }
 .refunds__filters input[aria-invalid="true"] { border-color: #c62828; background: #fff5f5; }
 .refunds__filters input[aria-invalid="true"]:focus { box-shadow: inset 0 0 0 1px #c62828; }
-.refunds__date-range label { flex-shrink: 0; }
+.refunds__date-range label { flex-shrink: 0; column-gap: .5rem; }
 .refunds__row-button { border: 0; background: transparent; color: #235d9e; font: inherit; cursor: pointer; }
 .refunds__row-button:hover:enabled { text-decoration: underline; }
 .refunds__table-container { position: relative; overflow: auto; }
@@ -60,6 +60,9 @@
 .refunds__table tbody tr:has(button) { cursor: pointer; }
 .refunds__table tbody tr:has(button):hover { background: #f3f7fc; }
 
+@media (max-width: 48rem) {
+  .refunds__dates { grid-column: 1 / -1; }
+}
 @media (max-width: 30rem) {
   .refunds__date-range { flex-basis: 100%; }
   .refunds__date-range > span { font-size: .875rem; }

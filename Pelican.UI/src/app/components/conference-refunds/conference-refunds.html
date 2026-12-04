@@ -20,6 +20,24 @@
       <label class="refunds__search">Поиск
         <input type="search" [ngModel]="filters.search" (ngModelChange)="changeFilter('search', $event)">
       </label>
+      <div class="refunds__dates">
+        @let registrationInvalid = rangeInvalid(filters.registrationFrom, filters.registrationTo);
+        @let refundInvalid = rangeInvalid(filters.refundFrom, filters.refundTo);
+        <div class="refunds__date-range" role="group" aria-labelledby="refund-registration-label">
+          <span id="refund-registration-label">Дата регистрации</span>
+          <label>с <input type="date" [ngModel]="filters.registrationFrom" (ngModelChange)="changeFilter('registrationFrom', $event)"
+                          [attr.aria-invalid]="registrationInvalid || null" [attr.title]="registrationInvalid ? rangeError : null"></label>
+          <label>по <input type="date" [ngModel]="filters.registrationTo" (ngModelChange)="changeFilter('registrationTo', $event)"
+                           [attr.aria-invalid]="registrationInvalid || null" [attr.title]="registrationInvalid ? rangeError : null"></label>
+        </div>
+        <div class="refunds__date-range" role="group" aria-labelledby="refund-date-label">
+          <span id="refund-date-label">Дата возврата</span>
+          <label>с <input type="date" [ngModel]="filters.refundFrom" (ngModelChange)="changeFilter('refundFrom', $event)"
+                          [attr.aria-invalid]="refundInvalid || null" [attr.title]="refundInvalid ? rangeError : null"></label>
+          <label>по <input type="date" [ngModel]="filters.refundTo" (ngModelChange)="changeFilter('refundTo', $event)"
+                           [attr.aria-invalid]="refundInvalid || null" [attr.title]="refundInvalid ? rangeError : null"></label>
+        </div>
+      </div>
       <button class="conference-controls__button conference-controls__button--pending refunds__reset" type="button"
               aria-label="Сбросить фильтры"
               [disabled]="!hasFilters" [attr.aria-busy]="resetting()" (click)="resetFilters()">
@@ -28,24 +46,6 @@
           <span class="conference-controls__spinner" aria-hidden="true"></span>
         }
       </button>
-      <div class="refunds__dates">
-        @let registrationInvalid = rangeInvalid(filters.registrationFrom, filters.registrationTo);
-        @let refundInvalid = rangeInvalid(filters.refundFrom, filters.refundTo);
-        <div class="refunds__date-range" role="group" aria-labelledby="refund-registration-label">
-          <span id="refund-registration-label">Дата регистрации</span>
-          <label>С <input type="date" [ngModel]="filters.registrationFrom" (ngModelChange)="changeFilter('registrationFrom', $event)"
-                          [attr.aria-invalid]="registrationInvalid || null" [attr.title]="registrationInvalid ? rangeError : null"></label>
-          <label>По <input type="date" [ngModel]="filters.registrationTo" (ngModelChange)="changeFilter('registrationTo', $event)"
-                           [attr.aria-invalid]="registrationInvalid || null" [attr.title]="registrationInvalid ? rangeError : null"></label>
-        </div>
-        <div class="refunds__date-range" role="group" aria-labelledby="refund-date-label">
-          <span id="refund-date-label">Дата возврата</span>
-          <label>С <input type="date" [ngModel]="filters.refundFrom" (ngModelChange)="changeFilter('refundFrom', $event)"
-                          [attr.aria-invalid]="refundInvalid || null" [attr.title]="refundInvalid ? rangeError : null"></label>
-          <label>По <input type="date" [ngModel]="filters.refundTo" (ngModelChange)="changeFilter('refundTo', $event)"
-                           [attr.aria-invalid]="refundInvalid || null" [attr.title]="refundInvalid ? rangeError : null"></label>
-        </div>
-      </div>
     </div>
   </div>
   @if (loadError()) { <p role="alert">{{ loadError() }}</p> }

@@ -24,7 +24,13 @@ describe('ConferenceRefunds filters', () => {
     const exportButton = host.querySelector<HTMLButtonElement>('header button')!;
     expect(toggle.textContent?.trim()).toBe('Фильтры');
     expect(toggle.nextElementSibling).toBe(filters);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(filters.hidden).toBe(true);
+    expect(filters.lastElementChild).toBe(reset);
+    toggle.click();
+    fixture.detectChanges();
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(filters.hidden).toBe(false);
     expect(reset.textContent?.trim()).toBe('Сбросить');
     const enterDate = (input: HTMLInputElement, value: string) => {
       input.value = value;
@@ -39,7 +45,7 @@ describe('ConferenceRefunds filters', () => {
     http.expectNone(request => request.url === refundsUrl);
     expect(registrationFrom.getAttribute('aria-invalid')).toBe('true');
     expect(registrationTo.getAttribute('aria-invalid')).toBe('true');
-    expect(registrationTo.title).toContain('Дата «С»');
+    expect(registrationTo.title).toContain('Дата «с»');
     expect(filters.querySelectorAll('[aria-invalid="true"]')).toHaveLength(2);
     expect(host.querySelector('[role="alert"]')).toBeNull();
 

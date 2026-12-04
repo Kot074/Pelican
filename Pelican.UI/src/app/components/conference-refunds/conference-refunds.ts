@@ -25,11 +25,11 @@ export class ConferenceRefunds {
   protected readonly records = signal<RefundRecord[]>([]);
   protected readonly loading = signal(false);
   protected readonly resetting = signal(false);
-  protected readonly filtersOpen = signal(true);
+  protected readonly filtersOpen = signal(false);
   protected readonly exporting = signal(false);
   protected readonly loadError = signal('');
   protected readonly exportError = signal('');
-  protected readonly rangeError = 'Дата «С» должна быть раньше даты «По» или совпадать с ней.';
+  protected readonly rangeError = 'Дата «с» должна быть раньше даты «по» или совпадать с ней.';
   protected filters = {...emptyFilters};
   protected readonly headers = ['Номер', 'Фамилия', 'Имя', 'Отчество', 'Характер возврата', 'Конференция',
     'Дата регистрации', 'Дата возврата', 'Дата доставки', 'Сумма возврата', 'Причина возврата', 'Статус', 'НПИ'];
