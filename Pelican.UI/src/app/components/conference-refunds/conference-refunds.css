@@ -10,7 +10,7 @@
 }
 .refunds__header { justify-content: space-between; }
 .refunds__filter-bar { margin-bottom: 1rem; }
-.conference-controls .refunds__filter-toggle {
+.refunds .conference-controls__button.refunds__filter-toggle {
   display: flex;
   justify-content: space-between;
   align-items: center;
@@ -34,7 +34,7 @@
 .refunds__search { flex: 1 1 0; }
 .refunds__dates { display: flex; flex: 0 0 100%; min-width: 0; flex-wrap: wrap; gap: .75rem; }
 .refunds__date-range { display: flex; align-items: center; gap: .5rem; max-width: 100%; overflow-x: auto; }
-.refunds__date-range > span { flex: 0 0 5.5rem; font-weight: 500; }
+.refunds__date-range > span { flex: none; white-space: nowrap; font-weight: 500; }
 .refunds__filters label {
   grid-template-columns: max-content minmax(0, 1fr);
   align-items: center;
@@ -62,6 +62,6 @@
 
 @media (max-width: 30rem) {
   .refunds__date-range { flex-basis: 100%; }
-  .refunds__date-range > span { flex-basis: 5rem; font-size: .875rem; }
+  .refunds__date-range > span { font-size: .875rem; }
   .refunds__filters input[type="date"] { width: 7rem; padding-inline: .25rem; font-size: .875rem; }
 }
