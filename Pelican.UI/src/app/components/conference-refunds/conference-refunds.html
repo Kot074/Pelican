@@ -8,42 +8,37 @@
     </button>
   </header>
   <div class="refunds__filter-bar">
-    <div id="refund-filters" class="refunds__filters" [hidden]="!filtersOpen()">
-      <label class="refunds__search">Поиск
-        <input type="search" [ngModel]="filters.search" (ngModelChange)="changeFilter('search', $event)">
-      </label>
-      <fieldset>
-        <legend>Дата регистрации</legend>
-        <label>С <input type="date" [ngModel]="filters.registrationFrom" (ngModelChange)="changeFilter('registrationFrom', $event)"></label>
-        <label>По <input type="date" [ngModel]="filters.registrationTo" (ngModelChange)="changeFilter('registrationTo', $event)"></label>
-      </fieldset>
-      <fieldset>
-        <legend>Дата возврата</legend>
-        <label>С <input type="date" [ngModel]="filters.refundFrom" (ngModelChange)="changeFilter('refundFrom', $event)"></label>
-        <label>По <input type="date" [ngModel]="filters.refundTo" (ngModelChange)="changeFilter('refundTo', $event)"></label>
-      </fieldset>
-      <button class="conference-controls__button refunds__icon-button refunds__reset" type="button"
-              aria-label="Сбросить фильтры" title="Сбросить фильтры"
-              [disabled]="!hasFilters" [attr.aria-busy]="resetting()" (click)="resetFilters()">
-        @if (resetting()) {
-          <span class="conference-controls__spinner" aria-hidden="true"></span>
-        } @else {
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-               stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M3 12a9 9 0 1 1 2.6 6.4M3 6v6h6" />
-          </svg>
-        }
-      </button>
-    </div>
-    <button class="conference-controls__button refunds__icon-button refunds__filter-toggle" type="button" aria-controls="refund-filters"
-            [attr.aria-expanded]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())"
-            [attr.aria-label]="filtersOpen() ? 'Скрыть фильтры' : 'Показать фильтры'"
-            [title]="filtersOpen() ? 'Скрыть фильтры' : 'Показать фильтры'">
+    <button class="conference-controls__button refunds__filter-toggle" type="button" aria-controls="refund-filters"
+            [attr.aria-expanded]="filtersOpen()" (click)="filtersOpen.set(!filtersOpen())">
+      Фильтры
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
            [class.refunds__chevron--open]="filtersOpen()" aria-hidden="true">
         <path d="m6 9 6 6 6-6" />
       </svg>
     </button>
+    <div id="refund-filters" class="refunds__filters" [hidden]="!filtersOpen()">
+      <label class="refunds__search">Поиск
+        <input type="search" [ngModel]="filters.search" (ngModelChange)="changeFilter('search', $event)">
+      </label>
+      <div class="refunds__date-range" role="group" aria-labelledby="refund-registration-label">
+        <span id="refund-registration-label">Дата регистрации</span>
+        <label>С <input type="date" [ngModel]="filters.registrationFrom" (ngModelChange)="changeFilter('registrationFrom', $event)"></label>
+        <label>По <input type="date" [ngModel]="filters.registrationTo" (ngModelChange)="changeFilter('registrationTo', $event)"></label>
+      </div>
+      <div class="refunds__date-range" role="group" aria-labelledby="refund-date-label">
+        <span id="refund-date-label">Дата возврата</span>
+        <label>С <input type="date" [ngModel]="filters.refundFrom" (ngModelChange)="changeFilter('refundFrom', $event)"></label>
+        <label>По <input type="date" [ngModel]="filters.refundTo" (ngModelChange)="changeFilter('refundTo', $event)"></label>
+      </div>
+      <button class="conference-controls__button conference-controls__button--pending refunds__reset" type="button"
+              aria-label="Сбросить фильтры"
+              [disabled]="!hasFilters" [attr.aria-busy]="resetting()" (click)="resetFilters()">
+        Сбросить
+        @if (resetting()) {
+          <span class="conference-controls__spinner" aria-hidden="true"></span>
+        }
+      </button>
+    </div>
   </div>
   @if (invalidRange) { <p role="alert">Начальная дата должна быть раньше конечной или совпадать с ней.</p> }
   @if (loadError()) { <p role="alert">{{ loadError() }}</p> }

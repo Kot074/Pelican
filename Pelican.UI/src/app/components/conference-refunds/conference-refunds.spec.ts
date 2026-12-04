@@ -22,6 +22,10 @@ describe('ConferenceRefunds filters', () => {
     const toggle = host.querySelector<HTMLButtonElement>('[aria-controls="refund-filters"]')!;
     const reset = host.querySelector<HTMLButtonElement>('[aria-label="Сбросить фильтры"]')!;
     const exportButton = host.querySelector<HTMLButtonElement>('header button')!;
+    expect(toggle.textContent?.trim()).toBe('Фильтры');
+    expect(toggle.nextElementSibling).toBe(filters);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(reset.textContent?.trim()).toBe('Сбросить');
     const enterDate = (input: HTMLInputElement, value: string) => {
       input.value = value;
       input.dispatchEvent(new Event('input'));
@@ -40,6 +44,7 @@ describe('ConferenceRefunds filters', () => {
     toggle.click();
     fixture.detectChanges();
     expect(filters.hidden).toBe(true);
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
     expect(reset.closest('[hidden]')).toBe(filters);
     expect(toggle.closest('[hidden]')).toBeNull();
     expect(registrationFrom.value).toBe('2026-12-01');
