@@ -1,17 +1,21 @@
-import {HttpClient} from '@angular/common/http';
+import {HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {Component, ElementRef, inject, output, signal, viewChild} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {firstValueFrom} from 'rxjs';
+import {ToastService} from '../../../services/toast.service';
+import {ToastContainer} from '../../common/toast/toast-container';
 import {RefundRecord, refundsUrl} from '../refund-record';
 
 @Component({
   selector: 'app-refund-editor',
-  imports: [FormsModule],
+  imports: [FormsModule, ToastContainer],
+  providers: [ToastService],
   templateUrl: './refund-editor.html',
   styleUrls: ['../../common/conference-controls.css', './refund-editor.css'],
 })
 export class RefundEditor {
   private readonly http = inject(HttpClient);
+  private readonly toast = inject(ToastService);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly kindPicker = viewChild.required<ElementRef<HTMLDetailsElement>>('kindPicker');
   private endpoint = '';
@@ -55,8 +59,12 @@ export class RefundEditor {
       await firstValueFrom(this.http.request(this.editing ? 'PUT' : 'POST', this.endpoint, {body}));
       this.dialog().nativeElement.close();
       this.saved.emit();
-    } catch {
-      this.error.set('Не удалось сохранить возврат. Проверьте данные и повторите попытку.');
+    } catch (error) {
+      if (error instanceof HttpErrorResponse && error.status === 422 && typeof error.error?.message === 'string') {
+        this.toast.error(error.error.message);
+      } else {
+        this.error.set('Не удалось сохранить возврат. Проверьте данные и повторите попытку.');
+      }
     } finally {
       this.pending.set(false);
     }
@@ -67,6 +75,7 @@ export class RefundEditor {
     this.editing = !!record;
     this.form = this.draft(record);
     this.error.set('');
+    this.toast.getToasts()().forEach(toast => this.toast.removeToast(toast.id));
     this.kindPicker().nativeElement.open = false;
     this.dialog().nativeElement.showModal();
   }

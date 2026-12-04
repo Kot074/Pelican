@@ -3,6 +3,7 @@ import {HttpTestingController, provideHttpClientTesting} from '@angular/common/h
 import {TestBed} from '@angular/core/testing';
 import {ConfirmService} from '../../services/confirm.service';
 import {ConferenceRefunds} from './conference-refunds';
+import {RefundEditor} from './refund-editor/refund-editor';
 import {refundsUrl} from './refund-record';
 
 describe('ConferenceRefunds filters', () => {
@@ -135,6 +136,54 @@ describe('ConferenceRefunds filters', () => {
     expect(filters.hidden).toBe(false);
     expect(registrationFrom.value).toBe('');
     expect(reset.disabled).toBe(true);
+    http.verify();
+  });
+});
+
+describe('RefundEditor', () => {
+  it('shows a toast and keeps the entered refund when the total exceeds the paper cost', async () => {
+    TestBed.configureTestingModule({
+      imports: [RefundEditor],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    const fixture = TestBed.createComponent(RefundEditor);
+    const http = TestBed.inject(HttpTestingController);
+    const saved = vi.fn();
+    fixture.componentInstance.saved.subscribe(saved);
+    fixture.detectChanges();
+
+    const host: HTMLElement = fixture.nativeElement;
+    const dialog = host.querySelector('dialog')!;
+    dialog.showModal = vi.fn(() => { dialog.open = true; });
+    dialog.close = vi.fn(() => { dialog.open = false; });
+    fixture.componentInstance.open('conference', 'paper');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const number = dialog.querySelector<HTMLInputElement>('[name="number"]')!;
+    const amount = dialog.querySelector<HTMLInputElement>('[name="amount"]')!;
+    const reason = dialog.querySelector<HTMLSelectElement>('[name="reason"]')!;
+    number.value = '12';
+    number.dispatchEvent(new Event('input'));
+    amount.value = '40.01';
+    amount.dispatchEvent(new Event('input'));
+    reason.selectedIndex = 1;
+    reason.dispatchEvent(new Event('change'));
+    dialog.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+    fixture.detectChanges();
+    dialog.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+
+    const request = http.expectOne({method: 'POST', url: '/conferencesApi/conferences/conference/papers/paper/refunds'});
+    expect(request.request.body.amount).toBe(40.01);
+    const message = 'Сумма всех возвратов превышает общую сумму доклада.';
+    request.flush({message}, {status: 422, statusText: 'Unprocessable Entity'});
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(dialog.querySelector('.toast-error')?.textContent).toContain(message);
+    expect(dialog.open).toBe(true);
+    expect(amount.value).toBe('40.01');
+    expect(saved).not.toHaveBeenCalled();
     http.verify();
   });
 });

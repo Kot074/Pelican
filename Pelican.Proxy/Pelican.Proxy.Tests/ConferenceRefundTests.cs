@@ -1,4 +1,5 @@
 using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
@@ -10,6 +11,53 @@ namespace Pelican.Proxy.Tests;
 
 public sealed class ConferenceRefundTests
 {
+    [Fact]
+    public async Task RefundsCannotExceedPaperTotalOnCreateOrUpdate()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var database = new PelicanDataDbContext(
+            new DbContextOptionsBuilder<PelicanDataDbContext>().UseSqlite(connection).Options);
+        await database.Database.EnsureCreatedAsync();
+        var conference = new ConferenceEntity { Id = Guid.NewGuid() };
+        var paper = new ConferencePaper
+        {
+            Id = Guid.NewGuid(), ConferenceId = conference.Id,
+            Details = JsonSerializer.Serialize(new PaperDetails("Доклад", null, 2, "", [],
+                new() { ["payment2"] = 45m, ["certificate"] = 10m }, false), JsonSerializerOptions.Web)
+        };
+        database.AddRange(conference, paper,
+            new ConferenceRefund { Id = Guid.NewGuid(), PaperId = paper.Id, Amount = 60m },
+            new ConferenceRefund { Id = Guid.NewGuid(), PaperId = paper.Id },
+            new ConferenceRefund { Id = Guid.NewGuid(), PaperId = Guid.NewGuid(), Amount = 100m });
+        await database.SaveChangesAsync();
+        var controller = new ConferenceRefundController(database)
+        {
+            ControllerContext = new ControllerContext
+            {
+                HttpContext = new DefaultHttpContext
+                {
+                    User = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.Role, "Admin")], "test"))
+                }
+            }
+        };
+        var input = new ConferenceRefundInput("1", ["Справка"], null, null, 40.01m,
+            "Истек срок хранения", null, null, null);
+
+        Assert.IsType<UnprocessableEntityObjectResult>(
+            await controller.Create(conference.Id, paper.Id, input, default));
+        Assert.Equal(2, await database.Set<ConferenceRefund>().CountAsync(refund => refund.PaperId == paper.Id));
+
+        var result = Assert.IsType<ObjectResult>(
+            await controller.Create(conference.Id, paper.Id, input with { Amount = 40m }, default));
+        Assert.Equal(201, result.StatusCode);
+        var saved = Assert.IsType<ConferenceRefund>(result.Value);
+        Assert.IsType<UnprocessableEntityObjectResult>(await controller.Update(saved.Id, input, default));
+        Assert.Equal(40m, await database.Set<ConferenceRefund>().Where(refund => refund.Id == saved.Id)
+            .Select(refund => refund.Amount).SingleAsync());
+        Assert.IsType<NoContentResult>(await controller.Update(saved.Id, input with { Amount = 39m }, default));
+    }
+
     [Fact]
     public void FilterCombinesNameTermsAndInclusiveDateBounds()
     {

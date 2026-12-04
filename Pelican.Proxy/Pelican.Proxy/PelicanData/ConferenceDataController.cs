@@ -116,7 +116,7 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         if (!CanWrite) return StatusCode(403);
 
         await using var transaction = await database.Database.BeginTransactionAsync(ct);
-        var conference = await LockConference(id, ct);
+        var conference = await LockConference(database, id, ct);
         if (conference is null) return NotFound();
         if (!ConferenceRules.CanEditPapers(conference)) return Conflict("Конференция находится в архиве.");
 
@@ -177,7 +177,7 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         if (!CanWrite) return StatusCode(403);
 
         await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
-        var conference = await LockConference(id, ct);
+        var conference = await LockConference(database, id, ct);
         if (conference is null) return NotFound();
         if (!ConferenceRules.CanEditPapers(conference)) return Conflict("Конференция находится в архиве.");
 
@@ -198,7 +198,7 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
 
         await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.ReadCommitted, ct);
         // Lock the parent before checking its status so archiving and paper writes serialize.
-        var conference = await LockConference(id, ct);
+        var conference = await LockConference(database, id, ct);
         if (conference is null) return NotFound();
         if (!ConferenceRules.CanEditPapers(conference)) return Conflict("Конференция находится в архиве.");
 
@@ -270,7 +270,7 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         };
     }
 
-    private async Task<ConferenceEntity?> LockConference(Guid id, CancellationToken ct)
+    internal static async Task<ConferenceEntity?> LockConference(PelicanDataDbContext database, Guid id, CancellationToken ct)
     {
         var conferences = database.Set<ConferenceEntity>();
         if (database.Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite")

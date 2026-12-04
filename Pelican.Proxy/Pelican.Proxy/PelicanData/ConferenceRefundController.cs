@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -9,6 +10,7 @@ public sealed class ConferenceRefundController(PelicanDataDbContext database) : 
 {
     private static readonly string[] Kinds = ["Диплом", "Сборник", "Справка"];
     private static readonly string[] Reasons = ["Истек срок хранения", "Адресат по указанному адресу не проживает", "Другое"];
+    private const string AmountExceeded = "Сумма всех возвратов превышает общую сумму доклада.";
 
     [HttpGet("refunds")]
     public async Task<IActionResult> List([FromQuery] ConferenceRefundFilter filter, CancellationToken ct)
@@ -32,15 +34,20 @@ public sealed class ConferenceRefundController(PelicanDataDbContext database) : 
     {
         if (!User.IsInRole("Admin")) return StatusCode(403);
         if (!IsValid(input)) return BadRequest();
+        await using var transaction = await database.Database.BeginTransactionAsync(ct);
+        var conference = await ConferenceDataController.LockConference(database, conferenceId, ct);
+        if (conference is null) return NotFound();
+        if (conference.Archived) return Conflict();
+
         var source = await (
             from paper in database.Set<ConferencePaper>()
-            join conference in database.Set<ConferenceEntity>() on paper.ConferenceId equals conference.Id
             join author in database.Set<ConsumerEntity>() on paper.AuthorId equals author.Id into authors
             from author in authors.DefaultIfEmpty()
             where paper.Id == paperId && paper.ConferenceId == conferenceId
-            select new { Paper = paper, Conference = conference, Author = author }).AsNoTracking().SingleOrDefaultAsync(ct);
+            select new { Paper = paper, Author = author }).AsNoTracking().SingleOrDefaultAsync(ct);
         if (source is null) return NotFound();
-        if (source.Conference.Archived) return Conflict();
+        if (await ExceedsPaperTotal(source.Paper, input.Amount, null, ct))
+            return UnprocessableEntity(new { message = AmountExceeded });
 
         var names = source.Paper.AuthorName.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
         var item = new ConferenceRefund
@@ -50,7 +57,7 @@ public sealed class ConferenceRefundController(PelicanDataDbContext database) : 
             LastName = source.Author?.LastName ?? names.ElementAtOrDefault(0) ?? "",
             FirstName = source.Author?.FirstName ?? names.ElementAtOrDefault(1) ?? "",
             Patronymic = source.Author is null ? names.ElementAtOrDefault(2) : source.Author.Patronymic,
-            Conference = source.Conference.Name,
+            Conference = conference.Name,
             RegistrationDate = source.Paper.ReceivedAt.Date
         };
         Apply(item, input);
@@ -58,6 +65,7 @@ public sealed class ConferenceRefundController(PelicanDataDbContext database) : 
         item.Npi = null;
         database.Add(item);
         await database.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return StatusCode(201, item);
     }
 
@@ -66,11 +74,42 @@ public sealed class ConferenceRefundController(PelicanDataDbContext database) : 
     {
         if (!User.IsInRole("Admin")) return StatusCode(403);
         if (!IsValid(input)) return BadRequest();
-        var item = await database.Set<ConferenceRefund>().FindAsync([id], ct);
+        var refunds = database.Set<ConferenceRefund>();
+        var papers = database.Set<ConferencePaper>();
+        var conferenceId = await (
+            from refund in refunds
+            join paper in papers on refund.PaperId equals paper.Id
+            where refund.Id == id
+            select (Guid?)paper.ConferenceId).SingleOrDefaultAsync(ct);
+
+        await using var transaction = await database.Database.BeginTransactionAsync(ct);
+        if (conferenceId is { } linkedConferenceId &&
+            await ConferenceDataController.LockConference(database, linkedConferenceId, ct) is null)
+            return NotFound();
+
+        var item = await refunds.SingleOrDefaultAsync(refund => refund.Id == id, ct);
         if (item is null) return NotFound();
+        if (conferenceId.HasValue && item.Amount != input.Amount)
+        {
+            var paper = await papers.AsNoTracking().SingleOrDefaultAsync(paper => paper.Id == item.PaperId, ct);
+            if (paper is not null && await ExceedsPaperTotal(paper, input.Amount, id, ct))
+                return UnprocessableEntity(new { message = AmountExceeded });
+        }
         Apply(item, input);
         await database.SaveChangesAsync(ct);
+        await transaction.CommitAsync(ct);
         return NoContent();
+    }
+
+    private async Task<bool> ExceedsPaperTotal(ConferencePaper paper, decimal? amount, Guid? excludedRefundId,
+        CancellationToken ct)
+    {
+        var details = JsonSerializer.Deserialize<PaperDetails>(paper.Details, JsonSerializerOptions.Web)!;
+        var total = ConferencePricing.Calculate(details.Costs, details.Pages).Total;
+        var recordedAmount = await database.Set<ConferenceRefund>()
+            .Where(item => item.PaperId == paper.Id && item.Id != excludedRefundId)
+            .SumAsync(item => item.Amount, ct);
+        return (recordedAmount ?? 0m) + (amount ?? 0m) > total;
     }
 
     [HttpDelete("refunds/{id:guid}")]
