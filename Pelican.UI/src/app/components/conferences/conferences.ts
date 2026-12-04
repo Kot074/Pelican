@@ -352,7 +352,7 @@ export class Conferences {
 
   protected async changePayment(conferenceId: string, paperId: string, paid: boolean): Promise<void> {
     if (this.busy()) return;
-    if (!paid && !await this.confirmation.open('Вернуть оплату доклада?', {
+    if (!paid && !await this.confirmation.open('Вернуть оплату доклада? Все связанные возвраты будут удалены.', {
       title: this.cancelPaymentLabel, confirmText: 'Возврат', confirmVariant: 'primary',
     })) return;
 
@@ -361,8 +361,9 @@ export class Conferences {
       const {paidAt} = await firstValueFrom(paid
         ? this.http.post<Pick<Paper, 'paidAt'>>(path, null)
         : this.http.delete<Pick<Paper, 'paidAt'>>(path));
-      this.papers.update(papers => papers.map(paper => paper.id === paperId ? {...paper, paidAt} : paper));
-      this.draft.update(draft => draft?.id === paperId ? {...draft, paidAt} : draft);
+      const payment = paid ? {paidAt} : {paidAt, hasPartialRefund: false};
+      this.papers.update(papers => papers.map(paper => paper.id === paperId ? {...paper, ...payment} : paper));
+      this.draft.update(draft => draft?.id === paperId ? {...draft, ...payment} : draft);
       this.toast.success(paidAt ? 'Уведомление об оплате успешно отправлено.' : 'Отметка об оплате снята');
     }, 'payment');
   }

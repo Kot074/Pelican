@@ -127,6 +127,9 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         if (sender is null)
         {
             paper.PaidAt = null;
+            // Older MySQL versions require DELETE without a table alias.
+            await database.Database.ExecuteSqlInterpolatedAsync(
+                $"DELETE FROM pelican_conferences_refunds WHERE PaperId = {paperId}", ct);
             await database.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             return Ok(new PaperPayment(null));

@@ -293,7 +293,7 @@ describe('Conferences', () => {
   });
 
   it('shows payment progress inside the button and only clears payment after confirmation', async () => {
-    const paper = {...papers[0], paidAt: null, pricing: {pageCost: 0, total: 0},
+    const paper = {...papers[0], paidAt: null, hasPartialRefund: true, pricing: {pageCost: 0, total: 0},
       details: {...papers[0].details, costs: {}, coauthors: [], pages: 2}};
     const {fixture, host} = await openPapers([paper]);
     const dialog = host.querySelector<HTMLDialogElement>('dialog.conferences__dialog')!;
@@ -329,13 +329,14 @@ describe('Conferences', () => {
     expect(refund.classList.contains('conferences__button--cancel-payment')).toBe(true);
     expect(refund.disabled).toBe(false);
     refund.click();
-    expect(confirm.getConfirmData()()?.message).toBe('Вернуть оплату доклада?');
+    expect(confirm.getConfirmData()()?.message).toBe('Вернуть оплату доклада? Все связанные возвраты будут удалены.');
     expect(confirm.getConfirmData()()?.options.title).toBe(refund.textContent?.trim());
     http.expectNone({method: 'DELETE', url});
     confirm.onCancel();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(heading.querySelector('.conferences__paid')).not.toBeNull();
+    expect(heading.textContent).toContain('Применен возврат');
 
     refund.click();
     confirm.onConfirm();
@@ -348,6 +349,7 @@ describe('Conferences', () => {
     fixture.detectChanges();
 
     expect(heading.querySelector('.conferences__paid')).toBeNull();
+    expect(heading.textContent).not.toContain('Применен возврат');
     expect(buttonIn(actions, 'Оплачено')).toBeTruthy();
   });
 

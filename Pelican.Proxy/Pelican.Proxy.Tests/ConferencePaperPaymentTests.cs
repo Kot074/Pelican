@@ -72,8 +72,16 @@ public sealed class ConferencePaperPaymentTests
         Assert.Equal(payment, ReadPayment(await admin.MarkPaid(conference.Id, paper.Id, sender, ct)));
         Assert.Equal(1, sender.Count);
 
+        var firstRefund = new ConferenceRefund { Id = Guid.NewGuid(), PaperId = paper.Id };
+        var secondRefund = new ConferenceRefund { Id = Guid.NewGuid(), PaperId = paper.Id };
+        var unrelatedRefund = new ConferenceRefund { Id = Guid.NewGuid(), PaperId = Guid.NewGuid() };
+        database.AddRange(firstRefund, secondRefund, unrelatedRefund);
+        await database.SaveChangesAsync();
+
         Assert.Null(ReadPayment(await admin.CancelPayment(conference.Id, paper.Id, ct)).PaidAt);
         Assert.Null(await database.Set<ConferencePaper>().Select(item => item.PaidAt).SingleAsync());
+        Assert.Null(ReadPayment(await admin.CancelPayment(conference.Id, paper.Id, ct)).PaidAt);
+        Assert.Equal(unrelatedRefund.Id, await database.Set<ConferenceRefund>().Select(item => item.Id).SingleAsync());
         Assert.Equal(1, sender.Count);
 
         await database.Set<ConferenceEntity>().ExecuteUpdateAsync(update => update.SetProperty(item => item.Archived, true));
