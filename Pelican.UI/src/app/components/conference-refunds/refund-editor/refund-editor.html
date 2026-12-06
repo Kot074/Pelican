@@ -3,7 +3,7 @@
   <h2>{{ editing ? 'Редактирование возврата' : 'Новый возврат' }}</h2>
   <form #editorForm="ngForm" (ngSubmit)="save()">
     <fieldset class="refund-editor__fields" [disabled]="pending()">
-      <label>Номер <input name="number" [(ngModel)]="form.number" required maxlength="150"></label>
+      <label>Номер <input name="number" [value]="number" placeholder="Присваивается при сохранении" readonly></label>
       <div>
         <span id="refund-kind-label">Характер возврата</span>
         <details #kindPicker class="refund-editor__kinds">

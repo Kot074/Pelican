@@ -163,8 +163,7 @@ describe('RefundEditor', () => {
     const number = dialog.querySelector<HTMLInputElement>('[name="number"]')!;
     const amount = dialog.querySelector<HTMLInputElement>('[name="amount"]')!;
     const reason = dialog.querySelector<HTMLSelectElement>('[name="reason"]')!;
-    number.value = '12';
-    number.dispatchEvent(new Event('input'));
+    expect(number.readOnly).toBe(true);
     amount.value = '40.01';
     amount.dispatchEvent(new Event('input'));
     reason.selectedIndex = 1;
@@ -175,6 +174,7 @@ describe('RefundEditor', () => {
 
     const request = http.expectOne({method: 'POST', url: '/conferencesApi/conferences/conference/papers/paper/refunds'});
     expect(request.request.body.amount).toBe(40.01);
+    expect(request.request.body.number).toBeUndefined();
     const message = 'Сумма всех возвратов превышает общую сумму доклада.';
     request.flush({message}, {status: 422, statusText: 'Unprocessable Entity'});
     await fixture.whenStable();

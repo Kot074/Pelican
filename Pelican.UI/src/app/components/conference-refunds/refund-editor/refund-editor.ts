@@ -24,6 +24,7 @@ export class RefundEditor {
   protected readonly pending = signal(false);
   protected readonly error = signal('');
   protected editing = false;
+  protected number = '';
   protected form = this.draft();
   readonly saved = output<void>();
 
@@ -44,7 +45,7 @@ export class RefundEditor {
   }
 
   protected async save(): Promise<void> {
-    if (this.pending() || !this.form.number.trim() || !this.form.kinds.length ||
+    if (this.pending() || !this.form.kinds.length ||
         (this.form.reason === 'Другое' && !this.form.otherReason.trim())) return;
 
     this.pending.set(true);
@@ -73,6 +74,7 @@ export class RefundEditor {
   private show(endpoint: string, record?: RefundRecord): void {
     this.endpoint = endpoint;
     this.editing = !!record;
+    this.number = record?.number ?? '';
     this.form = this.draft(record);
     this.error.set('');
     this.toast.getToasts()().forEach(toast => this.toast.removeToast(toast.id));
@@ -82,7 +84,6 @@ export class RefundEditor {
 
   private draft(record?: RefundRecord) {
     return {
-      number: record?.number ?? '',
       kinds: record?.kind.split(', ') ?? [],
       dispatchDate: record?.dispatchDate?.slice(0, 10) ?? '',
       refundDate: record?.refundDate?.slice(0, 10) ?? '',

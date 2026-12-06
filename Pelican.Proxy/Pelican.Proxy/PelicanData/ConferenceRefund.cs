@@ -23,7 +23,6 @@ public sealed class ConferenceRefund
 }
 
 public sealed record ConferenceRefundInput(
-    [Required, StringLength(150)] string Number,
     [Required, MinLength(1)] string[] Kinds,
     DateOnly? DispatchDate,
     DateOnly? RefundDate,

@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Numerics;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -63,10 +65,23 @@ public sealed class ConferenceRefundController(PelicanDataDbContext database) : 
         Apply(item, input);
         item.DeliveryDate = null;
         item.Npi = null;
+        item.Number = await AllocateNumberAsync(ct);
         database.Add(item);
         await database.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return StatusCode(201, item);
+    }
+
+    private async Task<string> AllocateNumberAsync(CancellationToken ct)
+    {
+        var counter = await database.Database.SqlQueryRaw<string>(
+            "SELECT LastNumber FROM pelican_conferences_refund_counter WHERE Id = 1 FOR UPDATE")
+            .ToListAsync(ct);
+        var next = BigInteger.Parse(counter.Single(), CultureInfo.InvariantCulture) + BigInteger.One;
+        var number = next.ToString(CultureInfo.InvariantCulture);
+        await database.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE pelican_conferences_refund_counter SET LastNumber = {number} WHERE Id = 1", ct);
+        return number;
     }
 
     [HttpPut("refunds/{id:guid}")]
@@ -132,7 +147,6 @@ public sealed class ConferenceRefundController(PelicanDataDbContext database) : 
 
     private static void Apply(ConferenceRefund item, ConferenceRefundInput input)
     {
-        item.Number = input.Number.Trim();
         item.Kind = string.Join(", ", Kinds.Where(input.Kinds.Contains));
         item.DispatchDate = input.DispatchDate?.ToDateTime(TimeOnly.MinValue);
         item.RefundDate = input.RefundDate?.ToDateTime(TimeOnly.MinValue);
