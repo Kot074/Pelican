@@ -125,6 +125,11 @@
   color: #9a3412;
 }
 
+.conferences__partial-refund--over-total {
+  background: #fee2e2;
+  color: #991b1b;
+}
+
 .conferences__picker-close {
   border: 0;
   background: transparent;

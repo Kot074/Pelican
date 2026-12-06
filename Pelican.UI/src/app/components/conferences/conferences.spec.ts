@@ -265,7 +265,8 @@ describe('Conferences', () => {
 
   it('shows partial refunds for the corresponding paper alongside its payment status', async () => {
     const pricing = {pageCost: 0, total: 0};
-    const paidPaper = {...papers[0], paidAt: '2026-11-24T00:00:00Z', hasPartialRefund: true, pricing,
+    const paidPaper = {...papers[0], paidAt: '2026-11-24T00:00:00Z', hasPartialRefund: true,
+      refundsExceedTotal: true, pricing,
       details: {...papers[0].details, costs: {}, coauthors: []}};
     const otherPaper = {...papers[1], hasPartialRefund: false, pricing,
       details: {...papers[1].details, costs: {}, coauthors: []}};
@@ -281,10 +282,12 @@ describe('Conferences', () => {
     fixture.debugElement.query(By.directive(RefundEditor)).componentInstance.saved.emit();
     fixture.detectChanges();
     expect(badge()?.textContent).toBe('Применен возврат');
+    expect(badge()?.classList.contains('conferences__partial-refund--over-total')).toBe(false);
 
     buttonIn(host, paidPaper.details.title).click();
     fixture.detectChanges();
     expect(badge()?.textContent).toBe('Применен возврат');
+    expect(badge()?.classList.contains('conferences__partial-refund--over-total')).toBe(true);
     expect(dialog.querySelector('.conferences__paid')?.textContent).toBe('Оплачено');
 
     buttonIn(host, otherPaper.details.title).click();

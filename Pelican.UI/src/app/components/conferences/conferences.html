@@ -134,7 +134,9 @@
               <span class="conferences__paid" role="status" [title]="'Дата оплаты: ' + paymentDate(paidAt)">Оплачено</span>
             }
             @if (form.hasPartialRefund) {
-              <span class="conferences__partial-refund" role="status">Применен возврат</span>
+              <span class="conferences__partial-refund"
+                    [class.conferences__partial-refund--over-total]="form.refundsExceedTotal"
+                    role="status">Применен возврат</span>
             }
           </div>
         }

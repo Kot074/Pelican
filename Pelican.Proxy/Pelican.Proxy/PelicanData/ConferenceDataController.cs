@@ -90,9 +90,11 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
             .Select(paper => new
             {
                 Paper = paper,
-                HasPartialRefund = database.Set<ConferenceRefund>().Any(refund => refund.PaperId == paper.Id)
+                HasPartialRefund = database.Set<ConferenceRefund>().Any(refund => refund.PaperId == paper.Id),
+                RefundTotal = database.Set<ConferenceRefund>().Where(refund => refund.PaperId == paper.Id)
+                    .Sum(refund => refund.Amount)
             }).ToListAsync(ct);
-        return Ok(papers.Select(item => ToResponse(item.Paper, item.HasPartialRefund)));
+        return Ok(papers.Select(item => ToResponse(item.Paper, item.HasPartialRefund, item.RefundTotal ?? 0m)));
     }
 
     [HttpPost("{id:guid}/papers")]
@@ -242,8 +244,9 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         var phone = input.Phone ?? author.Phones.OrderBy(item => item.Id).ElementAtOrDefault(author.PrimaryPhoneIndex)?.Number ?? "";
         paper.Details = JsonSerializer.Serialize(new PaperDetails(input.Title.Trim(), input.Section, input.Pages, phone,
             input.Coauthors, input.Costs, input.NoPrintedCopy), JsonOptions);
-        var hasPartialRefund = paperId.HasValue &&
-            await database.Set<ConferenceRefund>().AnyAsync(refund => refund.PaperId == paper.Id, ct);
+        var refunds = database.Set<ConferenceRefund>().Where(refund => refund.PaperId == paper.Id);
+        var hasPartialRefund = paperId.HasValue && await refunds.AnyAsync(ct);
+        var refundTotal = hasPartialRefund ? await refunds.SumAsync(refund => refund.Amount, ct) ?? 0m : 0m;
         try
         {
             await database.SaveChangesAsync(ct);
@@ -253,20 +256,22 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         {
             return Conflict("Входящий номер уже используется в этой конференции.");
         }
-        return Ok(ToResponse(paper, hasPartialRefund));
+        return Ok(ToResponse(paper, hasPartialRefund, refundTotal));
     }
 
-    private static object ToResponse(ConferencePaper paper, bool hasPartialRefund)
+    private static object ToResponse(ConferencePaper paper, bool hasPartialRefund, decimal refundTotal)
     {
         var details = JsonSerializer.Deserialize<PaperDetails>(paper.Details, JsonOptions)!;
+        var pricing = ConferencePricing.Calculate(details.Costs, details.Pages);
         return new
         {
             paper.Id, paper.IncomingNumber, paper.AuthorId, paper.AuthorName, paper.ProcessorName,
             ReceivedAt = DateTime.SpecifyKind(paper.ReceivedAt, DateTimeKind.Utc),
             PaidAt = PaymentDate(paper),
             HasPartialRefund = hasPartialRefund,
+            RefundsExceedTotal = hasPartialRefund && refundTotal > pricing.Total,
             Details = details with { Costs = details.Costs.Where(entry => ConferencePricing.Fields.Contains(entry.Key)).ToDictionary() },
-            Pricing = ConferencePricing.Calculate(details.Costs, details.Pages)
+            Pricing = pricing
         };
     }
 

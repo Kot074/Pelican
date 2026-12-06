@@ -27,6 +27,7 @@ interface Paper {
   id: string; incomingNumber: string; authorId: string; authorName: string;
   processorName: string; receivedAt: string; paidAt: string | null; details: Details;
   hasPartialRefund: boolean;
+  refundsExceedTotal: boolean;
   pricing: {pageCost: number; total: number};
 }
 type PaperColumn = 'incomingNumber' | 'title' | 'authorName' | 'receivedAt';
@@ -41,6 +42,7 @@ interface Draft extends Omit<Details, 'costs'> {
   id?: string; incomingNumber: string; authorId: string; authorName: string;
   processorName: string; receivedAt: string; paidAt: string | null;
   hasPartialRefund: boolean;
+  refundsExceedTotal: boolean;
   costs: Record<string, number | null>; suggestedIncomingNumber?: string;
 }
 
@@ -321,6 +323,7 @@ export class Conferences {
       title: '', section: '', pages: 1, phone: '', coauthors: [], costs, noPrintedCopy: false,
       authorId: '', authorName: '', processorName: this.processor(),
       receivedAt: this.localDate(new Date()), paidAt: null, hasPartialRefund: false,
+      refundsExceedTotal: false,
     });
     dialog.showModal();
     for (const id of paper?.details.coauthors ?? []) {
@@ -338,8 +341,9 @@ export class Conferences {
 
   protected partialRefundSaved(): void {
     const paperId = this.draft()?.id;
-    this.papers.update(papers => papers.map(paper => paper.id === paperId ? {...paper, hasPartialRefund: true} : paper));
-    this.draft.update(draft => draft && {...draft, hasPartialRefund: true});
+    const refundStatus = {hasPartialRefund: true, refundsExceedTotal: false};
+    this.papers.update(papers => papers.map(paper => paper.id === paperId ? {...paper, ...refundStatus} : paper));
+    this.draft.update(draft => draft && {...draft, ...refundStatus});
   }
 
   protected cancelPaper(event: Event): void {
@@ -361,7 +365,7 @@ export class Conferences {
       const {paidAt} = await firstValueFrom(paid
         ? this.http.post<Pick<Paper, 'paidAt'>>(path, null)
         : this.http.delete<Pick<Paper, 'paidAt'>>(path));
-      const payment = paid ? {paidAt} : {paidAt, hasPartialRefund: false};
+      const payment = paid ? {paidAt} : {paidAt, hasPartialRefund: false, refundsExceedTotal: false};
       this.papers.update(papers => papers.map(paper => paper.id === paperId ? {...paper, ...payment} : paper));
       this.draft.update(draft => draft?.id === paperId ? {...draft, ...payment} : draft);
       this.toast.success(paidAt ? 'Уведомление об оплате успешно отправлено.' : 'Отметка об оплате снята');
