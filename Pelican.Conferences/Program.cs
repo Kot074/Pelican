@@ -13,6 +13,11 @@ app.MapGet("/api/info", () => Results.Ok(new { name = "Pelican.Conferences" }));
 var conferences = app.MapGroup("/api/conferences");
 conferences.MapGet("/refunds", (HttpContext context, IHttpClientFactory clients) => Forward(context, clients, "/refunds"));
 conferences.MapGet("/refunds/pdf", (HttpContext context, IHttpClientFactory clients) => Forward(context, clients, "/refunds/pdf"));
+conferences.MapGet("/refunds/next-number", (HttpContext context, IHttpClientFactory clients) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    return Forward(context, clients, "/refunds/next-number");
+});
 conferences.MapPut("/refunds/{id:guid}", (HttpContext context, IHttpClientFactory clients, Guid id) =>
     Forward(context, clients, $"/refunds/{id}"));
 conferences.MapDelete("/refunds/{id:guid}", (HttpContext context, IHttpClientFactory clients, Guid id) =>

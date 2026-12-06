@@ -1,7 +1,8 @@
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {Component, ElementRef, inject, output, signal, viewChild} from '@angular/core';
+import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormsModule} from '@angular/forms';
-import {firstValueFrom} from 'rxjs';
+import {firstValueFrom, Subscription} from 'rxjs';
 import {ToastService} from '../../../services/toast.service';
 import {ToastContainer} from '../../common/toast/toast-container';
 import {RefundRecord, refundsUrl} from '../refund-record';
@@ -19,17 +20,31 @@ export class RefundEditor {
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly kindPicker = viewChild.required<ElementRef<HTMLDetailsElement>>('kindPicker');
   private endpoint = '';
+  private readonly nextNumber = this.http.get<{number: string}>(`${refundsUrl}/next-number`).pipe(takeUntilDestroyed());
+  private numberRequest?: Subscription;
   protected readonly kinds = ['Диплом', 'Сборник', 'Справка'];
   protected readonly reasons = ['Истек срок хранения', 'Адресат по указанному адресу не проживает', 'Другое'];
   protected readonly pending = signal(false);
   protected readonly error = signal('');
   protected editing = false;
-  protected number = '';
+  protected readonly number = signal('');
+  protected readonly loadingNumber = signal(false);
   protected form = this.draft();
   readonly saved = output<void>();
 
   open(conferenceId: string, paperId: string): void {
     this.show(`/conferencesApi/conferences/${conferenceId}/papers/${paperId}/refunds`);
+    this.loadingNumber.set(true);
+    this.numberRequest = this.nextNumber.subscribe({
+      next: ({number}) => {
+        this.number.set(number);
+        this.loadingNumber.set(false);
+      },
+      error: () => {
+        this.error.set('Не удалось получить очередной номер возврата. Откройте форму ещё раз.');
+        this.loadingNumber.set(false);
+      },
+    });
   }
 
   edit(record: RefundRecord): void {
@@ -45,7 +60,7 @@ export class RefundEditor {
   }
 
   protected async save(): Promise<void> {
-    if (this.pending() || !this.form.kinds.length ||
+    if (this.pending() || (!this.editing && !this.number()) || !this.form.kinds.length ||
         (this.form.reason === 'Другое' && !this.form.otherReason.trim())) return;
 
     this.pending.set(true);
@@ -72,9 +87,11 @@ export class RefundEditor {
   }
 
   private show(endpoint: string, record?: RefundRecord): void {
+    this.numberRequest?.unsubscribe();
+    this.loadingNumber.set(false);
     this.endpoint = endpoint;
     this.editing = !!record;
-    this.number = record?.number ?? '';
+    this.number.set(record?.number ?? '');
     this.form = this.draft(record);
     this.error.set('');
     this.toast.getToasts()().forEach(toast => this.toast.removeToast(toast.id));

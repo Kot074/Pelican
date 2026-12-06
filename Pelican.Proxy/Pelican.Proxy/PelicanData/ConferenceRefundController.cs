@@ -72,16 +72,29 @@ public sealed class ConferenceRefundController(PelicanDataDbContext database) : 
         return StatusCode(201, item);
     }
 
+    [HttpGet("refunds/next-number")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> PreviewNumber(CancellationToken ct)
+    {
+        if (!User.IsInRole("Admin")) return StatusCode(403);
+        return Ok(new { number = await ReadNextNumberAsync(forUpdate: false, ct) });
+    }
+
     private async Task<string> AllocateNumberAsync(CancellationToken ct)
     {
-        var counter = await database.Database.SqlQueryRaw<string>(
-            "SELECT LastNumber FROM pelican_conferences_refund_counter WHERE Id = 1 FOR UPDATE")
-            .ToListAsync(ct);
-        var next = BigInteger.Parse(counter.Single(), CultureInfo.InvariantCulture) + BigInteger.One;
-        var number = next.ToString(CultureInfo.InvariantCulture);
+        var number = await ReadNextNumberAsync(forUpdate: true, ct);
         await database.Database.ExecuteSqlInterpolatedAsync(
             $"UPDATE pelican_conferences_refund_counter SET LastNumber = {number} WHERE Id = 1", ct);
         return number;
+    }
+
+    private async Task<string> ReadNextNumberAsync(bool forUpdate, CancellationToken ct)
+    {
+        const string select = "SELECT LastNumber FROM pelican_conferences_refund_counter WHERE Id = 1";
+        var counter = await database.Database.SqlQueryRaw<string>(forUpdate ? select + " FOR UPDATE" : select)
+            .ToListAsync(ct);
+        var next = BigInteger.Parse(counter.Single(), CultureInfo.InvariantCulture) + BigInteger.One;
+        return next.ToString(CultureInfo.InvariantCulture);
     }
 
     [HttpPut("refunds/{id:guid}")]

@@ -157,6 +157,7 @@ describe('RefundEditor', () => {
     dialog.showModal = vi.fn(() => { dialog.open = true; });
     dialog.close = vi.fn(() => { dialog.open = false; });
     fixture.componentInstance.open('conference', 'paper');
+    http.expectOne({method: 'GET', url: `${refundsUrl}/next-number`}).flush({number: '1'});
     fixture.detectChanges();
     await fixture.whenStable();
 
@@ -164,6 +165,7 @@ describe('RefundEditor', () => {
     const amount = dialog.querySelector<HTMLInputElement>('[name="amount"]')!;
     const reason = dialog.querySelector<HTMLSelectElement>('[name="reason"]')!;
     expect(number.readOnly).toBe(true);
+    expect(number.value).toBe('1');
     amount.value = '40.01';
     amount.dispatchEvent(new Event('input'));
     reason.selectedIndex = 1;

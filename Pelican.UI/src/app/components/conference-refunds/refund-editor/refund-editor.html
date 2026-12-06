@@ -3,7 +3,10 @@
   <h2>{{ editing ? 'Редактирование возврата' : 'Новый возврат' }}</h2>
   <form #editorForm="ngForm" (ngSubmit)="save()">
     <fieldset class="refund-editor__fields" [disabled]="pending()">
-      <label>Номер <input name="number" [value]="number" placeholder="Присваивается при сохранении" readonly></label>
+      <label [attr.aria-busy]="loadingNumber()">
+        Номер @if (loadingNumber()) { <span class="conference-controls__spinner" aria-hidden="true"></span> }
+        <input name="number" [value]="number()" readonly>
+      </label>
       <div>
         <span id="refund-kind-label">Характер возврата</span>
         <details #kindPicker class="refund-editor__kinds">
@@ -39,7 +42,8 @@
     <div class="refund-editor__actions">
       <button class="conference-controls__button" type="button" (click)="close()" [disabled]="pending()">Отмена</button>
       <button class="conference-controls__button conference-controls__button--primary conference-controls__button--pending"
-              type="submit" [disabled]="pending() || editorForm.invalid || !form.kinds.length" [attr.aria-busy]="pending()">
+              type="submit" [disabled]="pending() || (!editing && !number()) || editorForm.invalid || !form.kinds.length"
+              [attr.aria-busy]="pending()">
         Сохранить @if (pending()) { <span class="conference-controls__spinner" aria-hidden="true"></span> }
       </button>
     </div>
