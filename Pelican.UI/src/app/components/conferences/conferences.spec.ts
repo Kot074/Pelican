@@ -283,11 +283,13 @@ describe('Conferences', () => {
     fixture.detectChanges();
     expect(badge()?.textContent).toBe('Применен возврат');
     expect(badge()?.classList.contains('conferences__partial-refund--over-total')).toBe(false);
+    expect(badge()?.getAttribute('title')).toBeNull();
 
     buttonIn(host, paidPaper.details.title).click();
     fixture.detectChanges();
     expect(badge()?.textContent).toBe('Применен возврат');
     expect(badge()?.classList.contains('conferences__partial-refund--over-total')).toBe(true);
+    expect(badge()?.getAttribute('title')).toBe('Сумма возвратов превышает стоимость участия в конференции.');
     expect(dialog.querySelector('.conferences__paid')?.textContent).toBe('Оплачено');
 
     buttonIn(host, otherPaper.details.title).click();

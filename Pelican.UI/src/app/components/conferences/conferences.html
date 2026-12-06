@@ -136,6 +136,7 @@
             @if (form.hasPartialRefund) {
               <span class="conferences__partial-refund"
                     [class.conferences__partial-refund--over-total]="form.refundsExceedTotal"
+                    [attr.title]="form.refundsExceedTotal ? 'Сумма возвратов превышает стоимость участия в конференции.' : null"
                     role="status">Применен возврат</span>
             }
           </div>
