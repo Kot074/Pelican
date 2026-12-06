@@ -24,7 +24,18 @@
 .refund-editor__fields :is(input:not([type="checkbox"]), select, textarea) { width: 100%; }
 .refund-editor__fields > div { min-width: 0; }
 .refund-editor__fields > div > span { display: block; margin-bottom: .5rem; font-weight: 500; }
+.refund-editor__kinds { position: relative; }
 .refund-editor__kinds summary { overflow-wrap: anywhere; cursor: pointer; }
+.refund-editor__kind-options {
+  position: absolute;
+  inset: 100% 0 auto;
+  z-index: 1;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: .375rem;
+  box-shadow: 0 .25rem .75rem rgb(0 0 0 / .15);
+}
 .refund-editor__kinds label { display: flex; align-items: center; padding: .375rem .75rem; }
 .refund-editor__kinds input { accent-color: var(--accent); }
+.refund-editor__kind-options input:enabled { cursor: pointer; }
 .refund-editor__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .5rem; margin-top: 1rem; }

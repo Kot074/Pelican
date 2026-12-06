@@ -10,10 +10,12 @@
           <summary aria-labelledby="refund-kind-label refund-kind-selection" id="refund-kind-selection">
             {{ form.kinds.join(', ') || 'Выберите значения' }}
           </summary>
-          @for (kind of kinds; track kind) {
-            <label><input #option type="checkbox" [checked]="form.kinds.includes(kind)"
-                          (change)="toggle(kind, option.checked)"> {{ kind }}</label>
-          }
+          <div class="refund-editor__kind-options">
+            @for (kind of kinds; track kind) {
+              <label><input #option type="checkbox" [checked]="form.kinds.includes(kind)"
+                            (change)="toggle(kind, option.checked)"> {{ kind }}</label>
+            }
+          </div>
         </details>
       </div>
       <label>Дата отправления <input type="date" name="dispatchDate" [(ngModel)]="form.dispatchDate"></label>
