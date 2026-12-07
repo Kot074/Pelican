@@ -1,7 +1,25 @@
+using System.Globalization;
+using System.Net;
 using System.Net.Http.Headers;
+using Serilog;
+using Serilog.Events;
 
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseUrls(builder.Configuration["urls"] ?? "http://+:7408");
+var logDirectory = Path.GetFullPath(builder.Configuration["AppSettings:LogFilePath"] ?? "Logs/Conferences");
+builder.Host.UseSerilog((_, logger) => logger
+    .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
+    .MinimumLevel.Override("System", LogEventLevel.Warning)
+    .WriteTo.File(Path.Combine(logDirectory, "log-.txt"), rollingInterval: RollingInterval.Day,
+        retainedFileCountLimit: 30, shared: true,
+        outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {Message:lj} {TraceId}{NewLine}{Exception}"));
+
+builder.Services.AddHttpClient("UsersService", client =>
+{
+    client.BaseAddress = new Uri(builder.Configuration["UsersService:BaseUrl"] ?? "http://pelican-users:7400");
+    client.Timeout = TimeSpan.FromSeconds(5);
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+
 builder.Services.AddHttpClient("Proxy", client =>
 {
     client.BaseAddress = new Uri(builder.Configuration["ProxyService:BaseUrl"] ?? "http://pelican-proxy:7401");
@@ -9,7 +27,15 @@ builder.Services.AddHttpClient("Proxy", client =>
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 
 var app = builder.Build();
+app.UseSerilogRequestLogging(options =>
+{
+    options.MessageTemplate = "Conferences handled {RequestMethod} with {StatusCode} in {Elapsed:0.0} ms";
+    options.EnrichDiagnosticContext = (diagnostics, context) =>
+        diagnostics.Set("TraceId", context.TraceIdentifier);
+});
 app.MapGet("/api/info", () => Results.Ok(new { name = "Pelican.Conferences" }));
+app.MapGet("/api/info/logs/{date}", (HttpContext context, IHttpClientFactory clients, string date) =>
+    DownloadLogAsync(context, clients, logDirectory, date));
 var conferences = app.MapGroup("/api/conferences");
 conferences.MapGet("/refunds", (HttpContext context, IHttpClientFactory clients) => Forward(context, clients, "/refunds"));
 conferences.MapGet("/refunds/pdf", (HttpContext context, IHttpClientFactory clients) => Forward(context, clients, "/refunds/pdf"));
@@ -75,6 +101,64 @@ conferences.MapDelete("/{id:guid}/papers/{paperId:guid}", (HttpContext context, 
     Forward(context, clients, $"/{id}/papers/{paperId}"));
 await app.RunAsync();
 
+static async Task<IResult> DownloadLogAsync(
+    HttpContext context, IHttpClientFactory clients, string logDirectory, string date)
+{
+    if (!AuthenticationHeaderValue.TryParse(context.Request.Headers.Authorization, out var authorization)
+        || !authorization.Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase)
+        || string.IsNullOrWhiteSpace(authorization.Parameter))
+    {
+        return Results.Unauthorized();
+    }
+
+    try
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/Login/me");
+        request.Headers.Authorization = authorization;
+        using var response = await clients.CreateClient("UsersService")
+            .SendAsync(request, context.RequestAborted);
+
+        if (response.StatusCode is HttpStatusCode.Unauthorized or HttpStatusCode.Forbidden)
+        {
+            return Results.StatusCode((int)response.StatusCode);
+        }
+
+        if (!response.IsSuccessStatusCode)
+        {
+            return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+        }
+
+        var user = await response.Content.ReadFromJsonAsync<DiagnosticUser>(context.RequestAborted);
+        if (user?.Role != "Admin")
+        {
+            return Results.StatusCode(StatusCodes.Status403Forbidden);
+        }
+    }
+    catch (Exception exception) when (!context.RequestAborted.IsCancellationRequested &&
+        exception is HttpRequestException or OperationCanceledException or System.Text.Json.JsonException
+            or NotSupportedException)
+    {
+        return Results.StatusCode(StatusCodes.Status503ServiceUnavailable);
+    }
+
+    if (!DateOnly.TryParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var day))
+    {
+        return Results.BadRequest();
+    }
+
+    var fileName = $"log-{day.ToString("yyyyMMdd", CultureInfo.InvariantCulture)}.txt";
+    try
+    {
+        var stream = new FileStream(Path.Combine(logDirectory, fileName), FileMode.Open,
+            FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        return Results.File(stream, "text/plain", fileName);
+    }
+    catch (IOException exception) when (exception is FileNotFoundException or DirectoryNotFoundException)
+    {
+        return Results.NotFound();
+    }
+}
+
 static async Task Forward(HttpContext context, IHttpClientFactory clients, string suffix)
 {
     if (!AuthenticationHeaderValue.TryParse(context.Request.Headers.Authorization, out var authorization)
@@ -116,3 +200,5 @@ static async Task Forward(HttpContext context, IHttpClientFactory clients, strin
         context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
     }
 }
+
+internal sealed record DiagnosticUser(string Role);

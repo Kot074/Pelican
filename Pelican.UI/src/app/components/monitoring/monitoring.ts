@@ -89,7 +89,7 @@ export class Monitoring implements OnInit {
   }
 
   protected supportsLogDownload(serviceName: string): boolean {
-    return ['Users', 'Pelican.Proxy', 'Pelican.EventEditor', 'Pelican.Consumers'].includes(serviceName);
+    return ['Users', 'Pelican.Proxy', 'Pelican.EventEditor', 'Pelican.Consumers', 'Pelican.Conferences'].includes(serviceName);
   }
 
   protected downloadLogs(serviceName: string): void {

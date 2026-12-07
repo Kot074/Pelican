@@ -68,7 +68,8 @@ describe('Monitoring container version', () => {
     ]);
     expect(page.textContent).not.toContain('9.9.9');
     expect(page.querySelectorAll('.service-card .status-online')).toHaveLength(6);
-    expect(page.querySelectorAll('.service-card__download')).toHaveLength(4);
+    expect(page.querySelectorAll('.service-card__download')).toHaveLength(5);
+    expect(page.querySelector('[aria-label="Скачать логи Conferences"]')).not.toBeNull();
     expect(page.querySelector('.service-card:last-child input[type="date"]')).toBeNull();
   });
 
@@ -86,6 +87,7 @@ describe('Monitoring container version', () => {
 
     const offlineCards = page.querySelectorAll('.service-card:has(.status-offline) h3');
     expect(Array.from(offlineCards, heading => heading.textContent)).toEqual(['Conferences']);
+    expect(page.querySelector('[aria-label="Скачать логи Conferences"]')).toBeNull();
   });
 
   it('keeps the base heading when the image metadata is absent', async () => {
@@ -96,7 +98,7 @@ describe('Monitoring container version', () => {
 
     const page: HTMLElement = fixture.nativeElement;
     expect(page.querySelector('h2')?.textContent).toBe('Мониторинг системы');
-    expect(page.querySelectorAll('.service-card__download')).toHaveLength(4);
+    expect(page.querySelectorAll('.service-card__download')).toHaveLength(5);
   });
 
   it('downloads logs for the date selected in the service card', async () => {
@@ -106,8 +108,8 @@ describe('Monitoring container version', () => {
     fixture.detectChanges();
 
     const page: HTMLElement = fixture.nativeElement;
-    const date = page.querySelector<HTMLInputElement>('[aria-label="Дата логов Proxy"]')!;
-    const download = page.querySelector<HTMLButtonElement>('[aria-label="Скачать логи Proxy"]')!;
+    const date = page.querySelector<HTMLInputElement>('[aria-label="Дата логов Conferences"]')!;
+    const download = page.querySelector<HTMLButtonElement>('[aria-label="Скачать логи Conferences"]')!;
     const open = vi.spyOn(XMLHttpRequest.prototype, 'open');
     const setRequestHeader = vi.spyOn(XMLHttpRequest.prototype, 'setRequestHeader');
     const send = vi.spyOn(XMLHttpRequest.prototype, 'send').mockImplementation(() => undefined);
@@ -124,7 +126,7 @@ describe('Monitoring container version', () => {
       download.click();
 
       expect(open).toHaveBeenCalledExactlyOnceWith(
-        'GET', window.location.origin + '/mysqlApi/info/logs/2026-11-04'
+        'GET', window.location.origin + '/conferencesApi/info/logs/2026-11-04'
       );
       expect(setRequestHeader).toHaveBeenCalledWith('Authorization', 'Bearer test-token');
       expect(send).toHaveBeenCalledOnce();

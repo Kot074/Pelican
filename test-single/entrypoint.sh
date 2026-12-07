@@ -43,7 +43,7 @@ children="$children $!"
 ASPNETCORE_URLS=http://+:7407 AppSettings__LogFilePath=/var/log/pelican/consumers dotnet /app/consumers/Pelican.Consumers.dll &
 children="$children $!"
 
-ASPNETCORE_URLS=http://+:7408 dotnet /app/conferences/Pelican.Conferences.dll &
+ASPNETCORE_URLS=http://+:7408 AppSettings__LogFilePath=/var/log/pelican/conferences dotnet /app/conferences/Pelican.Conferences.dll &
 children="$children $!"
 
 nginx -g 'daemon off;' &

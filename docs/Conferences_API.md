@@ -1,10 +1,13 @@
 # API конференций
 
+Маршрут скачивания журнала принимает дату в формате `yyyy-MM-dd` и возвращает вложение `log-yyyyMMdd.txt`. Для запроса требуется Bearer-токен администратора. Некорректная дата возвращает HTTP 400, отсутствие файла — HTTP 404. При недоступности сервиса проверки сессии маршрут возвращает HTTP 503.
+
 Шлюз направляет `/conferencesApi/` в Pelican.Conferences на порт 7408. Сервис передаёт запросы в Pelican.Proxy по `ProxyService__BaseUrl`. Proxy проверяет Bearer-токен, применяет миграцию хранилища PelicanData при запуске и выполняет операции в MySQL. Чтение доступно активным пользователям, изменение — роли Admin.
 
 | Метод | Путь через шлюз | Назначение |
 |---|---|---|
 | GET | `/conferencesApi/info` | Проверка запуска |
+| GET | `/conferencesApi/info/logs/{date}` | Скачать дневной журнал Conferences. Только для роли Admin |
 | GET | `/conferencesApi/conferences/templates/paper-receipt` | Получение общего шаблона «Прием доклада» |
 | PUT | `/conferencesApi/conferences/templates/paper-receipt` | Сохранение общего шаблона «Прием доклада» |
 | GET | `/conferencesApi/conferences/templates/certificate` | Получение шаблона документа «Справка» |
