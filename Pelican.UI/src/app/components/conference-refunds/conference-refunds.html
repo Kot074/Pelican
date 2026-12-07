@@ -3,7 +3,7 @@
     <h1>Реестр возвратов</h1>
     <button class="conference-controls__button conference-controls__button--pending"
             type="button" (click)="exportPdf()"
-            [disabled]="loading() || exporting() || !!deletingId() || invalidRange || !!loadError()" [attr.aria-busy]="exporting()">
+            [disabled]="loading() || exporting() || !!deletingId() || invalidRange || loadFailed()" [attr.aria-busy]="exporting()">
       Выгрузить PDF @if (exporting()) { <span class="conference-controls__spinner" aria-hidden="true"></span> }
     </button>
   </header>
@@ -48,10 +48,6 @@
       </button>
     </div>
   </div>
-  @if (loadError()) { <p role="alert">{{ loadError() }}</p> }
-  @if (exportError()) { <p role="alert">{{ exportError() }}</p> }
-  @if (deleteError()) { <p role="alert">{{ deleteError() }}</p> }
-
   <div class="refunds__table-container" [attr.aria-busy]="loading()">
     @if (loading() && (!resetting() || !filtersOpen())) {
       <span class="conference-controls__spinner refunds__table-spinner" role="status" aria-label="Загрузка реестра"></span>
@@ -89,7 +85,7 @@
             </td>
           </tr>
         } @empty {
-          @if (!loading() && !loadError()) { <tr><td [attr.colspan]="headers.length + 1">Записей нет</td></tr> }
+          @if (!loading() && !loadFailed()) { <tr><td [attr.colspan]="headers.length + 1">Записей нет</td></tr> }
         }
       </tbody>
     </table>

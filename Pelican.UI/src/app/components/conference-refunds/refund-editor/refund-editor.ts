@@ -17,6 +17,7 @@ import {RefundRecord, refundsUrl} from '../refund-record';
 export class RefundEditor {
   private readonly http = inject(HttpClient);
   private readonly toast = inject(ToastService);
+  private readonly parentToast = inject(ToastService, {skipSelf: true});
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly kindPicker = viewChild.required<ElementRef<HTMLDetailsElement>>('kindPicker');
   private endpoint = '';
@@ -25,7 +26,6 @@ export class RefundEditor {
   protected readonly kinds = ['Диплом', 'Сборник', 'Справка'];
   protected readonly reasons = ['Истек срок хранения', 'Адресат по указанному адресу не проживает', 'Другое'];
   protected readonly pending = signal(false);
-  protected readonly error = signal('');
   protected editing = false;
   protected readonly number = signal('');
   protected readonly loadingNumber = signal(false);
@@ -41,7 +41,7 @@ export class RefundEditor {
         this.loadingNumber.set(false);
       },
       error: () => {
-        this.error.set('Не удалось получить очередной номер возврата. Откройте форму ещё раз.');
+        this.toast.error('Не удалось получить очередной номер возврата. Откройте форму ещё раз.');
         this.loadingNumber.set(false);
       },
     });
@@ -64,7 +64,6 @@ export class RefundEditor {
         (this.form.reason === 'Другое' && !this.form.otherReason.trim())) return;
 
     this.pending.set(true);
-    this.error.set('');
     const body = {
       ...this.form,
       dispatchDate: this.form.dispatchDate || null,
@@ -74,12 +73,13 @@ export class RefundEditor {
     try {
       await firstValueFrom(this.http.request(this.editing ? 'PUT' : 'POST', this.endpoint, {body}));
       this.dialog().nativeElement.close();
+      this.parentToast.success(this.editing ? 'Возврат обновлён.' : 'Возврат создан.');
       this.saved.emit();
     } catch (error) {
       if (error instanceof HttpErrorResponse && error.status === 422 && typeof error.error?.message === 'string') {
         this.toast.error(error.error.message);
       } else {
-        this.error.set('Не удалось сохранить возврат. Проверьте данные и повторите попытку.');
+        this.toast.error('Не удалось сохранить возврат. Проверьте данные и повторите попытку.');
       }
     } finally {
       this.pending.set(false);
@@ -93,7 +93,6 @@ export class RefundEditor {
     this.editing = !!record;
     this.number.set(record?.number ?? '');
     this.form = this.draft(record);
-    this.error.set('');
     this.toast.getToasts()().forEach(toast => this.toast.removeToast(toast.id));
     this.kindPicker().nativeElement.open = false;
     this.dialog().nativeElement.showModal();

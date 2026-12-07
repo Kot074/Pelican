@@ -38,7 +38,6 @@
         <label>НПИ <input name="npi" [(ngModel)]="form.npi" maxlength="150"></label>
       }
     </fieldset>
-    @if (error()) { <p role="alert">{{ error() }}</p> }
     <div class="refund-editor__actions">
       <button class="conference-controls__button" type="button" (click)="close()" [disabled]="pending()">Отмена</button>
       <button class="conference-controls__button conference-controls__button--primary conference-controls__button--pending"

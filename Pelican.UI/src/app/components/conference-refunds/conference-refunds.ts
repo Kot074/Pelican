@@ -5,6 +5,7 @@ import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
 import {FormsModule} from '@angular/forms';
 import {catchError, EMPTY, finalize, firstValueFrom, of, Subject, switchMap, tap, timer} from 'rxjs';
 import {ConfirmService} from '../../services/confirm.service';
+import {ToastService} from '../../services/toast.service';
 import {RefundEditor} from './refund-editor/refund-editor';
 import {RefundRecord, refundsUrl} from './refund-record';
 
@@ -21,6 +22,7 @@ type LoadRequest = {params: HttpParams; delay: number};
 export class ConferenceRefunds {
   private readonly http = inject(HttpClient);
   private readonly confirmation = inject(ConfirmService);
+  private readonly toast = inject(ToastService);
   private readonly requests = new Subject<LoadRequest | null>();
   private applied = new HttpParams();
   protected readonly money = new Intl.NumberFormat('ru-RU', {minimumFractionDigits: 2, maximumFractionDigits: 2});
@@ -30,9 +32,7 @@ export class ConferenceRefunds {
   protected readonly filtersOpen = signal(false);
   protected readonly exporting = signal(false);
   protected readonly deletingId = signal<string | null>(null);
-  protected readonly loadError = signal('');
-  protected readonly exportError = signal('');
-  protected readonly deleteError = signal('');
+  protected readonly loadFailed = signal(false);
   protected readonly rangeError = 'Дата «с» должна быть раньше даты «по» или совпадать с ней.';
   protected filters = {...emptyFilters};
   protected readonly headers = ['Номер', 'Фамилия', 'Имя', 'Отчество', 'Характер возврата', 'Конференция',
@@ -46,7 +46,7 @@ export class ConferenceRefunds {
           return EMPTY;
         }
         this.loading.set(true);
-        this.loadError.set('');
+        this.loadFailed.set(false);
         const start = request.delay ? timer(request.delay) : of(0);
         return start.pipe(
           switchMap(() => this.http.get<RefundRecord[]>(refundsUrl, {params: request.params})),
@@ -55,7 +55,8 @@ export class ConferenceRefunds {
             this.applied = request.params;
           }),
           catchError(() => {
-            this.loadError.set('Не удалось загрузить реестр возвратов.');
+            this.loadFailed.set(true);
+            this.toast.error('Не удалось загрузить реестр возвратов.');
             return EMPTY;
           }),
           finalize(() => {
@@ -116,22 +117,21 @@ export class ConferenceRefunds {
     })) return;
 
     this.deletingId.set(record.id);
-    this.deleteError.set('');
     try {
       await firstValueFrom(this.http.delete(`${refundsUrl}/${record.id}`));
       this.records.update(records => records.filter(item => item.id !== record.id));
+      this.toast.success('Возврат удалён.');
       this.refresh();
     } catch {
-      this.deleteError.set('Не удалось удалить запись о возврате. Повторите попытку.');
+      this.toast.error('Не удалось удалить запись о возврате. Повторите попытку.');
     } finally {
       this.deletingId.set(null);
     }
   }
 
   protected async exportPdf(): Promise<void> {
-    if (this.loading() || this.exporting() || this.deletingId() || this.invalidRange || this.loadError()) return;
+    if (this.loading() || this.exporting() || this.deletingId() || this.invalidRange || this.loadFailed()) return;
     this.exporting.set(true);
-    this.exportError.set('');
     try {
       const file = await firstValueFrom(this.http.get(`${refundsUrl}/pdf`, {params: this.applied, responseType: 'blob'}));
       const url = URL.createObjectURL(file);
@@ -140,8 +140,9 @@ export class ConferenceRefunds {
       download.download = 'Реестр возвратов.pdf';
       download.click();
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      this.toast.success('Скачивание реестра возвратов в PDF началось.');
     } catch {
-      this.exportError.set('Не удалось выгрузить реестр в PDF.');
+      this.toast.error('Не удалось выгрузить реестр в PDF.');
     } finally {
       this.exporting.set(false);
     }
