@@ -32,12 +32,24 @@ describe('Monitoring container version', () => {
     http.verify();
   });
 
-  function openMonitoring() {
-    const fixture = TestBed.createComponent(Monitoring);
-    fixture.detectChanges();
+  function respondToAvailabilityChecks(conferencesAvailable = true) {
     for (const prefix of ['/usersApi/Info', '/mysqlApi/Info', '/eventEditorApi/info', '/consumersApi/info']) {
       http.expectOne(window.location.origin + prefix).flush({ version: '9.9.9' });
     }
+    const conferencesRequest = http.expectOne({
+      method: 'GET', url: window.location.origin + '/conferencesApi/info',
+    });
+    if (conferencesAvailable) {
+      conferencesRequest.flush({ name: 'Pelican.Conferences' });
+    } else {
+      conferencesRequest.flush(null, { status: 502, statusText: 'Bad Gateway' });
+    }
+  }
+
+  function openMonitoring() {
+    const fixture = TestBed.createComponent(Monitoring);
+    fixture.detectChanges();
+    respondToAvailabilityChecks();
 
     const metadataRequest = http.expectOne({ method: 'GET', url: '/pelican-container-version.json' });
     return { fixture, metadataRequest };
@@ -52,12 +64,28 @@ describe('Monitoring container version', () => {
     const page: HTMLElement = fixture.nativeElement;
     expect(page.querySelector('h2')?.textContent).toBe('Мониторинг системы · v1.2.3-rc.1+build.4');
     expect(Array.from(page.querySelectorAll('.service-card h3'), heading => heading.textContent)).toEqual([
-      'Users', 'Proxy', 'EventEditor', 'Consumers', 'UI',
+      'Users', 'Proxy', 'EventEditor', 'Consumers', 'Conferences', 'UI',
     ]);
     expect(page.textContent).not.toContain('9.9.9');
-    expect(page.querySelectorAll('.service-card .status-online')).toHaveLength(5);
+    expect(page.querySelectorAll('.service-card .status-online')).toHaveLength(6);
     expect(page.querySelectorAll('.service-card__download')).toHaveLength(4);
     expect(page.querySelector('.service-card:last-child input[type="date"]')).toBeNull();
+  });
+
+  it('marks Conferences offline when its availability check fails on refresh', async () => {
+    const { fixture, metadataRequest } = openMonitoring();
+    metadataRequest.flush({ version: '1.2.3' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const page: HTMLElement = fixture.nativeElement;
+    page.querySelector<HTMLButtonElement>('.btn-refresh')!.click();
+    respondToAvailabilityChecks(false);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const offlineCards = page.querySelectorAll('.service-card:has(.status-offline) h3');
+    expect(Array.from(offlineCards, heading => heading.textContent)).toEqual(['Conferences']);
   });
 
   it('keeps the base heading when the image metadata is absent', async () => {
