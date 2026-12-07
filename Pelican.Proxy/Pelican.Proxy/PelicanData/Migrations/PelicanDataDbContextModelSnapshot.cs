@@ -246,6 +246,8 @@ namespace Pelican.Proxy.PelicanData.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("PaperId");
+
                     b.HasIndex("RefundDate");
 
                     b.HasIndex("RegistrationDate");

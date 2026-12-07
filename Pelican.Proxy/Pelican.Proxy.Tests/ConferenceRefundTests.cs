@@ -14,6 +14,54 @@ namespace Pelican.Proxy.Tests;
 public sealed class ConferenceRefundTests
 {
     [Fact]
+    public async Task PapersDistinguishMissingRefundsFromRefundsWithoutAmounts()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var database = new PelicanDataDbContext(
+            new DbContextOptionsBuilder<PelicanDataDbContext>().UseSqlite(connection).Options);
+        await database.Database.EnsureCreatedAsync();
+        var conference = new ConferenceEntity { Id = Guid.NewGuid() };
+        var details = JsonSerializer.Serialize(new PaperDetails("Доклад", null, 1, "", [],
+            new() { ["payment2"] = 100m }, false), JsonSerializerOptions.Web);
+        var papers = Enumerable.Range(1, 4).Select(number => new ConferencePaper
+        {
+            Id = Guid.NewGuid(),
+            ConferenceId = conference.Id,
+            IncomingNumber = number.ToString(),
+            ReceivedAt = new DateTime(2026, 12, number),
+            Details = details
+        }).ToArray();
+        database.Add(conference);
+        database.AddRange(papers);
+        database.AddRange(
+            new ConferenceRefund { Id = Guid.NewGuid(), PaperId = papers[1].Id },
+            new ConferenceRefund { Id = Guid.NewGuid(), PaperId = papers[2].Id, Amount = 100m },
+            new ConferenceRefund { Id = Guid.NewGuid(), PaperId = papers[3].Id, Amount = 60.01m },
+            new ConferenceRefund { Id = Guid.NewGuid(), PaperId = papers[3].Id, Amount = 40m });
+        await database.SaveChangesAsync();
+
+        var result = Assert.IsType<OkObjectResult>(await new ConferenceDataController(database).Papers(conference.Id, default));
+        var rows = JsonSerializer.SerializeToElement(result.Value, JsonSerializerOptions.Web).EnumerateArray().ToArray();
+        Assert.Equal(papers.Reverse().Select(paper => paper.Id), rows.Select(row => row.GetProperty("id").GetGuid()));
+        Assert.Equal(new[] { true, true, true, false }, rows.Select(row => row.GetProperty("hasPartialRefund").GetBoolean()));
+        Assert.Equal(new[] { true, false, false, false }, rows.Select(row => row.GetProperty("refundsExceedTotal").GetBoolean()));
+    }
+
+    [Fact]
+    public void PaperRefundTotalTranslatesToOneMySqlAggregate()
+    {
+        using var database = new PelicanDataDbContext(new DbContextOptionsBuilder<PelicanDataDbContext>()
+            .UseMySQL("Server=localhost;Database=query_test;User=query_test;Password=unused").Options);
+        var sql = ConferenceDataController.PapersWithRefundTotal(database, Guid.NewGuid()).ToQueryString();
+
+        Assert.Equal(2, sql.Split("pelican_conferences_refunds").Length);
+        Assert.Contains("SUM(", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("GROUP BY", sql, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("EXISTS", sql, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
     public async Task RefundsCannotExceedPaperTotalOnCreateOrUpdate()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");

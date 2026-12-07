@@ -85,17 +85,22 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
     public async Task<IActionResult> Papers(Guid id, CancellationToken ct)
     {
         if (!await database.Set<ConferenceEntity>().AnyAsync(item => item.Id == id, ct)) return NotFound();
-        var papers = await database.Set<ConferencePaper>().AsNoTracking()
-            .Where(item => item.ConferenceId == id).OrderByDescending(item => item.ReceivedAt)
-            .Select(paper => new
-            {
-                Paper = paper,
-                HasPartialRefund = database.Set<ConferenceRefund>().Any(refund => refund.PaperId == paper.Id),
-                RefundTotal = database.Set<ConferenceRefund>().Where(refund => refund.PaperId == paper.Id)
-                    .Sum(refund => refund.Amount)
-            }).ToListAsync(ct);
-        return Ok(papers.Select(item => ToResponse(item.Paper, item.HasPartialRefund, item.RefundTotal ?? 0m)));
+        var papers = await PapersWithRefundTotal(database, id).ToListAsync(ct);
+        return Ok(papers.Select(item => ToResponse(item.Paper, item.RefundTotal.HasValue, item.RefundTotal ?? 0m)));
     }
+
+    internal static IQueryable<PaperWithRefundTotal> PapersWithRefundTotal(PelicanDataDbContext database, Guid id) =>
+        database.Set<ConferencePaper>().AsNoTracking()
+            .Where(item => item.ConferenceId == id).OrderByDescending(item => item.ReceivedAt)
+            .Select(paper => new PaperWithRefundTotal(
+                paper,
+                // An absent group yields null; a group with only unspecified amounts yields zero.
+                database.Set<ConferenceRefund>().Where(refund => refund.PaperId == paper.Id)
+                    .GroupBy(refund => refund.PaperId)
+                    .Select(group => (decimal?)group.Sum(refund => refund.Amount ?? 0m))
+                    .FirstOrDefault()));
+
+    internal sealed record PaperWithRefundTotal(ConferencePaper Paper, decimal? RefundTotal);
 
     [HttpPost("{id:guid}/papers")]
     public Task<IActionResult> CreatePaper(Guid id, PaperInput input, CancellationToken ct) =>
