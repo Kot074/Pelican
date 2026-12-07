@@ -55,6 +55,14 @@ export class RefundEditor {
     this.form.kinds = checked ? [...this.form.kinds, kind] : this.form.kinds.filter(value => value !== kind);
   }
 
+  protected closeKindPickerOnFocusOut(event: FocusEvent): void {
+    const picker = this.kindPicker().nativeElement;
+    const nextFocus = event.relatedTarget;
+    if (!(nextFocus instanceof Node) || !picker.contains(nextFocus)) {
+      picker.open = false;
+    }
+  }
+
   protected close(): void {
     if (!this.pending()) this.dialog().nativeElement.close();
   }

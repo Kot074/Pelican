@@ -9,7 +9,7 @@
       </label>
       <div>
         <span id="refund-kind-label">Характер возврата</span>
-        <details #kindPicker class="refund-editor__kinds">
+        <details #kindPicker class="refund-editor__kinds" (focusout)="closeKindPickerOnFocusOut($event)">
           <summary aria-labelledby="refund-kind-label refund-kind-selection" id="refund-kind-selection">
             {{ form.kinds.join(', ') || 'Выберите значения' }}
           </summary>
