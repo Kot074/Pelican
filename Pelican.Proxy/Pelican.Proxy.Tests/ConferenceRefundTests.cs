@@ -1,9 +1,11 @@
+using System.Data.Common;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Pelican.Proxy.PelicanData;
 using Xunit;
 
@@ -17,8 +19,13 @@ public sealed class ConferenceRefundTests
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
         await using var database = new PelicanDataDbContext(
-            new DbContextOptionsBuilder<PelicanDataDbContext>().UseSqlite(connection).Options);
+            new DbContextOptionsBuilder<PelicanDataDbContext>().UseSqlite(connection)
+                .AddInterceptors(new SqliteRefundCounterInterceptor()).Options);
         await database.Database.EnsureCreatedAsync();
+        await database.Database.ExecuteSqlRawAsync("""
+            CREATE TABLE pelican_conferences_refund_counter (Id INTEGER PRIMARY KEY, LastNumber TEXT NOT NULL);
+            INSERT INTO pelican_conferences_refund_counter (Id, LastNumber) VALUES (1, '12');
+            """);
         var conference = new ConferenceEntity { Id = Guid.NewGuid() };
         var paper = new ConferencePaper
         {
@@ -41,7 +48,7 @@ public sealed class ConferenceRefundTests
                 }
             }
         };
-        var input = new ConferenceRefundInput("1", ["Справка"], null, null, 40.01m,
+        var input = new ConferenceRefundInput(["Справка"], null, null, 40.01m,
             "Истек срок хранения", null, null, null);
 
         Assert.IsType<UnprocessableEntityObjectResult>(
@@ -52,6 +59,7 @@ public sealed class ConferenceRefundTests
             await controller.Create(conference.Id, paper.Id, input with { Amount = 40m }, default));
         Assert.Equal(201, result.StatusCode);
         var saved = Assert.IsType<ConferenceRefund>(result.Value);
+        Assert.Equal("13", saved.Number);
         Assert.IsType<UnprocessableEntityObjectResult>(await controller.Update(saved.Id, input, default));
         Assert.Equal(40m, await database.Set<ConferenceRefund>().Where(refund => refund.Id == saved.Id)
             .Select(refund => refund.Amount).SingleAsync());
@@ -145,5 +153,20 @@ public sealed class ConferenceRefundTests
         Assert.IsType<NoContentResult>(await controller.Delete(target.Id, default));
         Assert.IsType<NoContentResult>(await controller.Delete(target.Id, default));
         Assert.Equal(remaining.Id, await database.Set<ConferenceRefund>().Select(item => item.Id).SingleAsync());
+    }
+
+    private sealed class SqliteRefundCounterInterceptor : DbCommandInterceptor
+    {
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            const string counterQuery = "SELECT LastNumber FROM pelican_conferences_refund_counter WHERE Id = 1";
+            // SQLite does not support MySQL's row-lock syntax. This fixture uses a single connection.
+            if (command.CommandText.TrimEnd() == counterQuery + " FOR UPDATE")
+                command.CommandText = counterQuery;
+
+            return base.ReaderExecutingAsync(command, eventData, result, cancellationToken);
+        }
     }
 }
