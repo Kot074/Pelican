@@ -115,6 +115,30 @@ public sealed class ConferenceRefundTests
     }
 
     [Fact]
+    public async Task RegistrySortsFilteredRefundsByNumericNumberDescending()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var database = new PelicanDataDbContext(
+            new DbContextOptionsBuilder<PelicanDataDbContext>().UseSqlite(connection).Options);
+        await database.Database.EnsureCreatedAsync();
+        var numbers = new[] { "9", "10", "0012", "", "old-15", "9999999999999999999999999999999999999999", "200" };
+        database.AddRange(numbers.Select((number, index) => new ConferenceRefund
+        {
+            Id = Guid.NewGuid(),
+            Number = number,
+            LastName = number == "200" ? "Петров" : "Иванов",
+            RegistrationDate = new DateTime(2026, 12, 10 - index)
+        }));
+        await database.SaveChangesAsync();
+
+        var filter = new ConferenceRefundFilter("Иванов", null, null, null, null);
+        var rows = await new ConferenceRefundController(database).ReadRegistryAsync(filter, default);
+
+        Assert.Equal(new[] { numbers[5], "0012", "10", "9", "", "old-15" }, rows.Select(row => row.Number));
+    }
+
+    [Fact]
     public void FilterCombinesNameTermsAndInclusiveDateBounds()
     {
         var date = new DateOnly(2026, 12, 2);

@@ -57,6 +57,6 @@ public sealed record ConferenceRefundFilter(
         if (RefundTo is { } refundTo)
             query = query.Where(item => item.RefundDate <= refundTo.ToDateTime(TimeOnly.MinValue));
 
-        return query.OrderByDescending(item => item.RegistrationDate).ThenBy(item => item.Id);
+        return query;
     }
 }

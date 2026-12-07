@@ -19,7 +19,7 @@ public sealed class ConferenceRefundController(PelicanDataDbContext database) : 
     {
         if (!User.IsInRole("Admin")) return StatusCode(403);
         if (!filter.IsValid) return BadRequest();
-        return Ok(await filter.Apply(database.Set<ConferenceRefund>().AsNoTracking()).ToListAsync(ct));
+        return Ok(await ReadRegistryAsync(filter, ct));
     }
 
     [HttpGet("refunds/pdf")]
@@ -27,8 +27,19 @@ public sealed class ConferenceRefundController(PelicanDataDbContext database) : 
     {
         if (!User.IsInRole("Admin")) return StatusCode(403);
         if (!filter.IsValid) return BadRequest();
-        var rows = await filter.Apply(database.Set<ConferenceRefund>().AsNoTracking()).ToListAsync(ct);
+        var rows = await ReadRegistryAsync(filter, ct);
         return File(ConferenceRefundPdf.Create(rows, ct), "application/pdf", "Реестр возвратов.pdf");
+    }
+
+    internal async Task<ConferenceRefund[]> ReadRegistryAsync(ConferenceRefundFilter filter, CancellationToken ct)
+    {
+        var rows = await filter.Apply(database.Set<ConferenceRefund>().AsNoTracking()).ToListAsync(ct);
+        return rows
+            .OrderByDescending(item => BigInteger.TryParse(item.Number, NumberStyles.None,
+                CultureInfo.InvariantCulture, out var number) ? number : (BigInteger?)null)
+            .ThenByDescending(item => item.RegistrationDate)
+            .ThenBy(item => item.Id)
+            .ToArray();
     }
 
     [HttpPost("{conferenceId:guid}/papers/{paperId:guid}/refunds")]
