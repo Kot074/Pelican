@@ -13,7 +13,7 @@
           <summary aria-labelledby="refund-kind-label refund-kind-selection" id="refund-kind-selection">
             {{ form.kinds.join(', ') || 'Выберите значения' }}
           </summary>
-          <div class="refund-editor__kind-options">
+          <div class="refund-editor__kind-options" tabindex="-1">
             @for (kind of kinds; track kind) {
               <label><input #option type="checkbox" [checked]="form.kinds.includes(kind)"
                             (change)="toggle(kind, option.checked)"> {{ kind }}</label>
