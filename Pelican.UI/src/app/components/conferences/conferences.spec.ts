@@ -323,7 +323,7 @@ describe('Conferences', () => {
     expect(markPaid.getAttribute('aria-busy')).toBe('true');
     expect(markPaid.querySelector('.conferences__spinner--button')).not.toBeNull();
     expect(host.querySelector('.conferences__spinner[aria-label="Выполняется операция"]')).toBeNull();
-    payment.flush({paidAt: '2026-11-23T22:00:00Z'});
+    payment.flush({paidAt: '2026-11-23T22:00:00Z', notificationQueued: true});
     await Promise.resolve();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -333,7 +333,7 @@ describe('Conferences', () => {
     expect(badge?.title).toBe('Дата оплаты: 24.11.2026');
     expect(paidActions.map(button => button.disabled)).toEqual([false, false, false]);
     expect(dialog.querySelector('app-toast-container .toast-success')?.textContent)
-      .toContain('Уведомление об оплате успешно отправлено.');
+      .toContain('Уведомление об оплате поставлено в очередь.');
     const refund = buttonIn(actions, 'Отмена платежа');
     expect(refund.previousElementSibling).toBe(buttonIn(actions, 'Возврат'));
     expect(refund.classList.contains('conferences__button--cancel-payment')).toBe(true);

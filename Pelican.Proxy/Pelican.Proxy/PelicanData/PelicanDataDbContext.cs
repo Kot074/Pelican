@@ -13,6 +13,16 @@ public sealed class PelicanDataDbContext(DbContextOptions<PelicanDataDbContext> 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<PaymentNotification>(entity =>
+        {
+            entity.ToTable("pelican_payment_notifications");
+            entity.Property(item => item.Recipient).HasMaxLength(254).ForMySQLHasCharset("utf8mb4");
+            entity.Property(item => item.Operations).HasColumnType("longtext").ForMySQLHasCharset("utf8mb4");
+            entity.HasIndex(item => item.AvailableAt);
+            entity.HasIndex(item => item.PaperId).IsUnique();
+            entity.HasOne<ConferencePaper>().WithMany().HasForeignKey(item => item.PaperId);
+        });
+
         modelBuilder.Entity<SharedTemplateField>(entity =>
         {
             entity.ToTable("pelican_shared_template_fields");

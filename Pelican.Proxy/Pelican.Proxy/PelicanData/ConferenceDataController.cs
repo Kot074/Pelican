@@ -106,14 +106,14 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         SavePaper(id, paperId, input, ct);
 
     [HttpPost("{id:guid}/papers/{paperId:guid}/payment")]
-    public Task<IActionResult> MarkPaid(Guid id, Guid paperId, [FromServices] IEmailSender sender, CancellationToken ct) =>
-        ChangePayment(id, paperId, sender, ct);
+    public Task<IActionResult> MarkPaid(Guid id, Guid paperId, CancellationToken ct) =>
+        ChangePayment(id, paperId, paid: true, ct);
 
     [HttpDelete("{id:guid}/papers/{paperId:guid}/payment")]
     public Task<IActionResult> CancelPayment(Guid id, Guid paperId, CancellationToken ct) =>
-        ChangePayment(id, paperId, null, ct);
+        ChangePayment(id, paperId, paid: false, ct);
 
-    private async Task<IActionResult> ChangePayment(Guid id, Guid paperId, IEmailSender? sender, CancellationToken ct)
+    private async Task<IActionResult> ChangePayment(Guid id, Guid paperId, bool paid, CancellationToken ct)
     {
         if (!CanWrite) return StatusCode(403);
 
@@ -126,12 +126,14 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
             .SingleOrDefaultAsync(item => item.Id == paperId && item.ConferenceId == id, ct);
         if (paper is null) return NotFound();
 
-        if (sender is null)
+        if (!paid)
         {
             paper.PaidAt = null;
             // Older MySQL versions require DELETE without a table alias.
             await database.Database.ExecuteSqlInterpolatedAsync(
                 $"DELETE FROM pelican_conferences_refunds WHERE PaperId = {paperId}", ct);
+            await database.Database.ExecuteSqlInterpolatedAsync(
+                $"DELETE FROM pelican_payment_notifications WHERE PaperId = {paperId}", ct);
             await database.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             return Ok(new PaperPayment(null));
@@ -158,19 +160,17 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         if (!PaperReceiptEmail.HasContent(letter))
             return UnprocessableEntity("Письмо по шаблону уведомления об оплате пусто.");
 
+        database.Add(new PaymentNotification
+        {
+            Id = Guid.NewGuid(),
+            PaperId = paperId,
+            Recipient = recipient,
+            Operations = letter.GetRawText(),
+            AvailableAt = now
+        });
         await database.SaveChangesAsync(ct);
-        try
-        {
-            await sender.SendAsync(recipient, "Уведомление об оплате", PaperReceiptEmail.CreateBody(letter), ct);
-        }
-        catch (EmailDeliveryException error)
-        {
-            return UnprocessableEntity(error.Message);
-        }
-
-        // Commit even if the client disconnects after SMTP accepts the message.
-        await transaction.CommitAsync(CancellationToken.None);
-        return Ok(new PaperPayment(PaymentDate(paper)));
+        await transaction.CommitAsync(ct);
+        return Ok(new PaperPayment(PaymentDate(paper), NotificationQueued: true));
     }
 
     [HttpDelete("{id:guid}/papers/{paperId:guid}")]
@@ -294,7 +294,7 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
 
 public sealed record ConferenceName([Required, StringLength(255)] string Name);
 public sealed record ConferenceStatus(bool Archived);
-public sealed record PaperPayment(DateTime? PaidAt);
+public sealed record PaperPayment(DateTime? PaidAt, bool NotificationQueued = false);
 public sealed record PaperInput(
     [StringLength(150)] string? IncomingNumber, Guid AuthorId, [Required, MaxLength(1000)] Guid[] Coauthors,
     [Required, StringLength(500)] string Title, [StringLength(255)] string? Section, [Range(1, int.MaxValue)] int Pages,

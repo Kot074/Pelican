@@ -362,13 +362,16 @@ export class Conferences {
 
     await this.run(async () => {
       const path = `${this.endpoint}/${conferenceId}/papers/${paperId}/payment`;
-      const {paidAt} = await firstValueFrom(paid
-        ? this.http.post<Pick<Paper, 'paidAt'>>(path, null)
-        : this.http.delete<Pick<Paper, 'paidAt'>>(path));
+      type PaymentResult = {paidAt: string | null; notificationQueued?: boolean};
+      const {paidAt, notificationQueued} = await firstValueFrom(paid
+        ? this.http.post<PaymentResult>(path, null)
+        : this.http.delete<PaymentResult>(path));
       const payment = paid ? {paidAt} : {paidAt, hasPartialRefund: false, refundsExceedTotal: false};
       this.papers.update(papers => papers.map(paper => paper.id === paperId ? {...paper, ...payment} : paper));
       this.draft.update(draft => draft?.id === paperId ? {...draft, ...payment} : draft);
-      this.toast.success(paidAt ? 'Уведомление об оплате успешно отправлено.' : 'Отметка об оплате снята');
+      const message = notificationQueued ? 'Уведомление об оплате поставлено в очередь.'
+        : paidAt ? 'Оплата отмечена.' : 'Отметка об оплате снята';
+      this.toast.success(message);
     }, 'payment');
   }
 

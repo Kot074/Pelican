@@ -65,6 +65,42 @@ namespace Pelican.Proxy.PelicanData.Migrations
                         });
                 });
 
+            modelBuilder.Entity("Pelican.Proxy.Email.PaymentNotification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("AvailableAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("Operations")
+                        .IsRequired()
+                        .HasColumnType("longtext")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
+
+                    b.Property<Guid>("PaperId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Recipient")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("varchar(254)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AvailableAt");
+
+                    b.HasIndex("PaperId")
+                        .IsUnique();
+
+                    b.ToTable("pelican_payment_notifications", (string)null);
+                });
+
             modelBuilder.Entity("Pelican.Proxy.PelicanData.ConferenceEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -531,6 +567,15 @@ namespace Pelican.Proxy.PelicanData.Migrations
                         .IsUnique();
 
                     b.ToTable("pelican_shared_template_fields", (string)null);
+                });
+
+            modelBuilder.Entity("Pelican.Proxy.Email.PaymentNotification", b =>
+                {
+                    b.HasOne("Pelican.Proxy.PelicanData.ConferencePaper", null)
+                        .WithMany()
+                        .HasForeignKey("PaperId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Pelican.Proxy.PelicanData.ConferencePaper", b =>
