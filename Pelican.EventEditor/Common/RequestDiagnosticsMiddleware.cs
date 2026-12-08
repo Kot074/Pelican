@@ -11,6 +11,8 @@ public sealed class RequestDiagnosticsMiddleware(
 {
     public async Task InvokeAsync(HttpContext context)
     {
+        var traceId = Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier;
+        context.Items["CorrelationId"] = traceId;
         var started = Stopwatch.GetTimestamp();
         Exception? failure = null;
 
@@ -29,7 +31,7 @@ public sealed class RequestDiagnosticsMiddleware(
             var route = context.GetEndpoint() is RouteEndpoint endpoint
                 ? endpoint.RoutePattern.RawText ?? "unmatched"
                 : ResolveSafeRoute(context.Request.Path);
-            var traceId = Activity.Current?.TraceId.ToString() ?? context.TraceIdentifier;
+
             var statusCode = context.Response.StatusCode;
 
             if (failure is not null)

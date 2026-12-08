@@ -24,7 +24,7 @@ Log.Logger = new LoggerConfiguration()
         "logs/log-.txt",
         rollingInterval: RollingInterval.Day,
         retainedFileCountLimit: 30,
-        outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {Message:lj}{NewLine}{Exception}")
+        outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] [TraceId={TraceId}] {Message:lj}{NewLine}{Exception}")
     .CreateLogger();
 
 builder.Host.UseSerilog();
@@ -91,6 +91,10 @@ using (var scope = app.Services.CreateScope())
     await initializer.InitializeAsync();
 }
 
+app.UseSerilogRequestLogging(options =>
+{
+    options.MessageTemplate = "Users handled {RequestMethod} with {StatusCode} in {Elapsed:0.0} ms";
+});
 app.UseStaticFiles();
 app.UseCors("PelicanPolicy");
 

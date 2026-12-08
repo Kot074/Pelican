@@ -11,7 +11,8 @@ builder.Host.UseSerilog((_, logger) => logger
     .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
     .MinimumLevel.Override("System", LogEventLevel.Warning)
     .WriteTo.File(Path.Combine(logDirectory, "log-.txt"), rollingInterval: RollingInterval.Day,
-        retainedFileCountLimit: 30, shared: true));
+        retainedFileCountLimit: 30, shared: true,
+        outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] [TraceId={TraceId}] {Message:lj}{NewLine}{Exception}"));
 
 builder.Services.AddControllers();
 builder.Services.AddHttpClient("UsersService", client =>
@@ -29,8 +30,6 @@ var app = builder.Build();
 app.UseSerilogRequestLogging(options =>
 {
     options.MessageTemplate = "Consumers handled {RequestMethod} with {StatusCode} in {Elapsed:0.0} ms";
-    options.EnrichDiagnosticContext = (context, request) =>
-        context.Set("TraceId", request.TraceIdentifier);
 });
 app.UseMiddleware<JwtAuthorizationMiddleware>();
 app.MapControllers();

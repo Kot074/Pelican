@@ -12,7 +12,7 @@ builder.Host.UseSerilog((_, logger) => logger
     .MinimumLevel.Override("System", LogEventLevel.Warning)
     .WriteTo.File(Path.Combine(logDirectory, "log-.txt"), rollingInterval: RollingInterval.Day,
         retainedFileCountLimit: 30, shared: true,
-        outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] {Message:lj} {TraceId}{NewLine}{Exception}"));
+        outputTemplate: "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] [TraceId={TraceId}] {Message:lj}{NewLine}{Exception}"));
 
 builder.Services.AddHttpClient("UsersService", client =>
 {
@@ -30,8 +30,6 @@ var app = builder.Build();
 app.UseSerilogRequestLogging(options =>
 {
     options.MessageTemplate = "Conferences handled {RequestMethod} with {StatusCode} in {Elapsed:0.0} ms";
-    options.EnrichDiagnosticContext = (diagnostics, context) =>
-        diagnostics.Set("TraceId", context.TraceIdentifier);
 });
 app.MapGet("/api/info", () => Results.Ok(new { name = "Pelican.Conferences" }));
 app.MapGet("/api/info/logs/{date}", (HttpContext context, IHttpClientFactory clients, string date) =>
