@@ -33,6 +33,8 @@ The gateway removes the legacy service prefix and forwards the remainder to Even
 
 `GET /api/info/logs/{date}` requires Bearer JWT. Supply the date as `yyyy-MM-dd`; a successful response downloads `log-yyyyMMdd.txt` as `text/plain`, or returns `404` when the daily file is absent. All EventEditor application and migrated module events use the same Serilog daily rolling file `Logs/log-yyyyMMdd.txt`; retention is 30 daily files. Size-based rolling is disabled so each date maps to one downloadable file.
 
+Log entries created while handling a request include `[TraceId=<id>]`. Search for the same value in the daily logs of EventEditor and any other Pelican services called by that request. Pelican propagates W3C trace context through the `traceparent` header.
+
 - Gateway examples: `/eventEditorApi/events`, `/eventEditorApi/categories`, `/eventEditorApi/file-names`, `/eventEditorApi/events-files/upload`, `/eventEditorApi/archive/categories`, `/eventEditorApi/banner-files`, `/eventEditorApi/Rib/rib`, and `/eventEditorApi/info`.
 
 ### Authorization delta

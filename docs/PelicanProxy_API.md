@@ -5,6 +5,10 @@
 
 `Pelican.Proxy` combines the Joomla/MySQL API and the FTP file/directory API previously provided by separate services. Existing API routes and DTOs are retained in this combined service.
 
+## Request logs
+
+`GET /api/info/logs/{date}` downloads the daily request log for a date in `yyyy-MM-dd` format. Proxy writes `log-yyyyMMdd.txt` under `AppSettings:LogFilePath`. The all-in-one container uses `/var/log/pelican/proxy`. Request entries include `[TraceId=<id>]`, which can be used to find entries for the same request in the calling service's log.
+
 ## MySQL API
 
 All existing MySQL routes are retained, including `/api/sections`, `/api/categories`, `/api/events`, `/api/banners` and `/api/content`, with their existing HTTP methods, DTOs and Bearer authentication.
