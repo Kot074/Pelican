@@ -12,6 +12,7 @@ using Pelican.Proxy.Services.SectionsService;
 using Pelican.Proxy.PelicanData;
 using Pelican.Proxy.Ftp.Services.FtpService;
 using Serilog;
+using Serilog.Events;
 
 if (args.FirstOrDefault() == "import-legacy-consumers")
 {
@@ -22,9 +23,17 @@ if (args.FirstOrDefault() == "import-legacy-consumers")
 var builder = WebApplication.CreateBuilder(args);
 builder.WebHost.UseUrls("http://+:7401");
 
-// Configure Serilog for file logging
+var logDirectory = builder.Configuration["AppSettings:LogFilePath"] ?? "Logs";
+const string logOutputTemplate = "{Timestamp:yyyy-MM-dd HH:mm:ss.fff zzz} [{Level:u3}] [TraceId={TraceId}] {SourceContext} - {Message:lj}{NewLine}{Exception}";
+
 Log.Logger = new LoggerConfiguration()
+    .MinimumLevel.Override("Microsoft", LogEventLevel.Warning)
+    .MinimumLevel.Override("System", LogEventLevel.Warning)
     .ReadFrom.Configuration(builder.Configuration)
+    .WriteTo.Console(outputTemplate: logOutputTemplate)
+    .WriteTo.File(Path.Combine(logDirectory, "log-.txt"),
+        rollingInterval: RollingInterval.Day, retainedFileCountLimit: 30,
+        outputTemplate: logOutputTemplate)
     .CreateLogger();
 
 builder.Host.UseSerilog();

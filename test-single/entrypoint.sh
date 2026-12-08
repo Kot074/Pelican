@@ -16,7 +16,7 @@ export ProxyService__BaseUrl=http://127.0.0.1:7401
 export UsersService__BaseUrl=http://127.0.0.1:7400
 export ASPNETCORE_URLS=http://+:7400
 
-(cd /app/proxy && exec dotnet Pelican.Proxy.dll) &
+AppSettings__LogFilePath=/var/log/pelican/proxy dotnet /app/proxy/Pelican.Proxy.dll &
 children="$children $!"
 
 proxy_ready=0
