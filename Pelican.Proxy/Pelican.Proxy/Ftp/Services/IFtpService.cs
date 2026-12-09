@@ -2,6 +2,13 @@ using Pelican.Proxy.Ftp.DTOs;
 
 namespace Pelican.Proxy.Ftp.Services.FtpService;
 
+public enum FileUploadResult
+{
+    Uploaded,
+    AlreadyExists,
+    Failed
+}
+
 /// <summary>
 /// РЎРµСЂРІРёСЃ РґР»СЏ СЂР°Р±РѕС‚С‹ СЃ FTP-СЃРµСЂРІРµСЂРѕРј
 /// </summary>
@@ -45,7 +52,7 @@ public interface IFtpService
     /// <summary>
     /// Р—Р°РіСЂСѓР·РёС‚СЊ С„Р°Р№Р» РЅР° FTP-СЃРµСЂРІРµСЂ
     /// </summary>
-    Task<bool> UploadFileAsync(string remotePath, Stream content);
+    Task<FileUploadResult> UploadFileAsync(string remotePath, Stream content, bool overwrite, CancellationToken cancellationToken);
 
     /// <summary>
     /// РЎРєР°С‡Р°С‚СЊ С„Р°Р№Р» СЃ FTP-СЃРµСЂРІРµСЂР°

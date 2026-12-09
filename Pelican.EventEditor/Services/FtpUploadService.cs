@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Pelican.Events.Common;
 using Pelican.Events.Models;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Text;
 
@@ -9,6 +10,11 @@ namespace Pelican.Events.Services;
 
 public class FtpUploadService : IFtpUploadService
 {
+    private const string SuffixAlphabet = "0123456789abcdefghijklmnopqrstuvwxyz";
+    private const int SuffixLength = 3;
+    private const int SuffixCount = 36 * 36 * 36;
+    private const int MaxUploadAttempts = 64;
+
     private static readonly Dictionary<char, string> TranslitMap = new()
     {
         { 'Щ', "Shch" }, { 'щ', "shch" },
@@ -77,32 +83,44 @@ public class FtpUploadService : IFtpUploadService
         {
             var normalizedName = NormalizeFileName(fileName);
             var datePath = uploadDate.ToString(_settings.DatePathFormat);
-            var remotePath = $"{_settings.BasePath}/{datePath}/{normalizedName}";
-
-            var url = $"/api/files?path={Uri.EscapeDataString(remotePath)}";
-
-            var content = new ByteArrayContent(fileBytes);
-            content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
-
-            var request = new HttpRequestMessage(HttpMethod.Post, url) { Content = content };
-            if (!string.IsNullOrEmpty(_jwtToken))
-            {
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _jwtToken);
-            }
+            var extension = Path.GetExtension(normalizedName);
+            var stem = normalizedName[..(normalizedName.Length - extension.Length)];
+            var stemLimit = Math.Max(0, _settings.MaxFileNameLength - SuffixLength);
+            stem = stem[..Math.Min(stem.Length, stemLimit)];
+            var firstSuffix = Random.Shared.Next(SuffixCount);
+            var cancellationToken = _contextAccessor.HttpContext?.RequestAborted ?? CancellationToken.None;
 
             stage = "Pelican.Proxy upload";
-            using var requestToSend = request;
-            using var response = await _httpClient.SendAsync(
-                requestToSend,
-                _contextAccessor.HttpContext?.RequestAborted ?? CancellationToken.None);
-            if (response.IsSuccessStatusCode)
+            for (var attempt = 0; attempt < MaxUploadAttempts; attempt++)
             {
-                return remotePath;
+                var suffix = CreateSuffix((firstSuffix + attempt) % SuffixCount);
+                var remotePath = $"{_settings.BasePath}/{datePath}/{stem}{suffix}{extension}";
+                var url = $"/api/files?path={Uri.EscapeDataString(remotePath)}&overwrite=false";
+                using var request = new HttpRequestMessage(HttpMethod.Post, url)
+                {
+                    Content = new ByteArrayContent(fileBytes)
+                };
+                request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+                if (!string.IsNullOrEmpty(_jwtToken))
+                {
+                    request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _jwtToken);
+                }
+
+                using var response = await _httpClient.SendAsync(request, cancellationToken);
+                if (response.IsSuccessStatusCode)
+                {
+                    return remotePath;
+                }
+
+                if (response.StatusCode != HttpStatusCode.Conflict)
+                {
+                    _logger.LogError("{Dependency} failed during {Operation} with HTTP {StatusCode} TraceId={TraceId}",
+                        "Pelican.Proxy", stage, (int)response.StatusCode, System.Diagnostics.Activity.Current?.TraceId.ToString());
+                    throw new HttpRequestException("Pelican.Proxy file upload failed.", null, response.StatusCode);
+                }
             }
 
-            _logger.LogError("{Dependency} failed during {Operation} with HTTP {StatusCode} TraceId={TraceId}",
-                "Pelican.Proxy", stage, (int)response.StatusCode, System.Diagnostics.Activity.Current?.TraceId.ToString());
-            throw new HttpRequestException("Pelican.Proxy file upload failed.", null, response.StatusCode);
+            throw new HttpRequestException("No available event upload filename was found.", null, HttpStatusCode.Conflict);
         }
         catch (OperationCanceledException) when (_contextAccessor.HttpContext?.RequestAborted.IsCancellationRequested == true)
         {
@@ -120,6 +138,18 @@ public class FtpUploadService : IFtpUploadService
                 "Pelican.Proxy", stage, exception.GetType().Name, System.Diagnostics.Activity.Current?.TraceId.ToString());
             throw;
         }
+    }
+
+    private static string CreateSuffix(int value)
+    {
+        Span<char> suffix = stackalloc char[SuffixLength];
+        for (var index = suffix.Length - 1; index >= 0; index--)
+        {
+            suffix[index] = SuffixAlphabet[value % SuffixAlphabet.Length];
+            value /= SuffixAlphabet.Length;
+        }
+
+        return suffix.ToString();
     }
 
     public string NormalizeFileName(string fileName)
