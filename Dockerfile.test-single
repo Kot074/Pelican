@@ -29,7 +29,9 @@ WORKDIR /src/ui
 RUN npm install --global npm@11.16.0
 COPY Pelican.UI/package*.json ./
 RUN npm ci
-COPY Pelican.UI/ ./
+COPY Pelican.UI/angular.json Pelican.UI/tsconfig*.json ./
+COPY Pelican.UI/src/ ./src/
+COPY Pelican.UI/public/ ./public/
 RUN npm run build -- --configuration production
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS runtime
