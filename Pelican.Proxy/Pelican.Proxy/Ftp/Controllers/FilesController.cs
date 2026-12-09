@@ -59,15 +59,20 @@ public class FilesController(IFtpService ftpService) : ControllerBase
     /// </summary>
     /// <param name="path">РџСѓС‚СЊ Рє С„Р°Р№Р»Сѓ РЅР° FTP-СЃРµСЂРІРµСЂРµ</param>
     [HttpPost]
-    public async Task<ActionResult<bool>> Upload([FromQuery] string path)
+    public async Task<ActionResult<bool>> Upload([FromQuery] string path, [FromQuery] bool overwrite = true)
     {
         if (Request.Body == null || !Request.Body.CanRead)
         {
             return BadRequest("No file content provided");
         }
 
-        var result = await ftpService.UploadFileAsync(path, Request.Body);
-        if (!result)
+        var result = await ftpService.UploadFileAsync(path, Request.Body, overwrite, HttpContext.RequestAborted);
+        if (result == FileUploadResult.AlreadyExists)
+        {
+            return Conflict();
+        }
+
+        if (result != FileUploadResult.Uploaded)
         {
             return BadRequest($"Failed to upload file: {path}");
         }

@@ -12,6 +12,7 @@ public class FtpService : IFtpService, IDisposable
 {
     private readonly FtpServiceOptions _options;
     private readonly ILogger _logger;
+    private readonly SemaphoreSlim _uploadLock = new(1, 1);
     private FtpClient? _client;
     private bool _isConnected;
 
@@ -200,11 +201,17 @@ public class FtpService : IFtpService, IDisposable
         }
     }
 
-    public async Task<bool> UploadFileAsync(string remotePath, Stream content)
+    public async Task<FileUploadResult> UploadFileAsync(
+        string remotePath, Stream content, bool overwrite, CancellationToken cancellationToken)
     {
-        EnsureConnected();
+        using var memoryStream = new MemoryStream();
+        await content.CopyToAsync(memoryStream, cancellationToken);
+        memoryStream.Position = 0;
+
+        await _uploadLock.WaitAsync(cancellationToken);
         try
         {
+            EnsureConnected();
             // Р”РѕР±Р°РІР»СЏРµРј RootPath РєР°Рє РїСЂРµС„РёРєСЃ Рє РїСѓС‚Рё
             var fullPath = remotePath.StartsWith(_options.RootPath)
                 ? remotePath
@@ -221,19 +228,26 @@ public class FtpService : IFtpService, IDisposable
                 }
             }
 
-            // РљРѕРїРёСЂСѓРµРј content РІ MemoryStream, С‚.Рє. UploadStream С‚СЂРµР±СѓРµС‚ РїРѕР·РёС†РёРѕРЅРёСЂСѓРµРјС‹Р№ stream
-            var memoryStream = new MemoryStream();
-            await content.CopyToAsync(memoryStream);
-            memoryStream.Position = 0;
+            var existsMode = overwrite ? FtpRemoteExists.Overwrite : FtpRemoteExists.Skip;
+            var status = _client!.UploadStream(memoryStream, fullPath, existsMode);
+            if (status != FtpStatus.Success)
+            {
+                return status == FtpStatus.Skipped && !overwrite
+                    ? FileUploadResult.AlreadyExists
+                    : FileUploadResult.Failed;
+            }
 
-            _client!.UploadStream(memoryStream, fullPath, FtpRemoteExists.Overwrite);
             _logger.Information("File uploaded: {Path}", remotePath);
-            return true;
+            return FileUploadResult.Uploaded;
         }
         catch (Exception ex)
         {
             _logger.Error(ex, "Error uploading file: {Path}", remotePath);
-            return false;
+            return FileUploadResult.Failed;
+        }
+        finally
+        {
+            _uploadLock.Release();
         }
     }
 
@@ -298,6 +312,7 @@ public class FtpService : IFtpService, IDisposable
     {
         DisconnectAsync();
         _client?.Dispose();
+        _uploadLock.Dispose();
     }
 
     private void EnsureConnected()

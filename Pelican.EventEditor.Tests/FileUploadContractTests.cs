@@ -39,9 +39,15 @@ public sealed class FileUploadContractTests : IClassFixture<FileUploadApplicatio
         secondResponse.EnsureSuccessStatusCode();
         var firstFile = Assert.IsType<FileUploadResponse>(await firstResponse.Content.ReadFromJsonAsync<FileUploadResponse>());
         var secondFile = Assert.IsType<FileUploadResponse>(await secondResponse.Content.ReadFromJsonAsync<FileUploadResponse>());
-        Assert.Equal("agenda-final.pdf", firstFile.FileName);
-        Assert.Equal(firstFile.FileName, secondFile.FileName);
+        Assert.Matches(@"^agenda-final[a-z0-9]{3}\.pdf$", firstFile.FileName);
+        Assert.Matches(@"^agenda-final[a-z0-9]{3}\.pdf$", secondFile.FileName);
+        Assert.Matches(@"^/images/pelican/\d{4}-\d{2}-\d{2}/[^/]+$", firstFile.FilePath);
+        Assert.Matches(@"^/images/pelican/\d{4}-\d{2}-\d{2}/[^/]+$", secondFile.FilePath);
+        Assert.Equal(Path.GetFileName(firstFile.FilePath), firstFile.FileName);
+        Assert.Equal(Path.GetFileName(secondFile.FilePath), secondFile.FileName);
         Assert.NotEqual(firstFile.FilePath, secondFile.FilePath);
+        var occupiedPath = Assert.IsType<string>(_factory.OccupiedPath);
+        Assert.Equal("existing file", _factory.UploadedFiles[occupiedPath]);
         Assert.Equal("first event", _factory.UploadedFiles[firstFile.FilePath]);
         Assert.Equal("second event", _factory.UploadedFiles[secondFile.FilePath]);
     }
@@ -70,6 +76,7 @@ public sealed class FileUploadContractTests : IClassFixture<FileUploadApplicatio
 public sealed class FileUploadApplicationFactory : WebApplicationFactory<Program>
 {
     public Dictionary<string, string> UploadedFiles { get; } = new();
+    public string? OccupiedPath { get; private set; }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
@@ -86,19 +93,30 @@ public sealed class FileUploadApplicationFactory : WebApplicationFactory<Program
             services.AddAuthentication("Test")
                 .AddScheme<AuthenticationSchemeOptions, FileUploadTestAuthenticationHandler>("Test", _ => { });
             services.AddHttpClient("UsersService").ConfigurePrimaryHttpMessageHandler(() => new ToolsTestUsersHandler());
-            services.AddHttpClient("ProxyService").ConfigurePrimaryHttpMessageHandler(() => new FileUploadProxyHandler(UploadedFiles));
+            services.AddHttpClient("ProxyService").ConfigurePrimaryHttpMessageHandler(() => new FileUploadProxyHandler(this));
         });
     }
 
-    private sealed class FileUploadProxyHandler(Dictionary<string, string> files) : HttpMessageHandler
+    private sealed class FileUploadProxyHandler(FileUploadApplicationFactory factory) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             Assert.Equal(HttpMethod.Post, request.Method);
             Assert.Equal("/api/files", request.RequestUri!.AbsolutePath);
-            var path = QueryHelpers.ParseQuery(request.RequestUri.Query)["path"].ToString();
-            files[path] = await request.Content!.ReadAsStringAsync(cancellationToken);
-            return new HttpResponseMessage(HttpStatusCode.OK);
+            var query = QueryHelpers.ParseQuery(request.RequestUri.Query);
+            Assert.Equal("false", query["overwrite"].ToString());
+            var path = query["path"].ToString();
+            var content = await request.Content!.ReadAsStringAsync(cancellationToken);
+            if (factory.OccupiedPath is null)
+            {
+                factory.OccupiedPath = path;
+                factory.UploadedFiles.Add(path, "existing file");
+            }
+
+            var statusCode = factory.UploadedFiles.TryAdd(path, content)
+                ? HttpStatusCode.Created
+                : HttpStatusCode.Conflict;
+            return new HttpResponseMessage(statusCode);
         }
     }
 }
