@@ -1,12 +1,15 @@
 using System.Net;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Pelican.Events.Models;
 using Xunit;
 
 namespace Pelican.EventEditor.Tests;
@@ -14,11 +17,33 @@ namespace Pelican.EventEditor.Tests;
 public sealed class FileUploadContractTests : IClassFixture<FileUploadApplicationFactory>
 {
     private readonly HttpClient _client;
+    private readonly FileUploadApplicationFactory _factory;
 
     public FileUploadContractTests(FileUploadApplicationFactory factory)
     {
+        _factory = factory;
         _client = factory.CreateClient();
         _client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", "file-upload-test-token");
+    }
+
+    [Fact]
+    public async Task EventUploadsWithMatchingNormalizedNamesKeepSeparateFiles()
+    {
+        using var firstContent = new StringContent("first event", Encoding.UTF8, "application/octet-stream");
+        using var secondContent = new StringContent("second event", Encoding.UTF8, "application/octet-stream");
+
+        using var firstResponse = await _client.PostAsync("/api/events-files/upload?fileName=Agenda%20Final.pdf", firstContent);
+        using var secondResponse = await _client.PostAsync("/api/events-files/upload?fileName=agenda-final.pdf", secondContent);
+
+        firstResponse.EnsureSuccessStatusCode();
+        secondResponse.EnsureSuccessStatusCode();
+        var firstFile = Assert.IsType<FileUploadResponse>(await firstResponse.Content.ReadFromJsonAsync<FileUploadResponse>());
+        var secondFile = Assert.IsType<FileUploadResponse>(await secondResponse.Content.ReadFromJsonAsync<FileUploadResponse>());
+        Assert.Equal("agenda-final.pdf", firstFile.FileName);
+        Assert.Equal(firstFile.FileName, secondFile.FileName);
+        Assert.NotEqual(firstFile.FilePath, secondFile.FilePath);
+        Assert.Equal("first event", _factory.UploadedFiles[firstFile.FilePath]);
+        Assert.Equal("second event", _factory.UploadedFiles[secondFile.FilePath]);
     }
 
     [Theory]
@@ -44,6 +69,8 @@ public sealed class FileUploadContractTests : IClassFixture<FileUploadApplicatio
 
 public sealed class FileUploadApplicationFactory : WebApplicationFactory<Program>
 {
+    public Dictionary<string, string> UploadedFiles { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Testing");
@@ -59,7 +86,20 @@ public sealed class FileUploadApplicationFactory : WebApplicationFactory<Program
             services.AddAuthentication("Test")
                 .AddScheme<AuthenticationSchemeOptions, FileUploadTestAuthenticationHandler>("Test", _ => { });
             services.AddHttpClient("UsersService").ConfigurePrimaryHttpMessageHandler(() => new ToolsTestUsersHandler());
+            services.AddHttpClient("ProxyService").ConfigurePrimaryHttpMessageHandler(() => new FileUploadProxyHandler(UploadedFiles));
         });
+    }
+
+    private sealed class FileUploadProxyHandler(Dictionary<string, string> files) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            Assert.Equal(HttpMethod.Post, request.Method);
+            Assert.Equal("/api/files", request.RequestUri!.AbsolutePath);
+            var path = QueryHelpers.ParseQuery(request.RequestUri.Query)["path"].ToString();
+            files[path] = await request.Content!.ReadAsStringAsync(cancellationToken);
+            return new HttpResponseMessage(HttpStatusCode.OK);
+        }
     }
 }
 

@@ -77,7 +77,8 @@ public class FtpUploadService : IFtpUploadService
         {
             var normalizedName = NormalizeFileName(fileName);
             var datePath = uploadDate.ToString(_settings.DatePathFormat);
-            var remotePath = $"{_settings.BasePath}/{datePath}/{normalizedName}";
+            var uploadId = Guid.NewGuid().ToString("N");
+            var remotePath = $"{_settings.BasePath}/{datePath}/{uploadId}/{normalizedName}";
 
             var url = $"/api/files?path={Uri.EscapeDataString(remotePath)}";
 
