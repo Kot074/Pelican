@@ -177,3 +177,22 @@ EventEditor logs MUST NOT contain credentials, bearer tokens, secret values, arb
 
 - **WHEN** an operation includes authorization headers, secrets, personal or business payloads, or file content
 - **THEN** those values and raw payloads are not written to application logs; only explicitly safe identifiers and bounded metadata are recorded
+
+### Requirement: Store each event file upload independently
+
+EventEditor MUST хранить файлы мероприятий в существующем каталоге даты. Он MUST добавлять к нормализованной основе имени суффикс из трёх строчных латинских букв или цифр перед расширением и возвращать фактические `filePath` и `fileName`. FTP Proxy MUST отклонять занятый путь при запросе загрузки без перезаписи.
+
+#### Scenario: Event uploads share a normalized filename
+
+- **WHEN** два файла загружаются в один день и их имена совпадают после нормализации
+- **THEN** API возвращает разные пути в одном каталоге, а каждый файл содержит данные своей загрузки
+
+#### Scenario: A suffix is already in use
+
+- **WHEN** выбранный путь занят
+- **THEN** EventEditor проверяет следующий суффикс и возвращает HTTP 409, если все предусмотренные попытки исчерпаны
+
+#### Scenario: An event links to an existing file
+
+- **WHEN** мероприятие уже ссылается на ранее загруженный файл
+- **THEN** новая загрузка файла с тем же именем сохраняет существующую ссылку и содержимое по ней

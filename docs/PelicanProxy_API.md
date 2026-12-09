@@ -11,7 +11,7 @@ All existing MySQL routes are retained, including `/api/sections`, `/api/categor
 
 ## FTP API
 
-All existing FTP routes are retained, including `/api/files`, `/api/files/exists`, `/api/files/download`, `/api/directories`, `/api/directories/exists` and `/api/directories/children`, with existing query parameters, DTOs and Bearer authentication. FTP service settings are configured in `FtpService`.
+All existing FTP routes are retained, including `/api/files`, `/api/files/exists`, `/api/files/download`, `/api/directories`, `/api/directories/exists` and `/api/directories/children`, with existing query parameters, DTOs and Bearer authentication. FTP service settings are configured in `FtpService`. For `POST /api/files`, pass `overwrite=false` to return `409` when the destination already exists. The default permits replacement.
 
 ## Info
 
