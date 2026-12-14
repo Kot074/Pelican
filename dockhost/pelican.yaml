@@ -5,7 +5,7 @@ timezone: UTC
 
 containers:
     pelican-all-in-one:
-        image: kot074/pelican-all-in-one:0.1.6
+        image: kot074/pelican-all-in-one:0.37.0
         replicas: 1
         resources:
             memory: 768MiB
