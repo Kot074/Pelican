@@ -1,6 +1,6 @@
 # Подтверждённые образы Pelican в Docker Hub
 
-Последняя проверка: 2026-12-14.
+Последняя проверка: 2026-12-15.
 
 Теги ниже подтверждены успешной командой `docker manifest inspect` через Docker CLI. Это фиксирует наличие указанных тегов на момент проверки; документ не является полным перечнем всех тегов репозиториев.
 
@@ -10,7 +10,7 @@
 | VectorMySQLProxy | `kot074/pelican-vector-mysql-proxy` | `0.2.4` |
 | VectorFTPProxy | `kot074/pelican-vector-ftp-proxy` | `0.0.1` |
 | UI | `kot074/pelican-ui` | `0.4.1` |
-| Pelican All-in-One (production на Dockhost) | `kot074/pelican-all-in-one` | `0.37.0` |
+| Pelican All-in-One (production на Dockhost) | `kot074/pelican-all-in-one` | `0.37.1` |
 
 Для перечисленных сервисов также проверялся тег `latest`; это историческая проверка на 2026-10-19. Образ EventEditor будет добавлен в реестр только после подтверждённой публикации в Docker Hub; локальная/test сборка не является подтверждением Docker Hub.
 
@@ -27,6 +27,8 @@
 Теги `kot074/pelican-all-in-one:0.1.6` и `kot074/pelican-all-in-one:latest` опубликованы и проверены через Docker CLI 2026-12-09. Оба указывают на OCI index `sha256:58160306a3858b7121def83ab1c4554e4072d15bd788a8f905b0997846953dfe`. Манифест `linux/amd64` имеет digest `sha256:3f191703578d4e3cbbd13824d07ec5cbfb90da581d357c8b395192b440c73ca1`.
 
 Теги `kot074/pelican-all-in-one:0.37.0` и `kot074/pelican-all-in-one:latest` опубликованы из коммита `50a28fb` и проверены через Docker CLI 2026-12-14. Оба указывают на OCI index `sha256:1a054ab6a4794b4f3e4106d177ec825e4690c60cad40f756f2c497a11dc5ebe2`. Манифест `linux/amd64` имеет digest `sha256:6e402423f70a275c1b6952b1a46c94d20372014d44775815f04c561cbfa89287`.
+
+Теги `kot074/pelican-all-in-one:0.37.1` и `kot074/pelican-all-in-one:latest` опубликованы из коммита `acb0297` и проверены через Docker CLI 2026-12-15. Оба указывают на OCI index `sha256:038b7ccb9293bacb047b485234e0b4ab6704388a1d9b64621332e25ce7a7e7f4`. Манифест `linux/amd64` имеет digest `sha256:a79b55437c5fd3e4536aa2b60e7b8708a84d6c42e0ddd5cef49f267d33d6675c`.
 
 ## Использование
 
