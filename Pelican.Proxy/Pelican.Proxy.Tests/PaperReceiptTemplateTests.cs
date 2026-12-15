@@ -653,6 +653,29 @@ public sealed class PaperReceiptTemplateTests
         Assert.Equal(2, pdf.PageCount);
     }
 
+    [Theory]
+    [InlineData("times")]
+    [InlineData("arial")]
+    [InlineData("georgia")]
+    [InlineData("verdana")]
+    [InlineData("courier")]
+    public async Task GeneratesPdfWithCyrillicInEveryFontStyle(string font)
+    {
+        var operations = JsonSerializer.Deserialize<JsonElement>($$$"""
+            [
+              {"insert":"Обычный\n","attributes":{"font":"{{{font}}}"}},
+              {"insert":"Полужирный\n","attributes":{"font":"{{{font}}}","bold":true}},
+              {"insert":"Курсив\n","attributes":{"font":"{{{font}}}","italic":true}},
+              {"insert":"Полужирный курсив\n","attributes":{"font":"{{{font}}}","bold":true,"italic":true}}
+            ]
+            """);
+        var renderer = new PaperReceiptPdf(Microsoft.Extensions.Logging.Abstractions.NullLogger<PaperReceiptPdf>.Instance);
+        var bytes = await renderer.CreateAsync(operations, CancellationToken.None);
+        using var stream = new MemoryStream(bytes);
+        using var pdf = PdfSharp.Pdf.IO.PdfReader.Open(stream);
+        Assert.Equal(1, pdf.PageCount);
+    }
+
     [Fact]
     public async Task PaginatesLongParagraphAfterFieldSubstitution()
     {

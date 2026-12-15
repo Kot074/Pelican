@@ -443,6 +443,8 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
 
     private sealed class ReceiptFonts : IFontResolver
     {
+        private static readonly string[] Styles = ["Regular", "Bold", "Italic", "BoldItalic"];
+
         private static readonly IReadOnlyDictionary<string, string[]> Files =
             new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase)
             {
@@ -456,19 +458,33 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
         public FontResolverInfo ResolveTypeface(string familyName, bool bold, bool italic)
         {
             var style = (bold ? 1 : 0) + (italic ? 2 : 0);
-            return new FontResolverInfo(Files[familyName][style]);
+            var file = Files[familyName][style];
+            var customDirectory = Environment.GetEnvironmentVariable("PELICAN_PDF_FONTS_DIR");
+            if (!string.IsNullOrWhiteSpace(customDirectory))
+                return new FontResolverInfo(Path.Combine(customDirectory, file));
+
+            if (OperatingSystem.IsWindows())
+                return new FontResolverInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), file));
+
+            const string linuxFonts = "/usr/share/fonts/truetype";
+            var microsoftPath = Path.Combine(linuxFonts, "msttcorefonts", file);
+            if (File.Exists(microsoftPath))
+                return new FontResolverInfo(microsoftPath);
+
+            var liberationFamily = familyName.ToUpperInvariant() switch
+            {
+                "COURIER NEW" => "LiberationMono",
+                "GEORGIA" or "TIMES NEW ROMAN" => "LiberationSerif",
+                _ => "LiberationSans"
+            };
+            var liberationFile = $"{liberationFamily}-{Styles[style]}.ttf";
+            var liberationPath = Path.Combine(linuxFonts, "liberation", liberationFile);
+            return new FontResolverInfo(File.Exists(liberationPath)
+                ? liberationPath
+                : Path.Combine(linuxFonts, "liberation2", liberationFile));
         }
 
-        public byte[] GetFont(string faceName)
-        {
-            var location = Environment.GetEnvironmentVariable("PELICAN_PDF_FONTS_DIR");
-            if (string.IsNullOrWhiteSpace(location))
-                location = OperatingSystem.IsWindows()
-                    ? Environment.GetFolderPath(Environment.SpecialFolder.Fonts)
-                    : "/usr/share/fonts/truetype/msttcorefonts";
-
-            return File.ReadAllBytes(Path.Combine(location, faceName));
-        }
+        public byte[] GetFont(string faceName) => File.ReadAllBytes(faceName);
     }
 }
 
