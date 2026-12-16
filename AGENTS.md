@@ -33,6 +33,7 @@
 - Все операции с Docker и Docker Compose выполняй только через официальный Docker CLI (`docker` и `docker compose`). Подробные правила для Docker, Dockhost и секретов описаны в `rules/docker-cli-only.md`.
 - Обязательное оформление любых изменений файлов проекта через OpenSpec: `rules/openspec-required.md`.
 - Работа одним агентом и совместное применение навыков: `rules/skill-composition.md`.
+- Подтверждение push веток `master` и `develop` в GitHub: [правила Git](rules/git-command-validation.md#публикация-основных-веток-на-github).
 
 ## Навыки
 Все навыки необходимые для успешной реализации системы должны находится в папках skills.
