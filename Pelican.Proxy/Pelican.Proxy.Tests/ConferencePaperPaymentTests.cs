@@ -64,6 +64,13 @@ public sealed class ConferencePaperPaymentTests
         Assert.Equal(0, sender.Count);
         Assert.Null(database.Database.CurrentTransaction);
 
+        sender.Uncertain = true;
+        Assert.True(await PaymentNotificationWorker.ProcessNextAsync(database, sender, NullLogger.Instance, ct));
+        Assert.False(await PaymentNotificationWorker.ProcessNextAsync(database, sender, NullLogger.Instance, ct));
+        Assert.Equal(9999, (await database.Set<PaymentNotification>().Select(item => item.AvailableAt).SingleAsync()).Year);
+        await database.Set<PaymentNotification>()
+            .ExecuteUpdateAsync(update => update.SetProperty(item => item.AvailableAt, DateTime.UtcNow.AddSeconds(-1)));
+        sender.Uncertain = false;
         sender.Fail = true;
         Assert.True(await PaymentNotificationWorker.ProcessNextAsync(database, sender, NullLogger.Instance, ct));
         Assert.Equal(date, await database.Set<ConferencePaper>().Select(item => item.PaidAt).SingleAsync());
@@ -123,6 +130,7 @@ public sealed class ConferencePaperPaymentTests
     private sealed class CapturingSender : IEmailSender
     {
         public bool Fail { get; set; }
+        public bool Uncertain { get; set; }
         public int Count { get; private set; }
         public string? Recipient { get; private set; }
         public string? Subject { get; private set; }
@@ -130,6 +138,7 @@ public sealed class ConferencePaperPaymentTests
 
         public Task SendAsync(string recipient, string subject, MimeEntity body, CancellationToken cancellationToken)
         {
+            if (Uncertain) throw new EmailDeliveryUncertainException();
             if (Fail) throw new EmailDeliveryException("SMTP отклонил отправку.");
             Count++;
             Recipient = recipient;

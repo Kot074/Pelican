@@ -252,6 +252,7 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
     }
 
     [HttpPost("{id:guid}/papers/{paperId:guid}/receipt/send")]
+    [TypeFilter(typeof(EmailAttemptFilter))]
     [RequestSizeLimit(4 * 1024)]
     public async Task<IActionResult> Send(Guid id, Guid paperId, PaperReceiptSendRequest request,
         [FromServices] IEmailSender sender, [FromServices] IPaperReceiptPdf pdf, CancellationToken cancellationToken)
@@ -281,6 +282,10 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
             var body = PaperReceiptEmail.CreateBody(receipt.Letter, attachment);
             await sender.SendAsync(recipient, "Прием доклада", body, cancellationToken);
             return NoContent();
+        }
+        catch (EmailDeliveryUncertainException exception)
+        {
+            return Conflict(new { message = exception.Message, deliveryUnconfirmed = true });
         }
         catch (EmailDeliveryException error)
         {

@@ -13,6 +13,13 @@ public sealed class PelicanDataDbContext(DbContextOptions<PelicanDataDbContext> 
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
+        modelBuilder.Entity<EmailAttempt>(entity =>
+        {
+            entity.ToTable("pelican_email_attempts");
+            entity.Property(item => item.Scope).HasMaxLength(64);
+            entity.Property(item => item.Id).ValueGeneratedNever();
+        });
+
         modelBuilder.Entity<PaymentNotification>(entity =>
         {
             entity.ToTable("pelican_payment_notifications");

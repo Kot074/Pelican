@@ -1,3 +1,4 @@
+import {emailAttemptError, emailAttemptKey, forgetEmailAttempt, hasDefinitiveEmailError} from '../../common/email-attempt';
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {Component, DestroyRef, ElementRef, inject, input, output, signal, viewChild} from '@angular/core';
 import Quill, {type Op} from 'quill';
@@ -113,16 +114,21 @@ export class PaperReceiptPreview {
     const pending = this.pendingReceipt();
     if (!this.canSend() || !pending || this.busy() || this.sending() || this.sent()) return;
 
-    const {url, revision} = pending;
+    const url = pending.url + '/send';
+    const payload = {revision: pending.revision};
     this.sending.set(true);
     try {
-      await firstValueFrom(this.http.post<void>(`${url}/send`, {revision}));
+      const key = emailAttemptKey(url, payload);
+      await firstValueFrom(this.http.post<void>(url, payload, {headers: {'Idempotency-Key': key}}));
+      forgetEmailAttempt(url, payload);
       this.sent.set(true);
       this.dialog().nativeElement.close();
       this.receiptSent.emit();
     } catch (error) {
-      if (error instanceof HttpErrorResponse && typeof error.error?.message === 'string') {
-        this.toast.error(error.error.message);
+      if (hasDefinitiveEmailError(error)) forgetEmailAttempt(url, payload);
+      const message = emailAttemptError(error);
+      if (message) {
+        this.toast.error(message);
       } else {
         this.toast.error(error instanceof HttpErrorResponse && error.status === 404
           ? 'Доклад больше недоступен.' : 'Не удалось отправить письмо.');

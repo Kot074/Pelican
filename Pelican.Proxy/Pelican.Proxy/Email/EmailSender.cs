@@ -44,10 +44,12 @@ public sealed class EmailSender(PelicanDataDbContext database, EmailPasswordProt
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(15));
         using var client = new SmtpClient();
+        var transferStarted = false;
         try
         {
             await client.ConnectAsync(settings.Host, EmailSettings.DefaultPort, SecureSocketOptions.StartTls, timeout.Token);
             await client.AuthenticateAsync(settings.Sender, password, timeout.Token);
+            transferStarted = true;
             await client.SendAsync(message, timeout.Token);
         }
         catch (MailKit.Security.AuthenticationException)
@@ -61,7 +63,12 @@ public sealed class EmailSender(PelicanDataDbContext database, EmailPasswordProt
         catch (SmtpCommandException error)
         {
             logger.LogWarning("SMTP rejected delivery at {Stage} with status {StatusCode}.", error.ErrorCode, (int)error.StatusCode);
-            throw new EmailDeliveryException(DescribeRejection(error.ErrorCode, error.StatusCode));
+            throw new EmailDeliveryException(DescribeRejection(error.ErrorCode, error.StatusCode), (int)error.StatusCode < 500);
+        }
+        catch (Exception exception) when (transferStarted &&
+            exception is OperationCanceledException or IOException or SocketException or ProtocolException)
+        {
+            throw new EmailDeliveryUncertainException();
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -88,4 +95,10 @@ public sealed class EmailSender(PelicanDataDbContext database, EmailPasswordProt
     }
 }
 
-public sealed class EmailDeliveryException(string message) : Exception(message);
+public class EmailDeliveryException(string message, bool retryable = true) : Exception(message)
+{
+    internal bool Retryable { get; } = retryable;
+}
+
+public sealed class EmailDeliveryUncertainException()
+    : EmailDeliveryException("Ответ SMTP не получен. Письмо могло быть принято сервером.");

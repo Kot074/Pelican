@@ -170,6 +170,8 @@ static async Task Forward(HttpContext context, IHttpClientFactory clients, strin
     using var request = new HttpRequestMessage(new HttpMethod(context.Request.Method),
         "/api/pelican-data/conferences" + suffix + context.Request.QueryString);
     request.Headers.Authorization = authorization;
+    if (context.Request.Headers.TryGetValue("Idempotency-Key", out var attemptKey))
+        request.Headers.TryAddWithoutValidation("Idempotency-Key", attemptKey.AsEnumerable());
     if (HttpMethods.IsPost(context.Request.Method) || HttpMethods.IsPut(context.Request.Method))
     {
         request.Content = new StreamContent(context.Request.Body);
@@ -186,6 +188,9 @@ static async Task Forward(HttpContext context, IHttpClientFactory clients, strin
             return;
         }
         context.Response.StatusCode = (int)response.StatusCode;
+        if (response.StatusCode == HttpStatusCode.NoContent)
+            return;
+
         context.Response.ContentType = response.Content.Headers.ContentType?.ToString();
         if (response.Content.Headers.ContentDisposition is { } disposition)
             context.Response.Headers.ContentDisposition = disposition.ToString();
