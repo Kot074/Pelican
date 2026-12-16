@@ -1,3 +1,4 @@
+import {emailAttemptError, emailAttemptKey, forgetEmailAttempt, hasDefinitiveEmailError} from '../common/email-attempt';
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {Component, DestroyRef, inject, signal} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
@@ -84,12 +85,27 @@ export class EmailSettings {
       return;
     }
 
+    const url = this.endpoint + '/test';
+    const payload = {recipient: this.recipient.value.trim()};
+    let key: string;
+    try {
+      key = emailAttemptKey(url, payload);
+    } catch {
+      this.toast.error('Не удалось сохранить попытку отправки.');
+      return;
+    }
     this.busy.set('send');
-    this.http.post<void>(`${this.endpoint}/test`, {recipient: this.recipient.value.trim()})
+    this.http.post<void>(url, payload, {headers: {'Idempotency-Key': key}})
       .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.busy.set(null)))
       .subscribe({
-        next: () => this.toast.success('SMTP-сервер принял пробное письмо.'),
-        error: error => this.showError(error, 'Не удалось отправить пробное письмо.'),
+        next: () => {
+          forgetEmailAttempt(url, payload);
+          this.toast.success('SMTP-сервер принял пробное письмо.');
+        },
+        error: error => {
+          if (hasDefinitiveEmailError(error)) forgetEmailAttempt(url, payload);
+          this.toast.error(emailAttemptError(error) ?? 'Не удалось отправить пробное письмо.');
+        },
       });
   }
 

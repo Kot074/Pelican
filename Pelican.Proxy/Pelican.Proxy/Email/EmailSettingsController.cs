@@ -70,6 +70,7 @@ public sealed class EmailSettingsController(
     }
 
     [HttpPost("test")]
+    [TypeFilter(typeof(EmailAttemptFilter))]
     [RequestSizeLimit(4 * 1024)]
     public async Task<IActionResult> SendTest(EmailTestRequest request, CancellationToken cancellationToken)
     {
@@ -85,6 +86,10 @@ public sealed class EmailSettingsController(
                 new TextPart("plain") { Text = "Это пробное письмо, отправленное из настроек Email в Pelican." },
                 cancellationToken);
             return NoContent();
+        }
+        catch (EmailDeliveryUncertainException exception)
+        {
+            return Conflict(new { message = exception.Message, deliveryUnconfirmed = true });
         }
         catch (EmailDeliveryException exception)
         {

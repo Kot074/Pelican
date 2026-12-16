@@ -8,8 +8,8 @@ internal sealed class PaymentNotificationWorker(
 {
     private const int MaxAttempts = 5;
     private static readonly TimeSpan PollInterval = TimeSpan.FromSeconds(5);
-    // The SMTP sender times out after 15 seconds. Leave time to record its result.
-    private static readonly TimeSpan LeaseDuration = TimeSpan.FromMinutes(2);
+    // Once claimed, an interrupted SMTP attempt requires reconciliation before it can be retried.
+    private static readonly DateTime ReconciliationRequired = new(9999, 1, 1, 0, 0, 0, DateTimeKind.Utc);
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -43,10 +43,9 @@ internal sealed class PaymentNotificationWorker(
             return false;
 
         var attempt = notification.Attempts + 1;
-        var leasedUntil = now + LeaseDuration;
         var claimed = await ready.Where(item => item.Id == notification.Id && item.Attempts == notification.Attempts)
             .ExecuteUpdateAsync(update => update.SetProperty(item => item.Attempts, attempt)
-                .SetProperty(item => item.AvailableAt, leasedUntil), ct);
+                .SetProperty(item => item.AvailableAt, ReconciliationRequired), ct);
         if (claimed == 0)
             return true;
 
@@ -54,6 +53,16 @@ internal sealed class PaymentNotificationWorker(
         {
             var body = PaperReceiptEmail.CreateBody(PaperReceiptContent.ReadTemplate(notification.Operations));
             await sender.SendAsync(notification.Recipient, "Уведомление об оплате", body, ct);
+        }
+        catch (EmailDeliveryUncertainException)
+        {
+            logger.LogWarning("Payment notification {NotificationId} requires delivery reconciliation.", notification.Id);
+            return true;
+        }
+        catch (EmailDeliveryException error) when (!error.Retryable)
+        {
+            logger.LogWarning("Payment notification {NotificationId} was permanently rejected.", notification.Id);
+            return true;
         }
         catch (EmailDeliveryException)
         {
