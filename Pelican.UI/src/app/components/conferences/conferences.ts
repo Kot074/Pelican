@@ -49,7 +49,7 @@ interface Draft extends Omit<Details, 'costs'> {
 
 @Component({
   selector: 'app-conferences',
-  imports: [DatePipe, FormsModule, RouterLink, ToastContainer, PaperReceiptPreview, CertificatePrint, RefundEditor, ConferenceCreateDialog],
+  imports: [FormsModule, RouterLink, ToastContainer, PaperReceiptPreview, CertificatePrint, RefundEditor, ConferenceCreateDialog],
   providers: [DatePipe],
   templateUrl: './conferences.html',
   styleUrls: ['./conferences.css', './conference-dialog-actions.css', './conference-list.css'],

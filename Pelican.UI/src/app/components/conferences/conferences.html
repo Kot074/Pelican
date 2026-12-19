@@ -43,9 +43,6 @@
                       (click)="openConferenceForm(conferenceEditor, item)"><span aria-hidden="true">✎</span></button>
             }
           </div>
-          @if (item.eventDate; as date) {
-            <time class="conferences__card-date" [attr.datetime]="date">{{ (date + 'T00:00:00Z') | date:'dd.MM.yyyy':'UTC' }}</time>
-          }
           @if (canWrite()) {
             <div class="conferences__card-footer">
               <button class="conferences__button conferences__card-status" type="button" aria-haspopup="dialog"
