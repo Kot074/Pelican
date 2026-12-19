@@ -44,7 +44,7 @@
             }
           </div>
           @if (item.eventDate; as date) {
-            <time class="conferences__card-date" [attr.datetime]="date">{{ date | date:'dd.MM.yyyy':'UTC' }}</time>
+            <time class="conferences__card-date" [attr.datetime]="date">{{ (date + 'T00:00:00Z') | date:'dd.MM.yyyy':'UTC' }}</time>
           }
           @if (canWrite()) {
             <div class="conferences__card-footer">

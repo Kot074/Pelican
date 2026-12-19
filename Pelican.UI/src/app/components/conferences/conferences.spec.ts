@@ -146,6 +146,7 @@ describe('Conferences', () => {
     expect(renameDialog.querySelector<HTMLInputElement>('input')!.value).toBe(firstConference.name);
     const editDate = renameDialog.querySelector<HTMLInputElement>('input[type="date"]')!;
     expect(editDate.value).toBe(firstConference.eventDate);
+    expect(host.querySelector('time.conferences__card-date')?.textContent?.trim()).toBe('01.05.2027');
     editDate.value = '2027-05-02';
     editDate.dispatchEvent(new Event('input', {bubbles: true}));
     submitName(renameDialog, 'Конференция 2027');
@@ -155,6 +156,7 @@ describe('Conferences', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(renameDialog.open).toBe(false);
+    expect(host.querySelector('time.conferences__card-date')?.textContent?.trim()).toBe('02.05.2027');
     expect(conferenceNames(host)).toEqual(['Конференция 2027', secondConference.name]);
     buttonIn(host.querySelector('.conferences__card')!, 'Редактировать').click();
     fixture.detectChanges();
