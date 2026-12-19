@@ -21,7 +21,7 @@
 | GET | `/conferencesApi/conferences/{id}` | Название и статус конференции |
 | POST | `/conferencesApi/conferences` | Создание активной конференции с полями `name` и `eventDate` (необязательная календарная дата в формате `YYYY-MM-DD`). Дата возвращается при чтении конференции. Необязательный UUID `bannerId` связывает конференцию с афишей. Повторный запрос с тем же UUID возвращает связанную конференцию (HTTP 200). |
 | GET | `/conferencesApi/conferences/by-banner/{bannerId}` | Возвращает `{ "id": "<UUID>" }` для связанной конференции, включая архивную, либо `{ "id": null }` |
-| PUT | `/conferencesApi/conferences/{id}` | Переименование конференции с полем `name` |
+| PUT | `/conferencesApi/conferences/{id}` | Редактирование активной конференции. `name` обязательно. Передайте `eventDate` в формате `YYYY-MM-DD` для обновления даты, `null` для очистки или опустите поле, чтобы сохранить текущую дату. |
 | DELETE | `/conferencesApi/conferences/{id}` | Удаление конференции и всех её докладов |
 | PUT | `/conferencesApi/conferences/{id}/status` | Установка статуса из поля `archived` |
 | GET | `/conferencesApi/conferences/{id}/papers` | Доклады конференции |

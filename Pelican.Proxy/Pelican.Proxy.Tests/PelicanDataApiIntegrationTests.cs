@@ -105,6 +105,38 @@ public sealed class PelicanDataApiIntegrationTests
     }
 
     [Fact]
+    public async Task Conference_api_updates_and_clears_the_event_date()
+    {
+        await using var host = await CreateHostAsync();
+        var admin = await AddUserAsync(host, "Admin");
+        host.Client.DefaultRequestHeaders.Authorization = Bearer(CreateToken(admin.Id, "Admin"));
+        const string endpoint = "/api/pelican-data/conferences";
+        using var created = await host.Client.PostAsJsonAsync(endpoint, new ConferenceCreate("Конференция", null));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var conference = await created.Content.ReadFromJsonAsync<ConferenceEntity>();
+        Assert.NotNull(conference);
+        var path = $"{endpoint}/{conference.Id}";
+        var eventDate = new DateOnly(2027, 5, 2);
+
+        using var updated = await host.Client.PutAsJsonAsync(path, new { name = "Новое название", eventDate });
+        Assert.Equal(HttpStatusCode.NoContent, updated.StatusCode);
+        var edited = await host.Client.GetFromJsonAsync<ConferenceEntity>(path);
+        Assert.NotNull(edited);
+        Assert.Equal("Новое название", edited.Name);
+        Assert.Equal(eventDate, edited.EventDate);
+
+        using var rename = await host.Client.PutAsJsonAsync(path, new { name = "Только название" });
+        Assert.Equal(HttpStatusCode.NoContent, rename.StatusCode);
+        Assert.Equal(eventDate, (await host.Client.GetFromJsonAsync<ConferenceEntity>(path))?.EventDate);
+
+        using var cleared = await host.Client.PutAsJsonAsync(path, new { name = "Только название", eventDate = (DateOnly?)null });
+        Assert.Equal(HttpStatusCode.NoContent, cleared.StatusCode);
+        var withoutDate = await host.Client.GetFromJsonAsync<ConferenceEntity>(path);
+        Assert.NotNull(withoutDate);
+        Assert.Null(withoutDate.EventDate);
+    }
+
+    [Fact]
     public async Task Conference_api_round_trips_event_date_and_reuses_the_banner_link()
     {
         await using var host = await CreateHostAsync();

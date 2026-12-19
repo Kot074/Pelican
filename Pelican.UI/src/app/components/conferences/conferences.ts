@@ -14,7 +14,7 @@ import {PaperReceiptPreview} from './paper-receipt-preview/paper-receipt-preview
 import {RefundEditor} from '../conference-refunds/refund-editor/refund-editor';
 import {ConferenceCreateDialog} from '../common/conference-create-dialog/conference-create-dialog';
 
-interface Conference { id: string; name: string; archived: boolean; }
+interface Conference { id: string; name: string; archived: boolean; eventDate: string | null; }
 interface Client {
   id: string; firstName: string; lastName: string; patronymic?: string;
   phones: string[]; primaryPhoneIndex: number;
@@ -196,6 +196,7 @@ export class Conferences {
   private pickerBackdropPressed = false;
   private activeQuery = '';
   protected conferenceName = '';
+  protected conferenceEventDate = '';
   protected editingConference: Conference | null = null;
   protected query = '';
   protected participant: 'author' | 'coauthor' = 'author';
@@ -238,19 +239,21 @@ export class Conferences {
   protected openConferenceForm(dialog: HTMLDialogElement, item: Conference): void {
     this.editingConference = item;
     this.conferenceName = item.name;
+    this.conferenceEventDate = item.eventDate ?? '';
     dialog.showModal();
   }
 
   protected saveConference(dialog: HTMLDialogElement): Promise<void> {
     const name = this.conferenceName.trim();
     const editing = this.editingConference;
+    const eventDate = this.conferenceEventDate || null;
     if (!name || !editing) return Promise.resolve();
     return this.run(async () => {
-      await firstValueFrom(this.http.put(`${this.endpoint}/${editing.id}`, {name}));
-      this.conferences.update(items => items.map(item => item.id === editing.id ? {...item, name} : item)
+      await firstValueFrom(this.http.put(`${this.endpoint}/${editing.id}`, {name, eventDate}));
+      this.conferences.update(items => items.map(item => item.id === editing.id ? {...item, name, eventDate} : item)
         .sort((left, right) => this.textOrder.compare(left.name, right.name)));
       dialog.close();
-      this.toast.success('Название конференции обновлено');
+      this.toast.success('Конференция обновлена');
     });
   }
 

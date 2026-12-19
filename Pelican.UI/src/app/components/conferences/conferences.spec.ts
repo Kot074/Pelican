@@ -15,7 +15,7 @@ describe('Conferences', () => {
   let routeParams: ParamMap;
   let routeQueryParams: ParamMap;
   const endpoint = '/conferencesApi/conferences';
-  const firstConference = {id: 'first', name: 'Научная конференция', archived: false};
+  const firstConference = {id: 'first', name: 'Научная конференция', archived: false, eventDate: '2027-05-01'};
   const secondConference = {id: 'second', name: 'Форум', archived: false};
 
   beforeEach(() => {
@@ -69,7 +69,7 @@ describe('Conferences', () => {
     const activeCard = host.querySelector('.conferences__card')!;
     const heading = activeCard.querySelector('.conferences__card-heading')!;
     expect(heading.querySelector('.conferences__title')?.nextElementSibling?.getAttribute('aria-label'))
-      .toBe('Переименовать');
+      .toBe('Редактировать');
     const footer = activeCard.querySelector('.conferences__card-footer')!;
     expect(Array.from(footer.querySelectorAll('button'), button => button.textContent.trim()))
       .toEqual(['В архив', 'Удалить']);
@@ -110,7 +110,7 @@ describe('Conferences', () => {
     expect(dialog.open).toBe(true);
   });
 
-  it('opens the name form on request and submits creation and renaming', async () => {
+  it('submits creation and prepopulates the name and date for editing', async () => {
     const {fixture, host} = await openConferenceList();
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     const dialog = host.querySelector<HTMLDialogElement>('.conference-create')!;
@@ -140,18 +140,26 @@ describe('Conferences', () => {
     const renameDialog = host.querySelector<HTMLDialogElement>('.conferences__list-dialog')!;
     renameDialog.showModal = vi.fn(() => { renameDialog.open = true; });
     renameDialog.close = vi.fn(() => { renameDialog.open = false; });
-    buttonIn(host.querySelector('.conferences__card')!, 'Переименовать').click();
+    buttonIn(host.querySelector('.conferences__card')!, 'Редактировать').click();
     fixture.detectChanges();
     await fixture.whenStable();
     expect(renameDialog.querySelector<HTMLInputElement>('input')!.value).toBe(firstConference.name);
+    const editDate = renameDialog.querySelector<HTMLInputElement>('input[type="date"]')!;
+    expect(editDate.value).toBe(firstConference.eventDate);
+    editDate.value = '2027-05-02';
+    editDate.dispatchEvent(new Event('input', {bubbles: true}));
     submitName(renameDialog, 'Конференция 2027');
     const rename = http.expectOne({method: 'PUT', url: endpoint + '/first'});
-    expect(rename.request.body).toEqual({name: 'Конференция 2027'});
+    expect(rename.request.body).toEqual({name: 'Конференция 2027', eventDate: '2027-05-02'});
     rename.flush(null, {status: 204, statusText: 'No Content'});
     await fixture.whenStable();
     fixture.detectChanges();
     expect(renameDialog.open).toBe(false);
     expect(conferenceNames(host)).toEqual(['Конференция 2027', secondConference.name]);
+    buttonIn(host.querySelector('.conferences__card')!, 'Редактировать').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(editDate.value).toBe('2027-05-02');
   });
 
   it('deletes only the selected conference after confirmation', async () => {

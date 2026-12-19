@@ -39,7 +39,7 @@
             <a class="conferences__title" [routerLink]="['/conferences', item.id]">{{ item.name }}</a>
             @if (canWrite() && !item.archived) {
               <button class="conferences__button conferences__card-icon" type="button" aria-haspopup="dialog"
-                      title="Переименовать" aria-label="Переименовать" [disabled]="busy()"
+                      title="Редактировать" aria-label="Редактировать" [disabled]="busy()"
                       (click)="openConferenceForm(conferenceEditor, item)"><span aria-hidden="true">✎</span></button>
             }
           </div>
@@ -65,17 +65,24 @@
     <app-conference-create-dialog #conferenceCreator></app-conference-create-dialog>
     <dialog #conferenceEditor class="conferences__dialog conferences__list-dialog"
             aria-labelledby="conference-edit-title" [attr.aria-busy]="busy()" (cancel)="cancelPaper($event)">
-      <h2 id="conference-edit-title">Переименовать конференцию</h2>
+      <h2 id="conference-edit-title">Редактировать конференцию</h2>
       <form (ngSubmit)="saveConference(conferenceEditor)">
         <label>Название конференции
           <input name="conferenceName" [(ngModel)]="conferenceName" maxlength="255" required autofocus [disabled]="busy()">
         </label>
+        <label>Дата проведения
+          <input name="eventDate" type="date" [(ngModel)]="conferenceEventDate" [disabled]="busy()">
+        </label>
         <div class="conferences__actions">
-          <button class="conferences__button conferences__button--primary" type="submit"
-                  [disabled]="busy() || !conferenceName.trim()">Сохранить</button>
+          <button class="conferences__button conferences__button--primary conferences__button--pending" type="submit"
+                  aria-label="Сохранить" [attr.aria-busy]="busy()" [disabled]="busy() || !conferenceName.trim()">
+            <span class="conferences__pending-label">Сохранить</span>
+            @if (busy()) {
+              <span class="conferences__spinner conferences__spinner--button" aria-hidden="true"></span>
+            }
+          </button>
           <button class="conferences__button" type="button" [disabled]="busy()"
                   (click)="conferenceEditor.close()">Отмена</button>
-          @if (busy()) { <span class="conferences__spinner" role="status" aria-label="Сохранение конференции"></span> }
         </div>
       </form>
       <app-toast-container></app-toast-container>

@@ -92,3 +92,4 @@
 
 .conferences__table .conferences__content-loading { text-align: center; }
 .conferences__list-dialog { width: min(30rem, calc(100% - 2rem)); }
+.conferences__list-dialog label + label { margin-block-start: .75rem; }

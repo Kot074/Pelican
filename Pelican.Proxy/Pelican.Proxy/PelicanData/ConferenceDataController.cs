@@ -77,18 +77,26 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
     }
 
     [HttpPut("{id:guid}")]
-    public async Task<IActionResult> Rename(Guid id, ConferenceName input, CancellationToken ct)
+    public async Task<IActionResult> Update(Guid id, ConferenceEdit input, CancellationToken ct)
     {
         if (!CanWrite) return StatusCode(403);
         if (string.IsNullOrWhiteSpace(input.Name)) return BadRequest();
         var name = input.Name.Trim();
+        var date = input.EventDate;
+        var hasEventDate = input.HasEventDate;
         var count = await database.Set<ConferenceEntity>().Where(item => item.Id == id && !item.Archived)
-            .ExecuteUpdateAsync(update => update.SetProperty(item => item.Name, name), ct);
+            .ExecuteUpdateAsync(update =>
+            {
+                update.SetProperty(item => item.Name, name);
+                if (hasEventDate)
+                    update.SetProperty(item => item.EventDate, date);
+            }, ct);
         if (count != 0) return NoContent();
 
         var conference = await database.Set<ConferenceEntity>().AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, ct);
         if (conference is null) return NotFound();
-        if (!conference.Archived && conference.Name == name) return NoContent();
+        if (!conference.Archived && conference.Name == name && (!hasEventDate || conference.EventDate == date))
+            return NoContent();
         return Conflict("Конференция находится в архиве или её статус изменился. Обновите список.");
     }
 
@@ -323,7 +331,22 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
     private static string Initial(string? value) => string.IsNullOrWhiteSpace(value) ? "" : value.Trim()[0] + ".";
 }
 
-public sealed record ConferenceName([Required, StringLength(255)] string Name);
+public sealed record ConferenceEdit([Required, StringLength(255)] string Name)
+{
+    private DateOnly? eventDate;
+
+    public DateOnly? EventDate
+    {
+        get => eventDate;
+        init
+        {
+            eventDate = value;
+            HasEventDate = true;
+        }
+    }
+
+    internal bool HasEventDate { get; private set; }
+}
 public sealed record ConferenceCreate([Required, StringLength(255)] string Name, DateOnly? EventDate, Guid? BannerId = null);
 public sealed record ConferenceStatus(bool Archived);
 public sealed record PaperPayment(DateTime? PaidAt, bool NotificationQueued = false);

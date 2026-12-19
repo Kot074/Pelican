@@ -20,7 +20,8 @@ public sealed class ConferenceDeletionTests
         var options = new DbContextOptionsBuilder<PelicanDataDbContext>().UseSqlite(connection).Options;
         await using var database = new PelicanDataDbContext(options);
         await database.Database.EnsureCreatedAsync();
-        var conference = ConferenceRules.Create("First");
+        var eventDate = new DateOnly(2027, 5, 1);
+        var conference = ConferenceRules.Create("First", eventDate);
         conference.Archived = true;
         var otherConference = ConferenceRules.Create("Second");
         database.AddRange(conference, otherConference,
@@ -35,12 +36,12 @@ public sealed class ConferenceDeletionTests
         };
         var ct = CancellationToken.None;
         Assert.Equal(403, Assert.IsType<StatusCodeResult>(
-            await controller.Rename(conference.Id, new ConferenceName("Changed"), ct)).StatusCode);
+            await controller.Update(conference.Id, new ConferenceEdit("Changed"), ct)).StatusCode);
         Assert.Equal(403, Assert.IsType<StatusCodeResult>(await controller.Delete(conference.Id, ct)).StatusCode);
 
         controller.HttpContext.User = new ClaimsPrincipal(new ClaimsIdentity(
             [new Claim(ClaimTypes.Role, "Admin")], "Test"));
-        Assert.IsType<ConflictObjectResult>(await controller.Rename(conference.Id, new ConferenceName("Changed"), ct));
+        Assert.IsType<ConflictObjectResult>(await controller.Update(conference.Id, new ConferenceEdit("Changed"), ct));
         Assert.IsType<ConflictObjectResult>(await controller.Delete(conference.Id, ct));
         var archived = await database.Set<ConferenceEntity>().AsNoTracking().SingleAsync(item => item.Id == conference.Id);
         Assert.Equal("First", archived.Name);
@@ -48,16 +49,17 @@ public sealed class ConferenceDeletionTests
         Assert.Equal(2, await database.Set<ConferencePaper>().CountAsync(paper => paper.ConferenceId == conference.Id));
 
         Assert.IsType<NoContentResult>(await controller.SetStatus(conference.Id, new ConferenceStatus(false), ct));
-        Assert.IsType<BadRequestResult>(await controller.Rename(conference.Id, new ConferenceName(" "), ct));
-        Assert.IsType<NoContentResult>(await controller.Rename(conference.Id, new ConferenceName("  Renamed  "), ct));
+        Assert.IsType<BadRequestResult>(await controller.Update(conference.Id, new ConferenceEdit(" "), ct));
+        Assert.IsType<NoContentResult>(await controller.Update(conference.Id, new ConferenceEdit("  Renamed  "), ct));
         var renamed = await database.Set<ConferenceEntity>().AsNoTracking().SingleAsync(item => item.Id == conference.Id);
         Assert.Equal("Renamed", renamed.Name);
+        Assert.Equal(eventDate, renamed.EventDate);
         Assert.False(renamed.Archived);
         Assert.Equal(2, await database.Set<ConferencePaper>().CountAsync(paper => paper.ConferenceId == conference.Id));
 
         Assert.IsType<NoContentResult>(await controller.Delete(conference.Id, ct));
         Assert.IsType<NotFoundResult>(await controller.Delete(conference.Id, ct));
-        Assert.IsType<NotFoundResult>(await controller.Rename(conference.Id, new ConferenceName("Missing"), ct));
+        Assert.IsType<NotFoundResult>(await controller.Update(conference.Id, new ConferenceEdit("Missing"), ct));
         Assert.Equal(otherConference.Id, (await database.Set<ConferenceEntity>().AsNoTracking().SingleAsync()).Id);
         Assert.Equal(otherConference.Id, (await database.Set<ConferencePaper>().AsNoTracking().SingleAsync()).ConferenceId);
     }
