@@ -65,7 +65,10 @@
                   <span aria-hidden="true">🎓</span>
                 </button>
               }
-              <button class="btn-archive-icon" (click)="openArchiveModal(banner, $event)" title="Архивировать">📦</button>
+              @if (banner.side === 80) {
+                <button type="button" class="btn-archive-icon" title="Архивировать" aria-label="Архивировать"
+                        (click)="openArchiveModal(banner, $event)"><span aria-hidden="true">📦</span></button>
+              }
             </div>
           </div>
           <div class="card-header">

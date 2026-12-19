@@ -88,6 +88,23 @@ public sealed class PelicanDataApiIntegrationTests
     }
 
     [Fact]
+    public void MySql_conference_event_date_maps_to_the_drivers_date_type()
+    {
+        var options = new DbContextOptionsBuilder<PelicanDataDbContext>()
+            .UseMySQL("Server=localhost;Database=mapping_test;User=mapping_test;Password=unused").Options;
+        using var database = new PelicanDataDbContext(options);
+        var property = database.Model.FindEntityType(typeof(ConferenceEntity))!.FindProperty(nameof(ConferenceEntity.EventDate))!;
+        var mapping = property.GetRelationalTypeMapping();
+        var converter = Assert.IsAssignableFrom<Microsoft.EntityFrameworkCore.Storage.ValueConversion.ValueConverter>(mapping.Converter);
+        var date = new DateOnly(2027, 5, 1);
+        var providerDate = new DateTime(2027, 5, 1);
+
+        Assert.Equal("date", mapping.StoreType);
+        Assert.Equal(providerDate, converter.ConvertToProvider(date));
+        Assert.Equal(date, converter.ConvertFromProvider(providerDate));
+    }
+
+    [Fact]
     public async Task Conference_api_round_trips_event_date()
     {
         await using var host = await CreateHostAsync();

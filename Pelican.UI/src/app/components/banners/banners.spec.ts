@@ -9,7 +9,7 @@ import {BannersService} from '../../services/banners.service';
 import {LoginService} from '../../services/login.service';
 import {Banners} from './banners';
 
-it('opens the prefilled conference dialog only from a right banner', async () => {
+it('shows archiving on left banners and opens the prefilled conference dialog on right banners', async () => {
   const right = {
     id: 'right', side: 74, title: 'Научная конференция', type: 'Конференция', url: '', color: 'blue',
     startDate: '2027-05-01T00:00:00Z', endDate: null,
@@ -32,6 +32,9 @@ it('opens the prefilled conference dialog only from a right banner', async () =>
   dialog.showModal = vi.fn(() => { dialog.open = true; });
   const selector = 'button[aria-label="Создать конференцию"]';
 
+  const archive = 'button[aria-label="Архивировать"]';
+  expect(host.querySelector('.side-right ' + archive)).toBeNull();
+  expect(host.querySelector('.side-left ' + archive)).not.toBeNull();
   expect(host.querySelector('.side-left ' + selector)).toBeNull();
   host.querySelector<HTMLButtonElement>('.side-right ' + selector)!.click();
   fixture.detectChanges();

@@ -64,6 +64,11 @@ public sealed class PelicanDataDbContext(DbContextOptions<PelicanDataDbContext> 
         modelBuilder.Entity<ConferenceEntity>(entity =>
         {
             entity.ToTable("pelican_conferences");
+            entity.Property(item => item.EventDate)
+                .HasConversion(new ValueConverter<DateOnly?, DateTime?>(
+                    date => date.HasValue ? date.Value.ToDateTime(TimeOnly.MinValue) : null,
+                    date => date.HasValue ? DateOnly.FromDateTime(date.Value) : null))
+                .HasColumnType("date");
             entity.Property(item => item.Name).HasMaxLength(255);
         });
         modelBuilder.Entity<ConferencePaper>(entity =>
