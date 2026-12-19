@@ -13,7 +13,8 @@ namespace Pelican.Proxy.PelicanData;
 public enum PaperPdfLayout
 {
     Receipt,
-    Certificate
+    Certificate,
+    Agreement
 }
 
 public interface IPaperReceiptPdf
@@ -43,7 +44,7 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
     {
         cancellationToken.ThrowIfCancellationRequested();
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
-        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        timeout.CancelAfter(TimeSpan.FromSeconds(layout == PaperPdfLayout.Receipt ? 10 : 45));
         var token = timeout.Token;
         try
         {
@@ -55,6 +56,7 @@ internal sealed class PaperReceiptPdf(ILogger<PaperReceiptPdf> logger) : IPaperR
                 token.ThrowIfCancellationRequested();
                 renderer.RenderDocument();
                 using var pdf = renderer.PdfDocument;
+                token.ThrowIfCancellationRequested();
                 using var output = new MemoryStream();
                 pdf.Save(output, false);
                 return output.ToArray();

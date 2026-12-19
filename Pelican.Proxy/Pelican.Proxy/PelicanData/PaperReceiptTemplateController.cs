@@ -204,7 +204,7 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
 
         try
         {
-            return File(await pdf.CreateAsync(document, cancellationToken), "application/pdf", "Договор.pdf");
+            return File(await pdf.CreateAsync(document, cancellationToken, PaperPdfLayout.Agreement), "application/pdf", "Договор.pdf");
         }
         catch (PaperReceiptPdfException)
         {
