@@ -88,4 +88,7 @@
 
 .conferences__delete-button { margin-inline-start: auto; color: #a12727; }
 .conferences__cards .conferences__empty { grid-column: 1 / -1; }
+.conferences__cards .conferences__content-loading { grid-column: 1 / -1; text-align: center; }
+
+.conferences__table .conferences__content-loading { text-align: center; }
 .conferences__list-dialog { width: min(30rem, calc(100% - 2rem)); }

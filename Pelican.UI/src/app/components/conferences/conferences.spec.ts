@@ -87,11 +87,15 @@ describe('Conferences', () => {
     expect(statusSwitch.checked).toBe(false);
     expect(header.querySelector('.conferences__status--selected')?.textContent).toBe('Активные');
     statusSwitch.click();
+    fixture.detectChanges();
+    const results = search.closest('.conferences__list-controls')?.nextElementSibling;
+    expect(results?.querySelector('[role="status"][aria-label="Загрузка списка конференций"]')).toBeTruthy();
     http.expectOne(endpoint + '?archived=true').flush([
       {id: 'archived', name: 'Научный семинар', archived: true}, {...secondConference, archived: true},
     ]);
     await fixture.whenStable();
     fixture.detectChanges();
+    expect(results?.querySelector('[role="status"]')).toBeNull();
     expect(statusSwitch.checked).toBe(true);
     expect(search.value).toBe('НАУЧ');
     expect(conferenceNames(host)).toEqual(['Научный семинар']);
@@ -244,6 +248,32 @@ describe('Conferences', () => {
     input.value = query;
     input.dispatchEvent(new Event('input', {bubbles: true}));
   }
+
+  it('shows loading in the papers table below the search until the papers arrive', async () => {
+    const fixture = TestBed.createComponent(Conferences);
+    const host: HTMLElement = fixture.nativeElement;
+    http.expectOne(endpoint + '/conference').flush({id: 'conference', name: 'Конференция', archived: false});
+    const request = http.expectOne(endpoint + '/conference/papers');
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const controls = host.querySelector('.conferences__paper-search')!;
+    const search = controls.querySelector<HTMLInputElement>('input')!;
+    const table = controls.nextElementSibling!.querySelector('table')!;
+    expect(search.disabled).toBe(true);
+    expect(table.getAttribute('aria-busy')).toBe('true');
+    expect(table.querySelector('tbody [role="status"][aria-label="Загрузка докладов"]')).not.toBeNull();
+    expect(table.textContent).not.toContain('Докладов нет');
+
+    request.flush([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(search.disabled).toBe(false);
+    expect(table.getAttribute('aria-busy')).toBe('false');
+    expect(table.querySelector('[role="status"]')).toBeNull();
+    expect(table.textContent).toContain('Докладов нет');
+  });
 
   it('waits 500 ms after the latest input before filtering papers', async () => {
     const {fixture, host} = await openPapers(papers);

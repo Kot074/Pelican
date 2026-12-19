@@ -1,4 +1,4 @@
-<section class="conferences" [attr.aria-busy]="busy()">
+<section class="conferences">
   @let item = selected();
   <header class="conferences__header" [class.conferences__header--list]="!conferenceId">
     @if (conferenceId) {
@@ -18,7 +18,6 @@
       </label>
     }
   </header>
-  @if (busy() && !paymentPending()) { <span class="conferences__spinner" role="status" aria-label="Выполняется операция"></span> }
   @if (!conferenceId) {
     <div class="conferences__actions conferences__list-controls">
       <input class="conferences__list-search" type="search" placeholder="Поиск конференций"
@@ -28,7 +27,12 @@
                 [disabled]="busy()" (click)="openConferenceForm(conferenceEditor)">Добавить</button>
       }
     </div>
-    <ul class="conferences__cards">
+    <ul class="conferences__cards" [attr.aria-busy]="busy()">
+      @if (busy()) {
+        <li class="conferences__content-loading">
+          <span class="conferences__spinner" role="status" aria-label="Загрузка списка конференций"></span>
+        </li>
+      }
       @for (item of visibleConferences(); track item.id) {
         <li class="conferences__card">
           <div class="conferences__card-heading">
@@ -77,24 +81,24 @@
     </dialog>
   }
 
-  @if (item) {
+  @if (item || (conferenceId && busy())) {
     <div class="conferences__actions conferences__paper-search">
       <input type="search" placeholder="Поиск докладов" aria-label="Поиск докладов"
-             ngModel (ngModelChange)="paperSearchInput.next($event)">
-      @if (canWrite() && !item.archived) {
+             [disabled]="!item" ngModel (ngModelChange)="paperSearchInput.next($event)">
+      @if (item && canWrite() && !item.archived) {
         <button class="conferences__button conferences__button--primary" type="button"
                 [disabled]="busy()" (click)="edit(editor)">Добавить</button>
       }
     </div>
     <div class="conferences__table">
-      <table aria-label="Доклады конференции">
+      <table aria-label="Доклады конференции" [attr.aria-busy]="!item">
         <thead>
           <tr>
             @let sort = paperSort();
             @for (column of paperColumns; track column.key) {
               @let direction = sort.column === column.key ? sort.direction : null;
               <th scope="col" [attr.aria-sort]="direction">
-                <button class="conferences__sort-button" type="button" (click)="sortPapers(column.key)">
+                <button class="conferences__sort-button" type="button" [disabled]="!item" (click)="sortPapers(column.key)">
                   {{ column.label }}
                   <span aria-hidden="true">{{ direction === 'ascending' ? '↑' : direction === 'descending' ? '↓' : '↕' }}</span>
                 </button>
@@ -114,7 +118,13 @@
               <td><time [attr.datetime]="paper.receivedAt">{{ paperDate(paper.receivedAt) }}</time></td>
             </tr>
           } @empty {
-            <tr><td class="conferences__empty" colspan="4">{{ papers().length ? 'Доклады не найдены' : 'Докладов нет' }}</td></tr>
+            @if (!item) {
+              <tr><td class="conferences__content-loading" colspan="4">
+                <span class="conferences__spinner" role="status" aria-label="Загрузка докладов"></span>
+              </td></tr>
+            } @else {
+              <tr><td class="conferences__empty" colspan="4">{{ papers().length ? 'Доклады не найдены' : 'Докладов нет' }}</td></tr>
+            }
           }
         </tbody>
       </table>
