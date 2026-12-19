@@ -36,5 +36,6 @@ public record BannerUpdateDto(
     string? Type = null,
     string? Title = null,
     DateTime? StartDate = null,
-    DateTime? EndDate = null
+    DateTime? EndDate = null,
+    int? Side = null
 );

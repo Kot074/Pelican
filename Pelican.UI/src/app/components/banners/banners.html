@@ -61,8 +61,13 @@
               @if (banner.side === 74 && canCreateConference()) {
                 <button type="button" class="banner-card__conference-button"
                         title="Создать конференцию" aria-label="Создать конференцию" aria-haspopup="dialog"
-                        (click)="$event.stopPropagation(); conferenceCreator.open(banner.title, (banner.startDate || '').split('T')[0])">
-                  <span aria-hidden="true">🎓</span>
+                        [disabled]="checkingConference() !== null"
+                        [attr.aria-busy]="checkingConference() === banner.id"
+                        (click)="openConference(banner, $event, conferenceCreator)">
+                  <span aria-hidden="true" [class.banner-card__conference-icon--hidden]="checkingConference() === banner.id">🎓</span>
+                  @if (checkingConference() === banner.id) {
+                    <span class="banner-card__conference-spinner" aria-hidden="true"></span>
+                  }
                 </button>
               }
               @if (banner.side === 80) {

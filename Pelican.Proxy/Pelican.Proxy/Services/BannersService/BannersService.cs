@@ -184,30 +184,37 @@ public class BannersService : IBannersService
                 var newColor = dto.Color ?? banner.Color;
                 var newType = dto.Type ?? banner.Type;
                 var newTitle = dto.Title ?? banner.Title;
+                var targetSide = dto.Side is 74 or 80 ? dto.Side.Value : side;
                 var newStartDate = dto.StartDate ?? currentStart;
+                if (targetSide != side)
+                    newStartDate ??= DateTime.UtcNow;
                 var newEndDate = dto.EndDate ?? currentEnd;
 
                 var dateText = DateParser.Format(newStartDate, newEndDate);
 
-                // Обновляем баннер по ID (новый подход: парсим -> ищем по ID -> обновляем -> сортируем -> генерируем)
-                var newContent = BannerHtmlParser.UpdateBannerInHtml(
-                    module.Content,
-                    id,
-                    newUrl,
-                    newColor,
-                    newType,
-                    newTitle,
-                    dateText
-                );
+                if (targetSide == side)
+                {
+                    module.Content = BannerHtmlParser.UpdateBannerInHtml(
+                        module.Content, id, newUrl, newColor, newType, newTitle, dateText);
+                }
+                else
+                {
+                    var target = await _context.JosModules.FindAsync(targetSide);
+                    if (target == null)
+                        throw new InvalidOperationException($"Module not found with id {targetSide}");
 
-                module.Content = newContent;
+                    var targetContent = BannerHtmlParser.InsertBannerInOrder(
+                        target.Content, id, newUrl, newColor, newType, newTitle, dateText, newStartDate);
+                    module.Content = BannerHtmlParser.RemoveBannerFromHtml(module.Content, id);
+                    target.Content = targetContent;
+                }
                 await _context.SaveChangesAsync();
 
-                _logger.Information("Banner updated: {Id} for module: {ModuleId}", id, moduleId);
+                _logger.Information("Banner updated: {Id} for module: {ModuleId}", id, targetSide);
 
                 return new BannerDto(
                     Id: id,
-                    Side: side,
+                    Side: targetSide,
                     Url: newUrl,
                     Color: newColor,
                     Type: newType,

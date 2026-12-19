@@ -18,11 +18,14 @@ export class ConferenceCreateDialog {
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
 
+  private bannerId?: string;
+
   protected readonly pending = signal(false);
   protected readonly name = signal('');
   protected readonly eventDate = signal('');
 
-  open(name = '', eventDate = ''): void {
+  open(name = '', eventDate = '', bannerId?: string): void {
+    this.bannerId = bannerId;
     this.name.set(name);
     this.eventDate.set(eventDate);
     this.dialog().nativeElement.showModal();
@@ -38,6 +41,7 @@ export class ConferenceCreateDialog {
       const item = await firstValueFrom(this.http.post<{id: string}>('/conferencesApi/conferences', {
         name,
         ...(eventDate ? {eventDate} : {}),
+        ...(this.bannerId ? {bannerId: this.bannerId} : {}),
       }));
       dialog.close();
       await this.router.navigate(['/conferences', item.id]);

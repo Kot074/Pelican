@@ -72,6 +72,8 @@ conferences.MapMethods("/template-fields", ["GET", "POST"], (HttpContext context
 conferences.MapMethods("/template-fields/{id:guid}", ["PUT", "DELETE"], (HttpContext context, IHttpClientFactory clients, Guid id) =>
     Forward(context, clients, $"/template-fields/{id}"));
 conferences.MapGet("", (HttpContext context, IHttpClientFactory clients) => Forward(context, clients, ""));
+conferences.MapGet("/by-banner/{bannerId:guid}", (HttpContext context, IHttpClientFactory clients, Guid bannerId) =>
+    Forward(context, clients, $"/by-banner/{bannerId}"));
 conferences.MapGet("/{id:guid}", (HttpContext context, IHttpClientFactory clients, Guid id) =>
     Forward(context, clients, $"/{id}"));
 conferences.MapPost("", (HttpContext context, IHttpClientFactory clients) => Forward(context, clients, ""));

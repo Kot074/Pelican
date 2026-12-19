@@ -158,66 +158,6 @@ public class BannersService : IBannersService
         return await HandleResponseAsync(response, r => r.Content.ReadFromJsonAsync<BannerDto>());
     }
 
-    public async Task<BannerDto?> UpdateBannerWithSideCheckAsync(Guid id, BannerUpdateDto dto)
-    {
-        var correlationId = _httpContextAccessor.HttpContext?.Items["CorrelationId"]?.ToString() ?? "unknown";
-        
-        // 1. Получить текущую афишу
-        var existingBanner = await GetBannerByIdAsync(id);
-        if (existingBanner == null)
-        {
-            _logger.Warning("[{CorrelationId}] Banner not found for update: {Id}", correlationId, id);
-            return null;
-        }
-        
-        // 2. Проверить, изменилась ли сторона
-        if (dto.Side.HasValue && dto.Side.Value != existingBanner.Side)
-        {
-            var oldSide = existingBanner.Side;
-            var newSide = dto.Side.Value;
-            
-        _logger.Information("[{CorrelationId}] Side change detected: {OldSide} -> {NewSide} for banner {Id}",
-                correlationId, oldSide, newSide, id);
-            
-            // 3. Удалить афишу со старой стороны
-            var deleted = await DeleteBannerAsync(id);
-            if (!deleted)
-            {
-                _logger.Error("[{CorrelationId}] Banner side move stopped before creation because deletion failed for banner {Id}", correlationId, id);
-                throw new InvalidOperationException("Failed to delete banner from the previous side");
-            }
-            
-            // 4. Создать новую афишу на новой стороне с обновлёнными данными
-            var createDto = new BannerCreateDto(
-                Side: newSide,
-                Url: dto.Url ?? existingBanner.Url,
-                Color: dto.Color ?? existingBanner.Color,
-                Type: dto.Type ?? existingBanner.Type,
-                Title: dto.Title ?? existingBanner.Title,
-                StartDate: dto.StartDate ?? existingBanner.StartDate ?? DateTime.UtcNow,
-                EndDate: dto.EndDate ?? existingBanner.EndDate
-            );
-            
-            try
-            {
-                var newBanner = await CreateBannerAsync(createDto);
-                _logger.Information("[{CorrelationId}] Banner moved from side {OldSide} to {NewSide}",
-                    correlationId, oldSide, newSide);
-                return newBanner;
-            }
-            catch (Exception exception)
-            {
-                _logger.Error("[{CorrelationId}] Banner side move failed after deleting original banner {Id}; new side {NewSide}; error type {ErrorType}",
-                    correlationId, id, newSide, exception.GetType().Name);
-                throw;
-            }
-        }
-        
-        // 5. Если сторона не изменилась — обычное обновление
-        _logger.Information("[{CorrelationId}] Updating banner without side change: {Id}", correlationId, id);
-        return await UpdateBannerAsync(id, dto);
-    }
-
     public async Task<bool> DeleteBannerAsync(Guid id)
     {
         var correlationId = _httpContextAccessor.HttpContext?.Items["CorrelationId"]?.ToString() ?? "unknown";

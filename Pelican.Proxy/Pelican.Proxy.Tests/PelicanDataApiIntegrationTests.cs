@@ -105,14 +105,15 @@ public sealed class PelicanDataApiIntegrationTests
     }
 
     [Fact]
-    public async Task Conference_api_round_trips_event_date()
+    public async Task Conference_api_round_trips_event_date_and_reuses_the_banner_link()
     {
         await using var host = await CreateHostAsync();
         var admin = await AddUserAsync(host, "Admin");
         var eventDate = new DateOnly(2027, 5, 1);
+        var bannerId = Guid.NewGuid();
         using var create = new HttpRequestMessage(HttpMethod.Post, "/api/pelican-data/conferences")
         {
-            Content = JsonContent.Create(new ConferenceCreate("Конференция", eventDate))
+            Content = JsonContent.Create(new ConferenceCreate("Конференция", eventDate, bannerId))
         };
         create.Headers.Authorization = Bearer(CreateToken(admin.Id, "Admin"));
 
@@ -129,6 +130,35 @@ public sealed class PelicanDataApiIntegrationTests
         var savedConference = await fetched.Content.ReadFromJsonAsync<ConferenceEntity>();
         Assert.NotNull(savedConference);
         Assert.Equal(eventDate, savedConference.EventDate);
+        Assert.Equal(bannerId, savedConference.BannerId);
+
+        using var archive = new HttpRequestMessage(HttpMethod.Put, $"/api/pelican-data/conferences/{conference.Id}/status")
+        {
+            Content = JsonContent.Create(new ConferenceStatus(true))
+        };
+        archive.Headers.Authorization = create.Headers.Authorization;
+        using var archived = await host.Client.SendAsync(archive);
+        Assert.Equal(HttpStatusCode.NoContent, archived.StatusCode);
+
+        using var retry = new HttpRequestMessage(HttpMethod.Post, "/api/pelican-data/conferences")
+        {
+            Content = JsonContent.Create(new ConferenceCreate("Повтор", eventDate, bannerId))
+        };
+        retry.Headers.Authorization = create.Headers.Authorization;
+        using var reused = await host.Client.SendAsync(retry);
+        Assert.Equal(HttpStatusCode.OK, reused.StatusCode);
+        var existingConference = await reused.Content.ReadFromJsonAsync<ConferenceEntity>();
+        Assert.NotNull(existingConference);
+        Assert.Equal(conference.Id, existingConference.Id);
+        Assert.True(existingConference.Archived);
+
+        using var lookup = new HttpRequestMessage(HttpMethod.Get, $"/api/pelican-data/conferences/by-banner/{bannerId}");
+        lookup.Headers.Authorization = create.Headers.Authorization;
+        using var found = await host.Client.SendAsync(lookup);
+        Assert.Equal(HttpStatusCode.OK, found.StatusCode);
+        var link = await found.Content.ReadFromJsonAsync<Dictionary<string, Guid?>>();
+        Assert.NotNull(link);
+        Assert.Equal(conference.Id, link["id"]);
     }
 
     [Fact]

@@ -5,7 +5,10 @@ import { BannerModel } from '../../models/BannerModel';
 import { FormsModule } from '@angular/forms';
 import { BannerEditor } from './banner-editor/banner-editor';
 import { ArchiveModal } from './archive-modal/archive-modal';
-import { catchError } from 'rxjs';
+import { catchError, firstValueFrom } from 'rxjs';
+import { HttpClient } from '@angular/common/http';
+import { Router } from '@angular/router';
+import { ToastService } from '../../services/toast.service';
 import { LoginService } from '../../services/login.service';
 import { ConferenceCreateDialog } from '../common/conference-create-dialog/conference-create-dialog';
 
@@ -31,6 +34,10 @@ export class Banners implements OnInit {
     this.showExpiredOnly(),
   ].filter(Boolean).length);
   protected isChecking = signal(true);
+  protected readonly checkingConference = signal<string | null>(null);
+  private readonly http = inject(HttpClient);
+  private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
   private readonly user = inject(LoginService).whoAmI();
   protected readonly canCreateConference = computed(() => this.user()?.role === 'Admin');
 
@@ -102,6 +109,26 @@ export class Banners implements OnInit {
   protected closeEditor(): void {
     this.isEditorOpen = false;
     this.selectedBannerId = null;
+  }
+
+  protected async openConference(banner: BannerModel, event: Event, creator: ConferenceCreateDialog): Promise<void> {
+    event.stopPropagation();
+    if (this.checkingConference()) return;
+
+    this.checkingConference.set(banner.id);
+    try {
+      const {id} = await firstValueFrom(this.http.get<{id: string | null}>(
+        `/conferencesApi/conferences/by-banner/${encodeURIComponent(banner.id)}`));
+      if (id) {
+        await this.router.navigate(['/conferences', id]);
+      } else {
+        creator.open(banner.title, (banner.startDate || '').split('T')[0], banner.id);
+      }
+    } catch {
+      this.toast.error('Не удалось открыть конференцию. Повторите попытку.');
+    } finally {
+      this.checkingConference.set(null);
+    }
   }
 
   protected openArchiveModal(banner: BannerModel, event: Event): void {

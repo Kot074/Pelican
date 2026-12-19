@@ -1,4 +1,4 @@
-﻿using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc;
 using Pelican.Banners.DTOs;
 using Pelican.Banners.Services.BannersService;
 
@@ -66,7 +66,7 @@ public class BannersController(IBannersService bannersService, ILogger<BannersCo
     {
         try
         {
-            var banner = await bannersService.UpdateBannerWithSideCheckAsync(id, dto);
+            var banner = await bannersService.UpdateBannerAsync(id, dto);
             if (banner == null) return NotFound();
             return Ok(banner);
         }

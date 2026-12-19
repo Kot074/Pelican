@@ -29,11 +29,6 @@ public interface IBannersService
     Task<BannerDto?> UpdateBannerAsync(Guid id, BannerUpdateDto dto);
 
     /// <summary>
-    /// Обновить афишу с обработкой смены стороны
-    /// </summary>
-    Task<BannerDto?> UpdateBannerWithSideCheckAsync(Guid id, BannerUpdateDto dto);
-
-    /// <summary>
     /// Удалить афишу
     /// </summary>
     Task<bool> DeleteBannerAsync(Guid id);

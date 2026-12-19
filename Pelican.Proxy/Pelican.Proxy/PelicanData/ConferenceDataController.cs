@@ -30,16 +30,42 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         return item is null ? NotFound() : Ok(item);
     }
 
+    [HttpGet("by-banner/{bannerId:guid}")]
+    public async Task<IActionResult> GetByBanner(Guid bannerId, CancellationToken ct)
+    {
+        var item = await FindByBanner(bannerId, ct);
+        return Ok(new { id = item?.Id });
+    }
+
     [HttpPost]
     public async Task<IActionResult> Create(ConferenceCreate input, CancellationToken ct)
     {
         if (!CanWrite) return StatusCode(403);
-        if (string.IsNullOrWhiteSpace(input.Name)) return BadRequest();
+        if (string.IsNullOrWhiteSpace(input.Name) || input.BannerId == Guid.Empty) return BadRequest();
+        if (input.BannerId is { } bannerId && await FindByBanner(bannerId, ct) is { } existing)
+            return Ok(existing);
+
         var item = ConferenceRules.Create(input.Name, input.EventDate);
+        item.BannerId = input.BannerId;
         database.Add(item);
-        await database.SaveChangesAsync(ct);
+        try
+        {
+            await database.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException) when (input.BannerId.HasValue)
+        {
+            // A simultaneous request may have won the unique index.
+            if (await FindByBanner(input.BannerId.Value, ct) is { } created)
+                return Ok(created);
+            throw;
+        }
+
         return StatusCode(201, item);
     }
+
+    private Task<ConferenceEntity?> FindByBanner(Guid bannerId, CancellationToken ct) =>
+        database.Set<ConferenceEntity>().AsNoTracking()
+            .SingleOrDefaultAsync(item => item.BannerId == bannerId, ct);
 
     [HttpPut("{id:guid}/status")]
     public async Task<IActionResult> SetStatus(Guid id, ConferenceStatus input, CancellationToken ct)
@@ -298,7 +324,7 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
 }
 
 public sealed record ConferenceName([Required, StringLength(255)] string Name);
-public sealed record ConferenceCreate([Required, StringLength(255)] string Name, DateOnly? EventDate);
+public sealed record ConferenceCreate([Required, StringLength(255)] string Name, DateOnly? EventDate, Guid? BannerId = null);
 public sealed record ConferenceStatus(bool Archived);
 public sealed record PaperPayment(DateTime? PaidAt, bool NotificationQueued = false);
 public sealed record PaperInput(

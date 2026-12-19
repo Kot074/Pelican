@@ -285,8 +285,28 @@
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
+.banner-card__conference-button {
+  position: relative;
+}
+
+.banner-card__conference-icon--hidden {
+  visibility: hidden;
+}
+
+.banner-card__conference-spinner {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: 1rem;
+  height: 1rem;
+  border: 2px solid currentColor;
+  border-inline-end-color: transparent;
+  border-radius: 50%;
+  animation: spin 1s linear infinite;
+}
+
 .btn-archive-icon:hover,
-.banner-card__conference-button:hover {
+.banner-card__conference-button:hover:enabled {
   background-color: #4a90e2;
   border-color: #4a90e2;
   transform: scale(1.1);

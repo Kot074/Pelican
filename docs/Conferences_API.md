@@ -19,7 +19,8 @@
 | PUT | `/conferencesApi/conferences/templates/payment-notification` | Сохранение шаблона письма об оплате |
 | GET | `/conferencesApi/conferences?archived=false` | Список по статусу |
 | GET | `/conferencesApi/conferences/{id}` | Название и статус конференции |
-| POST | `/conferencesApi/conferences` | Создание активной конференции с полями `name` и `eventDate` (необязательная календарная дата в формате `YYYY-MM-DD`). Дата возвращается при чтении конференции |
+| POST | `/conferencesApi/conferences` | Создание активной конференции с полями `name` и `eventDate` (необязательная календарная дата в формате `YYYY-MM-DD`). Дата возвращается при чтении конференции. Необязательный UUID `bannerId` связывает конференцию с афишей. Повторный запрос с тем же UUID возвращает связанную конференцию (HTTP 200). |
+| GET | `/conferencesApi/conferences/by-banner/{bannerId}` | Возвращает `{ "id": "<UUID>" }` для связанной конференции, включая архивную, либо `{ "id": null }` |
 | PUT | `/conferencesApi/conferences/{id}` | Переименование конференции с полем `name` |
 | DELETE | `/conferencesApi/conferences/{id}` | Удаление конференции и всех её докладов |
 | PUT | `/conferencesApi/conferences/{id}/status` | Установка статуса из поля `archived` |
