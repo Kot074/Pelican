@@ -125,7 +125,7 @@
     @if (item && draft(); as form) {
       @let missingNumber = !form.incomingNumber.trim();
       @let missingTitle = !form.title.trim();
-      @let saveBlocked = busy() || paperForm.invalid || missingNumber || missingTitle || !form.authorId;
+      @let saveBlocked = busy() || item.archived || paperForm.invalid || missingNumber || missingTitle || !form.authorId;
       <header class="conferences__picker-title conferences__paper-heading">
         <h2 id="conference-paper-title">{{ form.id ? 'Доклад' : 'Новый доклад' }}</h2>
         @if (form.paidAt || form.hasPartialRefund) {
@@ -166,7 +166,7 @@
         <div class="conferences__paper-actions">
           <div role="group" aria-label="Уведомления">
             <div class="conferences__paper-action-buttons">
-              <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy()"
+              <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy() || item.archived"
                       (click)="receiptPreview.open(item.id, paperId)">Уведомить</button>
               @if (canWrite() && !item.archived) {
                 @let paymentLabel = form.paidAt ? cancelPaymentLabel : 'Оплачено';
@@ -187,9 +187,9 @@
           </div>
           <div class="conferences__paper-document-actions" role="group" aria-label="Документы">
             <div class="conferences__paper-action-buttons">
-              <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy() || !form.paidAt"
+              <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy() || item.archived || !form.paidAt"
                       (click)="certificatePrint.open(item.id, paperId, form.authorId, form.incomingNumber)">Печать справки</button>
-              <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy() || !form.paidAt"
+              <button class="conferences__button" type="button" aria-haspopup="dialog" [disabled]="busy() || item.archived || !form.paidAt"
                       (click)="showAgreementForm(agreementDialog, item.id, paperId)">Сформировать договор</button>
             </div>
           </div>

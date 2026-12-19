@@ -207,10 +207,10 @@ describe('Conferences', () => {
     expect(conferenceNames(host)).toEqual([secondConference.name]);
   });
 
-  async function openPapers(papers: object[] = []) {
+  async function openPapers(papers: object[] = [], archived = false) {
     const fixture = TestBed.createComponent(Conferences);
     const host: HTMLElement = fixture.nativeElement;
-    http.expectOne('/conferencesApi/conferences/conference').flush({id: 'conference', name: 'Конференция', archived: false});
+    http.expectOne('/conferencesApi/conferences/conference').flush({id: 'conference', name: 'Конференция', archived});
     http.expectOne('/conferencesApi/conferences/conference/papers').flush(papers);
     await fixture.whenStable();
     fixture.detectChanges();
@@ -261,6 +261,30 @@ describe('Conferences', () => {
     vi.advanceTimersByTime(1);
     fixture.detectChanges();
     expect(incomingNumbers(host)).toEqual(['2/10']);
+  });
+
+  it('disables paper actions while allowing an archived paper to be viewed and closed', async () => {
+    const paper = {...papers[0], paidAt: '2026-11-24T00:00:00Z', pricing: {pageCost: 0, total: 0},
+      details: {...papers[0].details, costs: {}, coauthors: [], pages: 2}};
+    const {fixture, host} = await openPapers([paper], true);
+    const dialog = host.querySelector<HTMLDialogElement>('.conferences__paper-editor')!;
+    dialog.showModal = vi.fn(() => { dialog.open = true; });
+    dialog.close = vi.fn(() => { dialog.open = false; });
+
+    buttonIn(host, paper.details.title).click();
+    fixture.detectChanges();
+
+    expect(dialog.open).toBe(true);
+    const actions = dialog.querySelector('.conferences__paper-actions')!;
+    for (const label of ['Уведомить', 'Печать справки', 'Сформировать договор']) {
+      expect(buttonIn(actions, label).disabled).toBe(true);
+    }
+    const enabledButtons = Array.from(dialog.querySelectorAll('button:not(:disabled)'))
+      .filter(button => button.closest('dialog') === dialog)
+      .map(button => button.getAttribute('aria-label'));
+    expect(enabledButtons).toEqual(['Закрыть']);
+    buttonIn(dialog, 'Закрыть').click();
+    expect(dialog.open).toBe(false);
   });
 
   it('shows partial refunds for the corresponding paper alongside its payment status', async () => {
