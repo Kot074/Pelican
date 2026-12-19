@@ -148,11 +148,17 @@
   font-weight: 600;
 }
 
+.banner-card__top {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
 .card-type {
   padding: 0.5rem 0.75rem;
   background-color: #f8f9fa;
   border-radius: 6px;
-  margin-bottom: 0.75rem;
   min-height: 60px;
   display: flex;
   align-items: flex-start;
@@ -261,17 +267,10 @@
   100% { transform: rotate(360deg); }
 }
 
-.banner-card__type--with-conference {
-  padding-inline-end: 5rem;
-}
-
 .card-actions {
-  position: absolute;
-  top: 10px;
-  right: 10px;
   display: flex;
+  flex-direction: column;
   gap: 5px;
-  z-index: 10;
 }
 
 .btn-archive-icon,
