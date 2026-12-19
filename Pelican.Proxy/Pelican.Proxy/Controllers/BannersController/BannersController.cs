@@ -51,11 +51,15 @@ public class BannersController(IBannersService bannersService) : ControllerBase
     [HttpPut("{id}")]
     public async Task<ActionResult<BannerDto>> UpdateBanner(Guid id, [FromBody] BannerUpdateDto dto)
     {
-        var banner = await bannersService.UpdateBannerAsync(id, dto);
-        if (banner == null)
-            return NotFound();
-
-        return Ok(banner);
+        try
+        {
+            var banner = await bannersService.UpdateBannerAsync(id, dto);
+            return banner is null ? NotFound() : Ok(banner);
+        }
+        catch (Microsoft.EntityFrameworkCore.DbUpdateConcurrencyException)
+        {
+            return Conflict("Афиша изменилась. Обновите страницу и повторите попытку.");
+        }
     }
 
     /// <summary>

@@ -189,6 +189,8 @@ public class BannersService : IBannersService
                 if (targetSide != side)
                     newStartDate ??= DateTime.UtcNow;
                 var newEndDate = dto.EndDate ?? currentEnd;
+                if (currentStart == currentEnd && newEndDate == currentEnd)
+                    newEndDate = newStartDate;
 
                 var dateText = DateParser.Format(newStartDate, newEndDate);
 
@@ -225,6 +227,10 @@ public class BannersService : IBannersService
             }
 
             return null;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw;
         }
         catch (Exception ex)
         {

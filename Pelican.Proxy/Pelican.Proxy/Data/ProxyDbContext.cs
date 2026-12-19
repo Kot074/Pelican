@@ -46,6 +46,7 @@ public class ProxyDbContext(DbContextOptions<ProxyDbContext> options) : DbContex
         {
             entity.HasKey(e => e.Id).HasName("PRIMARY");
             entity.ToTable("jos_modules");
+            entity.Property(module => module.Content).IsConcurrencyToken();
         });
 
         modelBuilder.Entity<JosContentFrontpage>(entity =>

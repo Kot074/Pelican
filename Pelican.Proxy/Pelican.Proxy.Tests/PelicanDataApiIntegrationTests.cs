@@ -10,11 +10,17 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Hosting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
 using Pelican.Proxy.Common;
+using Pelican.Proxy.Data;
+using Pelican.Proxy.DTOs;
+using Pelican.Proxy.Models;
+using Pelican.Proxy.Services.BannersService;
 using Pelican.Proxy.PelicanData;
 using Pelican.Proxy.Services.LogService;
 using Serilog;
@@ -142,7 +148,16 @@ public sealed class PelicanDataApiIntegrationTests
         await using var host = await CreateHostAsync();
         var admin = await AddUserAsync(host, "Admin");
         var eventDate = new DateOnly(2027, 5, 1);
-        var bannerId = Guid.NewGuid();
+        var connection = host.Server.Services.GetRequiredService<SqliteConnection>();
+        var options = new DbContextOptionsBuilder<ProxyDbContext>().UseSqlite(connection).Options;
+        await using var proxyDatabase = new ProxyDbContext(options);
+        await proxyDatabase.GetService<IRelationalDatabaseCreator>().CreateTablesAsync();
+        proxyDatabase.Add(new JosModule { Id = 74 });
+        await proxyDatabase.SaveChangesAsync();
+        var banners = new BannersService(proxyDatabase, host.Server.Services.GetRequiredService<Serilog.ILogger>());
+        var source = await banners.CreateBannerAsync(new BannerCreateDto(
+            74, "", "blue", "Конференция", "Афиша", new DateTime(2027, 5, 1), new DateTime(2027, 5, 3)));
+        var bannerId = source.Id;
         using var create = new HttpRequestMessage(HttpMethod.Post, "/api/pelican-data/conferences")
         {
             Content = JsonContent.Create(new ConferenceCreate("Конференция", eventDate, bannerId))
@@ -164,6 +179,36 @@ public sealed class PelicanDataApiIntegrationTests
         Assert.Equal(eventDate, savedConference.EventDate);
         Assert.Equal(bannerId, savedConference.BannerId);
 
+        var bannerEdited = await banners.UpdateBannerAsync(bannerId,
+            new BannerUpdateDto(StartDate: new DateTime(2027, 5, 2)));
+        Assert.NotNull(bannerEdited);
+        var module = await proxyDatabase.JosModules.SingleAsync(item => item.Id == 74);
+        module.Content = "<!-- Joomla module heading -->" + module.Content;
+        await proxyDatabase.SaveChangesAsync();
+
+        using var reread = await host.Client.SendAsync(new HttpRequestMessage(HttpMethod.Get, get.RequestUri)
+        {
+            Headers = { Authorization = create.Headers.Authorization }
+        });
+        Assert.Equal(HttpStatusCode.OK, reread.StatusCode);
+        Assert.Equal(new DateOnly(2027, 5, 2), (await reread.Content.ReadFromJsonAsync<ConferenceEntity>())?.EventDate);
+
+        var newDate = new DateOnly(2027, 6, 10);
+        using var edit = new HttpRequestMessage(HttpMethod.Put, get.RequestUri)
+        {
+            Headers = { Authorization = create.Headers.Authorization },
+            Content = JsonContent.Create(new { name = conference.Name, eventDate = newDate })
+        };
+        using var edited = await host.Client.SendAsync(edit);
+        Assert.Equal(HttpStatusCode.NoContent, edited.StatusCode);
+        proxyDatabase.ChangeTracker.Clear();
+        var moved = await banners.GetBannerByIdAsync(bannerId);
+        Assert.NotNull(moved);
+        Assert.Equal(new DateTime(2027, 6, 10), moved.StartDate);
+        Assert.Equal(new DateTime(2027, 6, 11), moved.EndDate);
+        Assert.Equal(source.Title, moved.Title);
+        Assert.StartsWith("<!-- Joomla module heading -->", (await proxyDatabase.JosModules.SingleAsync()).Content);
+
         using var archive = new HttpRequestMessage(HttpMethod.Put, $"/api/pelican-data/conferences/{conference.Id}/status")
         {
             Content = JsonContent.Create(new ConferenceStatus(true))
@@ -183,6 +228,7 @@ public sealed class PelicanDataApiIntegrationTests
         Assert.NotNull(existingConference);
         Assert.Equal(conference.Id, existingConference.Id);
         Assert.True(existingConference.Archived);
+        Assert.Equal(newDate, existingConference.EventDate);
 
         using var lookup = new HttpRequestMessage(HttpMethod.Get, $"/api/pelican-data/conferences/by-banner/{bannerId}");
         lookup.Headers.Authorization = create.Headers.Authorization;

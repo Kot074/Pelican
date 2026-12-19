@@ -19,15 +19,21 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
     private bool CanWrite => User.IsInRole("Admin");
 
     [HttpGet]
-    public async Task<IActionResult> List(bool archived, CancellationToken ct) =>
-        Ok(await database.Set<ConferenceEntity>().AsNoTracking()
-            .Where(item => item.Archived == archived).OrderBy(item => item.Name).ToListAsync(ct));
+    public async Task<IActionResult> List(bool archived, CancellationToken ct)
+    {
+        var items = await database.Set<ConferenceEntity>().AsNoTracking()
+            .Where(item => item.Archived == archived).OrderBy(item => item.Name).ToListAsync(ct);
+        await ConferenceBannerDates.ResolveAsync(database, items, ct);
+        return Ok(items);
+    }
 
     [HttpGet("{id:guid}")]
     public async Task<IActionResult> Get(Guid id, CancellationToken ct)
     {
         var item = await database.Set<ConferenceEntity>().AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, ct);
-        return item is null ? NotFound() : Ok(item);
+        if (item is null) return NotFound();
+        await ConferenceBannerDates.ResolveAsync(database, [item], ct);
+        return Ok(item);
     }
 
     [HttpGet("by-banner/{bannerId:guid}")]
@@ -42,11 +48,23 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
     {
         if (!CanWrite) return StatusCode(403);
         if (string.IsNullOrWhiteSpace(input.Name) || input.BannerId == Guid.Empty) return BadRequest();
-        if (input.BannerId is { } bannerId && await FindByBanner(bannerId, ct) is { } existing)
-            return Ok(existing);
+        ConferenceBannerDates.Banner? banner = null;
+        if (input.BannerId is { } bannerId)
+        {
+            if (await FindByBanner(bannerId, ct) is { } existing)
+            {
+                await ConferenceBannerDates.ResolveAsync(database, [existing], ct);
+                return Ok(existing);
+            }
 
-        var item = ConferenceRules.Create(input.Name, input.EventDate);
+            banner = await ConferenceBannerDates.FindAsync(database, bannerId, ct);
+            if (banner is null) return Conflict("Исходная афиша больше недоступна.");
+        }
+
+        var item = ConferenceRules.Create(input.Name, input.EventDate ?? banner?.Start);
         item.BannerId = input.BannerId;
+        var moveBanner = banner is not null && item.EventDate != banner.Start;
+        await using var transaction = moveBanner ? await database.Database.BeginTransactionAsync(ct) : null;
         database.Add(item);
         try
         {
@@ -55,11 +73,19 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         catch (DbUpdateException) when (input.BannerId.HasValue)
         {
             // A simultaneous request may have won the unique index.
+            if (transaction is not null) await transaction.RollbackAsync(ct);
             if (await FindByBanner(input.BannerId.Value, ct) is { } created)
+            {
+                await ConferenceBannerDates.ResolveAsync(database, [created], ct);
                 return Ok(created);
+            }
             throw;
         }
 
+        if (moveBanner && !await ConferenceBannerDates.MoveAsync(database, banner!, item.EventDate!.Value, ct))
+            return Conflict("Афиша изменилась. Обновите страницу и повторите попытку.");
+
+        if (transaction is not null) await transaction.CommitAsync(ct);
         return StatusCode(201, item);
     }
 
@@ -84,20 +110,38 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         var name = input.Name.Trim();
         var date = input.EventDate;
         var hasEventDate = input.HasEventDate;
-        var count = await database.Set<ConferenceEntity>().Where(item => item.Id == id && !item.Archived)
+        var conferenceQuery = database.Set<ConferenceEntity>().Where(item => item.Id == id);
+        ConferenceBannerDates.Banner? banner = null;
+        if (hasEventDate && await conferenceQuery.Where(item => !item.Archived)
+                .Select(item => item.BannerId).SingleOrDefaultAsync(ct) is { } bannerId)
+        {
+            banner = await ConferenceBannerDates.FindAsync(database, bannerId, ct);
+            if (banner is not null && !date.HasValue)
+                return Conflict("У связанной афиши должна быть дата начала.");
+        }
+
+        var moveBanner = banner is not null && date != banner.Start;
+        await using var transaction = moveBanner ? await database.Database.BeginTransactionAsync(ct) : null;
+        var count = await conferenceQuery.Where(item => !item.Archived)
             .ExecuteUpdateAsync(update =>
             {
                 update.SetProperty(item => item.Name, name);
                 if (hasEventDate)
                     update.SetProperty(item => item.EventDate, date);
             }, ct);
-        if (count != 0) return NoContent();
+        if (count == 0)
+        {
+            var conference = await conferenceQuery.AsNoTracking().SingleOrDefaultAsync(ct);
+            if (conference is null) return NotFound();
+            if (conference.Archived || conference.Name != name || hasEventDate && conference.EventDate != date)
+                return Conflict("Конференция находится в архиве или её статус изменился. Обновите список.");
+        }
 
-        var conference = await database.Set<ConferenceEntity>().AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, ct);
-        if (conference is null) return NotFound();
-        if (!conference.Archived && conference.Name == name && (!hasEventDate || conference.EventDate == date))
-            return NoContent();
-        return Conflict("Конференция находится в архиве или её статус изменился. Обновите список.");
+        if (moveBanner && !await ConferenceBannerDates.MoveAsync(database, banner!, date!.Value, ct))
+            return Conflict("Афиша изменилась. Обновите страницу и повторите попытку.");
+
+        if (transaction is not null) await transaction.CommitAsync(ct);
+        return NoContent();
     }
 
     [HttpDelete("{id:guid}")]

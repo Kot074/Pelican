@@ -66,6 +66,7 @@
 }
 
 .conferences__card-heading .conferences__title { min-width: 0; }
+.conferences__card-date { color: #555; font-size: .9rem; }
 
 .conferences__button.conferences__card-icon {
   display: grid;

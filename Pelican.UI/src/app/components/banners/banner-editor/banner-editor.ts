@@ -36,6 +36,8 @@ export class BannerEditor implements OnInit {
   protected type = '';
   protected title = '';
   protected color = 'blue';
+  private originalStartDate = '';
+  private originalEndDate = '';
   protected startDate = '';
   protected endDate = '';
   protected url = '';
@@ -55,7 +57,9 @@ export class BannerEditor implements OnInit {
         this.title = banner.title;
         this.color = banner.color;
         this.startDate = banner.startDate ? banner.startDate.split('T')[0] : '';
+        this.originalStartDate = this.startDate;
         this.endDate = banner.endDate ? banner.endDate.split('T')[0] : '';
+        this.originalEndDate = this.endDate;
         this.url = banner.url;
         this.side = banner.side;
       }
@@ -73,6 +77,10 @@ export class BannerEditor implements OnInit {
 
   protected save(): void {
     const id = this.bannerId();
+    if (!this.startDate && (!id || this.originalStartDate)) {
+      this.toastService.error('Укажите дату начала афиши');
+      return;
+    }
     if (id) {
       // Update existing
       const dto: BannerUpdateDto = {
@@ -81,8 +89,8 @@ export class BannerEditor implements OnInit {
         title: this.title,
         type: this.type,
         color: this.color,
-        startDate: this.toISO(this.startDate),
-        endDate: this.endDate ? this.toISO(this.endDate) : null
+        ...(this.startDate && this.startDate !== this.originalStartDate ? {startDate: this.toISO(this.startDate)} : {}),
+        ...(this.endDate !== this.originalEndDate ? {endDate: this.endDate ? this.toISO(this.endDate) : null} : {}),
       };
       this.bannersService.save(id, dto).subscribe({
         next: () => {

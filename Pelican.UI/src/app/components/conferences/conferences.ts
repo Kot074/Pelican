@@ -49,7 +49,7 @@ interface Draft extends Omit<Details, 'costs'> {
 
 @Component({
   selector: 'app-conferences',
-  imports: [FormsModule, RouterLink, ToastContainer, PaperReceiptPreview, CertificatePrint, RefundEditor, ConferenceCreateDialog],
+  imports: [DatePipe, FormsModule, RouterLink, ToastContainer, PaperReceiptPreview, CertificatePrint, RefundEditor, ConferenceCreateDialog],
   providers: [DatePipe],
   templateUrl: './conferences.html',
   styleUrls: ['./conferences.css', './conference-dialog-actions.css', './conference-list.css'],
@@ -249,7 +249,10 @@ export class Conferences {
     const eventDate = this.conferenceEventDate || null;
     if (!name || !editing) return Promise.resolve();
     return this.run(async () => {
-      await firstValueFrom(this.http.put(`${this.endpoint}/${editing.id}`, {name, eventDate}));
+      await firstValueFrom(this.http.put(`${this.endpoint}/${editing.id}`, {
+        name,
+        ...(eventDate !== editing.eventDate ? {eventDate} : {}),
+      }));
       this.conferences.update(items => items.map(item => item.id === editing.id ? {...item, name, eventDate} : item)
         .sort((left, right) => this.textOrder.compare(left.name, right.name)));
       dialog.close();

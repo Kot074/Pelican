@@ -25,6 +25,9 @@ public static class BannerHtmlParser
         string HtmlBlock
     );
 
+    private const string BannerIdPattern = @"<!--\s*banner_id:\s*([0-9a-fA-F\-]{36})\s*-->";
+    private const string BannerTextPattern = @"<div[^>]*>(.*?)</div>";
+
     #region Public Methods
 
     /// <summary>
@@ -179,6 +182,23 @@ public static class BannerHtmlParser
         return GenerateFullHtml(banners);
     }
 
+    internal static string? ReplaceDateInHtml(string content, BannerItem banner, string date)
+    {
+        var block = banner.HtmlBlock;
+        var blockIndex = content.IndexOf(block, StringComparison.Ordinal);
+        var text = Regex.Match(block, BannerTextPattern, RegexOptions.Singleline | RegexOptions.IgnoreCase).Groups[1];
+        var dateIndex = text.Value.LastIndexOf(banner.DateText, StringComparison.Ordinal);
+        if (blockIndex < 0 || !text.Success || dateIndex < 0) return null;
+
+        block = block.Remove(text.Index + dateIndex, banner.DateText.Length)
+            .Insert(text.Index + dateIndex, HtmlEncodeContent(date));
+        var guid = Regex.Match(block, BannerIdPattern, RegexOptions.IgnoreCase);
+        if (!guid.Success || !Guid.TryParse(guid.Groups[1].Value, out _))
+            block = block.Insert(block.IndexOf('>') + 1, $"<!-- banner_id: {banner.Id} -->");
+
+        return content.Remove(blockIndex, banner.HtmlBlock.Length).Insert(blockIndex, block);
+    }
+
     /// <summary>
     /// Удаляет афишу по ID
     /// </summary>
@@ -219,8 +239,7 @@ public static class BannerHtmlParser
         try
         {
             // Извлекаем GUID из комментария <!-- banner_id: {guid} -->
-            var guidPattern = @"<!--\s*banner_id:\s*([0-9a-fA-F\-]{36})\s*-->";
-            var guidMatch = Regex.Match(tableHtml, guidPattern, RegexOptions.IgnoreCase);
+            var guidMatch = Regex.Match(tableHtml, BannerIdPattern, RegexOptions.IgnoreCase);
             
             Guid bannerId;
             if (guidMatch.Success && Guid.TryParse(guidMatch.Groups[1].Value, out var parsedGuid))
@@ -255,8 +274,7 @@ public static class BannerHtmlParser
             var color = ExtractColor(bgMatch.Success ? bgMatch.Groups[1].Value : "");
 
             // Извлекаем содержимое внутреннего <div>
-            var divPattern = @"<div[^>]*>(.*?)</div>";
-            var divMatch = Regex.Match(tableHtml, divPattern, RegexOptions.Singleline | RegexOptions.IgnoreCase);
+            var divMatch = Regex.Match(tableHtml, BannerTextPattern, RegexOptions.Singleline | RegexOptions.IgnoreCase);
             if (!divMatch.Success)
                 return null;
 
