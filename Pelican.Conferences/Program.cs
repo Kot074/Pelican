@@ -20,10 +20,17 @@ builder.Services.AddHttpClient("UsersService", client =>
     client.Timeout = TimeSpan.FromSeconds(5);
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 
+var proxyAddress = new Uri(builder.Configuration["ProxyService:BaseUrl"] ?? "http://pelican-proxy:7401");
 builder.Services.AddHttpClient("Proxy", client =>
 {
-    client.BaseAddress = new Uri(builder.Configuration["ProxyService:BaseUrl"] ?? "http://pelican-proxy:7401");
+    client.BaseAddress = proxyAddress;
     client.Timeout = TimeSpan.FromSeconds(30);
+}).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
+
+builder.Services.AddHttpClient("ConferencePdfProxy", client =>
+{
+    client.BaseAddress = proxyAddress;
+    client.Timeout = TimeSpan.FromSeconds(90);
 }).ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler { AllowAutoRedirect = false });
 
 var app = builder.Build();
@@ -79,9 +86,9 @@ conferences.MapGet("/{id:guid}/papers", (HttpContext context, IHttpClientFactory
 conferences.MapPost("/{id:guid}/papers/{paperId:guid}/certificate", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>
     Forward(context, clients, $"/{id}/papers/{paperId}/certificate"));
 conferences.MapPost("/{id:guid}/papers/{paperId:guid}/certificate/pdf", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>
-    Forward(context, clients, $"/{id}/papers/{paperId}/certificate/pdf"));
+    Forward(context, clients, $"/{id}/papers/{paperId}/certificate/pdf", "ConferencePdfProxy"));
 conferences.MapPost("/{id:guid}/papers/{paperId:guid}/agreement/pdf", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>
-    Forward(context, clients, $"/{id}/papers/{paperId}/agreement/pdf"));
+    Forward(context, clients, $"/{id}/papers/{paperId}/agreement/pdf", "ConferencePdfProxy"));
 conferences.MapGet("/{id:guid}/papers/{paperId:guid}/receipt", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>
     Forward(context, clients, $"/{id}/papers/{paperId}/receipt"));
 conferences.MapGet("/{id:guid}/papers/{paperId:guid}/receipt/document", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>
@@ -157,7 +164,7 @@ static async Task<IResult> DownloadLogAsync(
     }
 }
 
-static async Task Forward(HttpContext context, IHttpClientFactory clients, string suffix)
+static async Task Forward(HttpContext context, IHttpClientFactory clients, string suffix, string clientName = "Proxy")
 {
     if (!AuthenticationHeaderValue.TryParse(context.Request.Headers.Authorization, out var authorization)
         || !authorization.Scheme.Equals("Bearer", StringComparison.OrdinalIgnoreCase)
@@ -181,7 +188,7 @@ static async Task Forward(HttpContext context, IHttpClientFactory clients, strin
 
     try
     {
-        using var response = await clients.CreateClient("Proxy").SendAsync(request, context.RequestAborted);
+        using var response = await clients.CreateClient(clientName).SendAsync(request, context.RequestAborted);
         if ((int)response.StatusCode >= 500)
         {
             context.Response.StatusCode = StatusCodes.Status502BadGateway;
