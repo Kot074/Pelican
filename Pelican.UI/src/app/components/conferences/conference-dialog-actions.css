@@ -106,13 +106,20 @@
   gap: .35rem;
 }
 
-.conferences__paid, .conferences__partial-refund {
+.conferences__paper-archived,
+.conferences__paid,
+.conferences__partial-refund {
   display: inline-flex;
   align-items: center;
   padding: .3rem .65rem;
   border-radius: .4rem;
   font-weight: 600;
   white-space: nowrap;
+}
+
+.conferences__paper-archived {
+  background: #dbeafe;
+  color: #1e40af;
 }
 
 .conferences__paid {

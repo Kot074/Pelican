@@ -128,8 +128,11 @@
       @let saveBlocked = busy() || item.archived || paperForm.invalid || missingNumber || missingTitle || !form.authorId;
       <header class="conferences__picker-title conferences__paper-heading">
         <h2 id="conference-paper-title">{{ form.id ? 'Доклад' : 'Новый доклад' }}</h2>
-        @if (form.paidAt || form.hasPartialRefund) {
+        @if (item.archived || form.paidAt || form.hasPartialRefund) {
           <div class="conferences__paper-statuses">
+            @if (item.archived) {
+              <span class="conferences__paper-archived" role="status">Архив</span>
+            }
             @if (form.paidAt; as paidAt) {
               <span class="conferences__paid" role="status" [title]="'Дата оплаты: ' + paymentDate(paidAt)">Оплачено</span>
             }

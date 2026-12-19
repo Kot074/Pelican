@@ -275,6 +275,8 @@ describe('Conferences', () => {
     fixture.detectChanges();
 
     expect(dialog.open).toBe(true);
+    expect(dialog.querySelector('.conferences__paper-archived')?.textContent).toBe('Архив');
+    expect(dialog.querySelector('.conferences__paid')?.textContent).toBe('Оплачено');
     const actions = dialog.querySelector('.conferences__paper-actions')!;
     for (const label of ['Уведомить', 'Печать справки', 'Сформировать договор']) {
       expect(buttonIn(actions, label).disabled).toBe(true);
@@ -285,6 +287,19 @@ describe('Conferences', () => {
     expect(enabledButtons).toEqual(['Закрыть']);
     buttonIn(dialog, 'Закрыть').click();
     expect(dialog.open).toBe(false);
+  });
+
+  it('shows the archive badge for an unpaid archived paper without refunds', async () => {
+    const paper = {...papers[0], pricing: {pageCost: 0, total: 0},
+      details: {...papers[0].details, costs: {}, coauthors: []}};
+    const {fixture, host} = await openPapers([paper], true);
+    const dialog = host.querySelector<HTMLDialogElement>('.conferences__paper-editor')!;
+    dialog.showModal = vi.fn();
+
+    buttonIn(host, paper.details.title).click();
+    fixture.detectChanges();
+
+    expect(dialog.querySelector('.conferences__paper-statuses')?.textContent?.trim()).toBe('Архив');
   });
 
   it('shows partial refunds for the corresponding paper alongside its payment status', async () => {
@@ -314,6 +329,7 @@ describe('Conferences', () => {
     expect(badge()?.textContent).toBe('Применен возврат');
     expect(badge()?.classList.contains('conferences__partial-refund--over-total')).toBe(true);
     expect(badge()?.getAttribute('title')).toBe('Сумма возвратов превышает стоимость участия в конференции.');
+    expect(dialog.querySelector('.conferences__paper-archived')).toBeNull();
     expect(dialog.querySelector('.conferences__paid')?.textContent).toBe('Оплачено');
 
     buttonIn(host, otherPaper.details.title).click();
