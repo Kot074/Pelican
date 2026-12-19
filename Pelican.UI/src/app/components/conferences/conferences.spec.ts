@@ -484,7 +484,9 @@ describe('Conferences', () => {
     expect(send.getAttribute('aria-busy')).toBe('true');
     expect(send.querySelector('.paper-receipt__spinner--send')).not.toBeNull();
     const failedSend = http.expectOne({method: 'POST', url: url + '/send'});
-    expect(failedSend.request.body).toEqual({revision});
+    const attemptId = failedSend.request.headers.get('Idempotency-Key');
+    expect(attemptId).toMatch(/^[a-f0-9]{32}$/);
+    expect(failedSend.request.body).toEqual({revision, attemptId});
     failedSend.flush({message: 'В карточке автора нет корректного e-mail.'}, {status: 422, statusText: 'Unprocessable Entity'});
     await fixture.whenStable();
     fixture.detectChanges();

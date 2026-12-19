@@ -119,7 +119,7 @@ export class PaperReceiptPreview {
     this.sending.set(true);
     try {
       const key = emailAttemptKey(url, payload);
-      await firstValueFrom(this.http.post<void>(url, payload, {headers: {'Idempotency-Key': key}}));
+      await firstValueFrom(this.http.post<void>(url, {...payload, attemptId: key}, {headers: {'Idempotency-Key': key}}));
       forgetEmailAttempt(url, payload);
       this.sent.set(true);
       this.dialog().nativeElement.close();

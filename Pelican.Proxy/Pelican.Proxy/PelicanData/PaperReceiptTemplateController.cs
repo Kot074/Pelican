@@ -338,4 +338,4 @@ public sealed record PaperReceiptTemplateDocument(JsonElement Operations = defau
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Revision = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? DocumentOperations = null);
 
-public sealed record PaperReceiptSendRequest([Required, StringLength(64, MinimumLength = 64)] string Revision);
+public sealed record PaperReceiptSendRequest([Required, StringLength(64, MinimumLength = 64)] string Revision, string? AttemptId = null);

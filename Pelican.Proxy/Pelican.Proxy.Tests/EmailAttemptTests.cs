@@ -59,6 +59,46 @@ public sealed class EmailAttemptTests
         Assert.IsType<ConflictObjectResult>(otherUser.Result);
     }
 
+    [Fact]
+    public async Task ReplaysHeaderOnlyReceiptAttemptUsingBodyKeyAndRejectsMismatchedKeys()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<PelicanDataDbContext>().UseSqlite(connection).Options;
+        await using var database = new PelicanDataDbContext(options);
+        await database.Database.EnsureCreatedAsync();
+        var filter = new EmailAttemptFilter(database);
+        var key = Guid.NewGuid();
+        var user = Guid.NewGuid();
+        var revision = new string('A', 64);
+
+        ActionExecutingContext ReceiptRequest(Guid? bodyKey)
+        {
+            var context = Request(key, user, "test@example.com");
+            context.HttpContext.Request.Path = "/api/pelican-data/conferences/example/receipt/send";
+            context.ActionArguments["request"] = new PaperReceiptSendRequest(revision, bodyKey?.ToString("N"));
+            return context;
+        }
+
+        var first = ReceiptRequest(null);
+        await filter.OnActionExecutionAsync(first, () => Task.FromResult(
+            new ActionExecutedContext(first, [], first.Controller) { Result = new NoContentResult() }));
+
+        var retry = ReceiptRequest(key);
+        retry.HttpContext.Request.Headers.Remove(EmailAttemptFilter.HeaderName);
+        await filter.OnActionExecutionAsync(retry, UnexpectedSend);
+        Assert.Equal(204, Assert.IsType<StatusCodeResult>(retry.Result).StatusCode);
+
+        var mismatch = ReceiptRequest(Guid.NewGuid());
+        await filter.OnActionExecutionAsync(mismatch, UnexpectedSend);
+        Assert.IsType<BadRequestObjectResult>(mismatch.Result);
+
+        var stale = ReceiptRequest(null);
+        stale.HttpContext.Request.Headers.Remove(EmailAttemptFilter.HeaderName);
+        await filter.OnActionExecutionAsync(stale, UnexpectedSend);
+        Assert.IsType<BadRequestObjectResult>(stale.Result);
+    }
+
     private static Task<ActionExecutedContext> UnexpectedSend() =>
         throw new InvalidOperationException("The same attempt must not send another email.");
 

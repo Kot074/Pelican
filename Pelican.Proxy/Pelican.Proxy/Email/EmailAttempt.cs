@@ -30,9 +30,24 @@ internal sealed class EmailAttemptFilter(PelicanDataDbContext database) : IAsync
             return;
         }
 
-        if (!Guid.TryParse(context.HttpContext.Request.Headers[HeaderName], out var id) || id == Guid.Empty)
+        var receipt = context.ActionArguments.Values.OfType<PaperReceiptSendRequest>().SingleOrDefault();
+        var bodyKey = receipt?.AttemptId;
+        var hasHeader = context.HttpContext.Request.Headers.TryGetValue(HeaderName, out var header);
+        if (!Guid.TryParse(hasHeader ? header.ToString() : bodyKey, out var id) || id == Guid.Empty)
         {
-            context.Result = new BadRequestObjectResult(new { message = "Отсутствует идентификатор попытки отправки." });
+            context.Result = new BadRequestObjectResult(new
+            {
+                message = "Не получен идентификатор попытки отправки. Обновите страницу и повторите отправку."
+            });
+            return;
+        }
+
+        if (bodyKey is not null && (!Guid.TryParse(bodyKey, out var bodyId) || bodyId != id))
+        {
+            context.Result = new BadRequestObjectResult(new
+            {
+                message = "Некорректный идентификатор попытки отправки. Обновите страницу и повторите отправку."
+            });
             return;
         }
 
@@ -42,7 +57,9 @@ internal sealed class EmailAttemptFilter(PelicanDataDbContext database) : IAsync
             Path = context.HttpContext.Request.Path.Value,
             Arguments = context.ActionArguments
                 .Where(argument => argument.Value is PaperReceiptSendRequest or EmailTestRequest)
-                .ToDictionary(argument => argument.Key, argument => argument.Value)
+                .ToDictionary(argument => argument.Key, argument => argument.Value is PaperReceiptSendRequest payload
+                    ? new { payload.Revision }
+                    : argument.Value)
         })));
 
         var cancellationToken = context.HttpContext.RequestAborted;
