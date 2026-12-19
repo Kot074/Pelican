@@ -1,0 +1,22 @@
+<dialog #dialog class="conference-controls conference-create" aria-labelledby="conference-create-title"
+        [attr.aria-busy]="pending()" (cancel)="cancel($event)">
+  <h2 id="conference-create-title">Добавить конференцию</h2>
+  <form class="conference-create__form" (ngSubmit)="save(dialog)">
+    <label>Название
+      <input name="conferenceName" [(ngModel)]="name" maxlength="255" required autofocus [disabled]="pending()">
+    </label>
+    <label>Дата проведения
+      <input name="eventDate" type="date" [(ngModel)]="eventDate" [disabled]="pending()">
+    </label>
+    <div class="conference-create__actions">
+      <button class="conference-controls__button conference-controls__button--primary conference-controls__button--pending"
+              type="submit" [attr.aria-busy]="pending()" [disabled]="pending() || !name().trim()">
+        Сохранить
+        @if (pending()) { <span class="conference-controls__spinner" aria-hidden="true"></span> }
+      </button>
+      <button class="conference-controls__button" type="button" [disabled]="pending()"
+              (click)="dialog.close()">Отмена</button>
+    </div>
+  </form>
+  <app-toast-container></app-toast-container>
+</dialog>

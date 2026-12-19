@@ -134,6 +134,9 @@ namespace Pelican.Proxy.PelicanData.Migrations
                     b.Property<bool>("Archived")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<DateOnly?>("EventDate")
+                        .HasColumnType("date");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(255)

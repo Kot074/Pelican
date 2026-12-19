@@ -261,6 +261,10 @@
   100% { transform: rotate(360deg); }
 }
 
+.banner-card__type--with-conference {
+  padding-inline-end: 5rem;
+}
+
 .card-actions {
   position: absolute;
   top: 10px;
@@ -270,7 +274,8 @@
   z-index: 10;
 }
 
-.btn-archive-icon {
+.btn-archive-icon,
+.banner-card__conference-button {
   background: white;
   border: 1px solid #ddd;
   border-radius: 6px;
@@ -281,7 +286,8 @@
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
-.btn-archive-icon:hover {
+.btn-archive-icon:hover,
+.banner-card__conference-button:hover {
   background-color: #4a90e2;
   border-color: #4a90e2;
   transform: scale(1.1);

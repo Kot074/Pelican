@@ -54,9 +54,16 @@
       @for(banner of filteredBanners(); track banner.id){
         <div class="banner-card" (click)="selectBanner(banner)" [class.expired]="isExpired(banner.endDate)" [class.side-left]="banner.side === 80" [class.side-right]="banner.side === 74" [style.borderLeftColor]="banner.side === 80 ? getBannerColor(banner.color) : ''" [style.borderRightColor]="banner.side === 74 ? getBannerColor(banner.color) : ''">
           <div class="card-actions">
+            @if (banner.side === 74 && canCreateConference()) {
+              <button type="button" class="banner-card__conference-button"
+                      title="Создать конференцию" aria-label="Создать конференцию" aria-haspopup="dialog"
+                      (click)="$event.stopPropagation(); conferenceCreator.open(banner.title, (banner.startDate || '').split('T')[0])">
+                <span aria-hidden="true">🎓</span>
+              </button>
+            }
             <button class="btn-archive-icon" (click)="openArchiveModal(banner, $event)" title="Архивировать">📦</button>
           </div>
-          <div class="card-type">
+          <div class="card-type" [class.banner-card__type--with-conference]="banner.side === 74 && canCreateConference()">
             <span class="type-label">{{banner.type}}</span>
           </div>
           <div class="card-header">
@@ -76,6 +83,7 @@
       }
     </div>
   }
+  <app-conference-create-dialog #conferenceCreator></app-conference-create-dialog>
   @if(isEditorOpen){
     <div class="editor">
       <app-banner-editor [bannerId]="selectedBannerId" (close)="closeEditor()"></app-banner-editor>

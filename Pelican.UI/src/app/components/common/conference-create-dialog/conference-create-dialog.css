@@ -1,0 +1,33 @@
+.conference-create {
+  box-sizing: border-box;
+  width: min(28rem, calc(100% - 2rem));
+  max-height: 90dvh;
+  padding: clamp(.75rem, 3vw, 1.5rem);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: white;
+  box-shadow: 0 10px 25px rgb(0 0 0 / .2);
+}
+
+.conference-create::backdrop {
+  background: rgb(0 0 0 / .6);
+  backdrop-filter: blur(4px);
+}
+
+.conference-create h2 {
+  margin: 0 0 .75rem;
+  padding-bottom: .5rem;
+  border-bottom: 1px solid #eee;
+  font-size: 1.5rem;
+}
+
+.conference-create__form {
+  display: grid;
+  gap: .75rem;
+}
+
+.conference-create__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+}

@@ -3,7 +3,7 @@ import {HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {Component, computed, inject, signal} from '@angular/core';
 import {toSignal} from '@angular/core/rxjs-interop';
 import {FormsModule} from '@angular/forms';
-import {ActivatedRoute, Router, RouterLink} from '@angular/router';
+import {ActivatedRoute, RouterLink} from '@angular/router';
 import {debounceTime, firstValueFrom, map, Subject} from 'rxjs';
 import {ConfirmService} from '../../services/confirm.service';
 import {LoginService} from '../../services/login.service';
@@ -12,6 +12,7 @@ import {ToastContainer} from '../common/toast/toast-container';
 import {CertificatePrint} from './certificate-print/certificate-print';
 import {PaperReceiptPreview} from './paper-receipt-preview/paper-receipt-preview';
 import {RefundEditor} from '../conference-refunds/refund-editor/refund-editor';
+import {ConferenceCreateDialog} from '../common/conference-create-dialog/conference-create-dialog';
 
 interface Conference { id: string; name: string; archived: boolean; }
 interface Client {
@@ -48,14 +49,13 @@ interface Draft extends Omit<Details, 'costs'> {
 
 @Component({
   selector: 'app-conferences',
-  imports: [FormsModule, RouterLink, ToastContainer, PaperReceiptPreview, CertificatePrint, RefundEditor],
+  imports: [FormsModule, RouterLink, ToastContainer, PaperReceiptPreview, CertificatePrint, RefundEditor, ConferenceCreateDialog],
   providers: [DatePipe],
   templateUrl: './conferences.html',
   styleUrls: ['./conferences.css', './conference-dialog-actions.css', './conference-list.css'],
 })
 export class Conferences {
   private readonly route = inject(ActivatedRoute);
-  private readonly router = inject(Router);
   protected readonly conferenceId = this.route.snapshot.paramMap.get('conferenceId');
   private readonly http = inject(HttpClient);
   private readonly datePipe = inject(DatePipe);
@@ -235,28 +235,22 @@ export class Conferences {
     void this.show(archived);
   }
 
-  protected openConferenceForm(dialog: HTMLDialogElement, item?: Conference): void {
-    this.editingConference = item ?? null;
-    this.conferenceName = item?.name ?? '';
+  protected openConferenceForm(dialog: HTMLDialogElement, item: Conference): void {
+    this.editingConference = item;
+    this.conferenceName = item.name;
     dialog.showModal();
   }
 
   protected saveConference(dialog: HTMLDialogElement): Promise<void> {
     const name = this.conferenceName.trim();
-    if (!name) return Promise.resolve();
     const editing = this.editingConference;
+    if (!name || !editing) return Promise.resolve();
     return this.run(async () => {
-      if (editing) {
-        await firstValueFrom(this.http.put(`${this.endpoint}/${editing.id}`, {name}));
-        this.conferences.update(items => items.map(item => item.id === editing.id ? {...item, name} : item)
-          .sort((left, right) => this.textOrder.compare(left.name, right.name)));
-        dialog.close();
-        this.toast.success('Название конференции обновлено');
-        return;
-      }
-      const item = await firstValueFrom(this.http.post<Conference>(this.endpoint, {name}));
+      await firstValueFrom(this.http.put(`${this.endpoint}/${editing.id}`, {name}));
+      this.conferences.update(items => items.map(item => item.id === editing.id ? {...item, name} : item)
+        .sort((left, right) => this.textOrder.compare(left.name, right.name)));
       dialog.close();
-      await this.router.navigate(['/conferences', item.id]);
+      this.toast.success('Название конференции обновлено');
     });
   }
 

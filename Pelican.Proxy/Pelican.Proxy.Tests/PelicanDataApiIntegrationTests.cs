@@ -88,6 +88,33 @@ public sealed class PelicanDataApiIntegrationTests
     }
 
     [Fact]
+    public async Task Conference_api_round_trips_event_date()
+    {
+        await using var host = await CreateHostAsync();
+        var admin = await AddUserAsync(host, "Admin");
+        var eventDate = new DateOnly(2027, 5, 1);
+        using var create = new HttpRequestMessage(HttpMethod.Post, "/api/pelican-data/conferences")
+        {
+            Content = JsonContent.Create(new ConferenceCreate("Конференция", eventDate))
+        };
+        create.Headers.Authorization = Bearer(CreateToken(admin.Id, "Admin"));
+
+        using var created = await host.Client.SendAsync(create);
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+        var conference = await created.Content.ReadFromJsonAsync<ConferenceEntity>();
+        Assert.NotNull(conference);
+        Assert.Equal(eventDate, conference.EventDate);
+
+        using var get = new HttpRequestMessage(HttpMethod.Get, $"/api/pelican-data/conferences/{conference.Id}");
+        get.Headers.Authorization = create.Headers.Authorization;
+        using var fetched = await host.Client.SendAsync(get);
+        Assert.Equal(HttpStatusCode.OK, fetched.StatusCode);
+        var savedConference = await fetched.Content.ReadFromJsonAsync<ConferenceEntity>();
+        Assert.NotNull(savedConference);
+        Assert.Equal(eventDate, savedConference.EventDate);
+    }
+
+    [Fact]
     public async Task User_api_round_trips_cyrillic_names_without_changes()
     {
         await using var host = await CreateHostAsync();

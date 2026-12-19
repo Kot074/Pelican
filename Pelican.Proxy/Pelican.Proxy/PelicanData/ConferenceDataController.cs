@@ -31,11 +31,11 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
     }
 
     [HttpPost]
-    public async Task<IActionResult> Create(ConferenceName input, CancellationToken ct)
+    public async Task<IActionResult> Create(ConferenceCreate input, CancellationToken ct)
     {
         if (!CanWrite) return StatusCode(403);
         if (string.IsNullOrWhiteSpace(input.Name)) return BadRequest();
-        var item = ConferenceRules.Create(input.Name);
+        var item = ConferenceRules.Create(input.Name, input.EventDate);
         database.Add(item);
         await database.SaveChangesAsync(ct);
         return StatusCode(201, item);
@@ -298,6 +298,7 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
 }
 
 public sealed record ConferenceName([Required, StringLength(255)] string Name);
+public sealed record ConferenceCreate([Required, StringLength(255)] string Name, DateOnly? EventDate);
 public sealed record ConferenceStatus(bool Archived);
 public sealed record PaperPayment(DateTime? PaidAt, bool NotificationQueued = false);
 public sealed record PaperInput(
@@ -352,8 +353,8 @@ public static class ConferenceRules
         return consumers.Where(predicate);
     }
 
-    public static ConferenceEntity Create(string name) =>
-        new() { Id = Guid.NewGuid(), Name = name.Trim() };
+    public static ConferenceEntity Create(string name, DateOnly? eventDate = null) =>
+        new() { Id = Guid.NewGuid(), Name = name.Trim(), EventDate = eventDate };
 
     public static bool CanEditPapers(ConferenceEntity conference) => !conference.Archived;
 

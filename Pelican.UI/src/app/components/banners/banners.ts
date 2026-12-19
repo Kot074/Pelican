@@ -6,9 +6,11 @@ import { FormsModule } from '@angular/forms';
 import { BannerEditor } from './banner-editor/banner-editor';
 import { ArchiveModal } from './archive-modal/archive-modal';
 import { catchError } from 'rxjs';
+import { LoginService } from '../../services/login.service';
+import { ConferenceCreateDialog } from '../common/conference-create-dialog/conference-create-dialog';
 
 @Component({
-  imports: [CommonModule, FormsModule, BannerEditor, ArchiveModal],
+  imports: [CommonModule, FormsModule, BannerEditor, ArchiveModal, ConferenceCreateDialog],
   selector: 'app-banners',
   styleUrl: './banners.css',
   templateUrl: './banners.html',
@@ -29,6 +31,8 @@ export class Banners implements OnInit {
     this.showExpiredOnly(),
   ].filter(Boolean).length);
   protected isChecking = signal(true);
+  private readonly user = inject(LoginService).whoAmI();
+  protected readonly canCreateConference = computed(() => this.user()?.role === 'Admin');
 
   // API color values
   protected readonly apiColors = ['red', 'green', 'violet', 'blue', 'base', 'aqua'];

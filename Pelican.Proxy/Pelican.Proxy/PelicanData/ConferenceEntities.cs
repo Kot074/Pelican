@@ -5,6 +5,7 @@ public sealed class ConferenceEntity
     public Guid Id { get; set; }
     public string Name { get; set; } = "";
     public bool Archived { get; set; }
+    public DateOnly? EventDate { get; set; }
 }
 
 public sealed class ConferencePaper

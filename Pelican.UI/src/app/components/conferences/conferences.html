@@ -24,7 +24,7 @@
              aria-label="Поиск конференций" ngModel (ngModelChange)="conferenceSearchInput.next($event)">
       @if (canWrite()) {
         <button class="conferences__button conferences__button--primary" type="button" aria-haspopup="dialog"
-                [disabled]="busy()" (click)="openConferenceForm(conferenceEditor)">Добавить</button>
+                [disabled]="busy()" (click)="conferenceCreator.open()">Добавить</button>
       }
     </div>
     <ul class="conferences__cards" [attr.aria-busy]="busy()">
@@ -62,9 +62,10 @@
         }
       }
     </ul>
+    <app-conference-create-dialog #conferenceCreator></app-conference-create-dialog>
     <dialog #conferenceEditor class="conferences__dialog conferences__list-dialog"
             aria-labelledby="conference-edit-title" [attr.aria-busy]="busy()" (cancel)="cancelPaper($event)">
-      <h2 id="conference-edit-title">{{ editingConference ? 'Переименовать конференцию' : 'Добавить конференцию' }}</h2>
+      <h2 id="conference-edit-title">Переименовать конференцию</h2>
       <form (ngSubmit)="saveConference(conferenceEditor)">
         <label>Название конференции
           <input name="conferenceName" [(ngModel)]="conferenceName" maxlength="255" required autofocus [disabled]="busy()">
