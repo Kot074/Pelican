@@ -347,43 +347,37 @@ describe('Conferences', () => {
     expect(dialog.querySelector('.conferences__paper-statuses')?.textContent?.trim()).toBe('Архив');
   });
 
-  it('shows partial refunds for the corresponding paper alongside its payment status', async () => {
+  it('keeps the payment status without a refund badge', async () => {
     const pricing = {pageCost: 0, total: 0};
     const paidPaper = {...papers[0], paidAt: '2026-11-24T00:00:00Z', hasPartialRefund: true,
       refundsExceedTotal: true, pricing,
       details: {...papers[0].details, costs: {}, coauthors: []}};
-    const otherPaper = {...papers[1], hasPartialRefund: false, pricing,
+    const otherPaper = {...papers[1], pricing,
       details: {...papers[1].details, costs: {}, coauthors: []}};
     const {fixture, host} = await openPapers([paidPaper, otherPaper]);
     const dialog = host.querySelector<HTMLDialogElement>('dialog.conferences__dialog')!;
     dialog.showModal = vi.fn();
-    const badge = () => dialog.querySelector('.conferences__partial-refund');
+    const statuses = () => dialog.querySelector('.conferences__paper-statuses');
 
     buttonIn(host, otherPaper.details.title).click();
     fixture.detectChanges();
-    expect(badge()).toBeNull();
+    expect(statuses()).toBeNull();
 
     fixture.debugElement.query(By.directive(RefundEditor)).componentInstance.saved.emit();
     fixture.detectChanges();
-    expect(badge()?.textContent).toBe('Применен возврат');
-    expect(badge()?.classList.contains('conferences__partial-refund--over-total')).toBe(false);
-    expect(badge()?.getAttribute('title')).toBeNull();
+    expect(statuses()).toBeNull();
 
     buttonIn(host, paidPaper.details.title).click();
     fixture.detectChanges();
-    expect(badge()?.textContent).toBe('Применен возврат');
-    expect(badge()?.classList.contains('conferences__partial-refund--over-total')).toBe(true);
-    expect(badge()?.getAttribute('title')).toBe('Сумма возвратов превышает стоимость участия в конференции.');
-    expect(dialog.querySelector('.conferences__paper-archived')).toBeNull();
-    expect(dialog.querySelector('.conferences__paid')?.textContent).toBe('Оплачено');
+    expect(statuses()?.textContent?.trim()).toBe('Оплачено');
 
     buttonIn(host, otherPaper.details.title).click();
     fixture.detectChanges();
-    expect(badge()?.textContent).toBe('Применен возврат');
+    expect(statuses()).toBeNull();
   });
 
   it('shows payment progress inside the button and only clears payment after confirmation', async () => {
-    const paper = {...papers[0], paidAt: null, hasPartialRefund: true, pricing: {pageCost: 0, total: 0},
+    const paper = {...papers[0], paidAt: null, pricing: {pageCost: 0, total: 0},
       details: {...papers[0].details, costs: {}, coauthors: [], pages: 2}};
     const {fixture, host} = await openPapers([paper]);
     const dialog = host.querySelector<HTMLDialogElement>('dialog.conferences__dialog')!;
@@ -431,7 +425,6 @@ describe('Conferences', () => {
     await fixture.whenStable();
     fixture.detectChanges();
     expect(heading.querySelector('.conferences__paid')).not.toBeNull();
-    expect(heading.textContent).toContain('Применен возврат');
 
     refund.click();
     confirm.onConfirm();
@@ -444,7 +437,6 @@ describe('Conferences', () => {
     fixture.detectChanges();
 
     expect(heading.querySelector('.conferences__paid')).toBeNull();
-    expect(heading.textContent).not.toContain('Применен возврат');
     expect(buttonIn(actions, 'Оплачено')).toBeTruthy();
     expect(paidActions.map(button => button.disabled)).toEqual([true, true, true]);
   });

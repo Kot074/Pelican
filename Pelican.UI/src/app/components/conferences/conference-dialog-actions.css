@@ -107,8 +107,7 @@
 }
 
 .conferences__paper-archived,
-.conferences__paid,
-.conferences__partial-refund {
+.conferences__paid {
   display: inline-flex;
   align-items: center;
   padding: .3rem .65rem;
@@ -125,16 +124,6 @@
 .conferences__paid {
   background: #dcfce7;
   color: #166534;
-}
-
-.conferences__partial-refund {
-  background: #ffedd5;
-  color: #9a3412;
-}
-
-.conferences__partial-refund--over-total {
-  background: #fee2e2;
-  color: #991b1b;
 }
 
 .conferences__picker-close {
