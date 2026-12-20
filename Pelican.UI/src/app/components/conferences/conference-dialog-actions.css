@@ -203,9 +203,21 @@
   margin-top: .25rem;
 }
 
+.conferences__client-search :is(input, button),
+.conferences__picker-footer :is(select, button) {
+  box-sizing: border-box;
+  min-block-size: 2.5rem;
+  padding-block: .375rem;
+}
+
+.conferences__client-picker .conferences__picker-close,
 .conferences__button.conferences__client-edit {
   display: inline-grid;
   place-items: center;
-  min-height: 1.375rem;
-  padding: .125rem .375rem;
+  box-sizing: border-box;
+  flex: none;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  padding: 0;
+  line-height: 1;
 }

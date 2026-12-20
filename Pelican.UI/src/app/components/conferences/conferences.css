@@ -367,9 +367,6 @@
   .conferences__picker-pagination, .conferences__picker-page-size { grid-column: 1; }
 }
 
-.conferences__client-search :is(input, button),
-.conferences__picker-footer :is(select, button) { padding-block: .25rem; }
-
 @media (max-width: 700px) {
   .conferences__client-picker { --picker-chrome: 15rem; }
 }
