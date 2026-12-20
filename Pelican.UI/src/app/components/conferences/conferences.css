@@ -316,10 +316,11 @@
 
 .conferences__author-name { margin: 0 0 .5rem; }
 .conferences__client-search {
-  flex-wrap: nowrap;
   margin-block: .375rem;
 }
 .conferences__client-search label, .conferences__paper-search input { flex: 1; }
+.conferences__client-search label { min-width: 10rem; }
+
 .conferences__row, .conferences__sort-button { cursor: pointer; }
 .conferences__row:hover, .conferences__row:focus-within { background: #edf5ff; }
 
@@ -370,7 +371,7 @@
 .conferences__picker-footer :is(select, button) { padding-block: .25rem; }
 
 @media (max-width: 700px) {
-  .conferences__client-picker { --picker-chrome: 13rem; }
+  .conferences__client-picker { --picker-chrome: 15rem; }
 }
 
 .conferences__row--selected { background: #e1efff; }

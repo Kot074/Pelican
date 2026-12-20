@@ -702,6 +702,118 @@ describe('Conferences', () => {
     expect(otherCost.value).toBe('0');
   });
 
+  const clientEndpoint = '/consumersApi/consumers';
+  const client = {
+    id: 'existing-client', firstName: 'Иван', lastName: 'Петров', email: 'ivan@example.test',
+    phones: ['12345'], primaryPhoneIndex: 0,
+  };
+
+  function typeValue(parent: ParentNode, name: string, value: string): HTMLInputElement {
+    const input = parent.querySelector<HTMLInputElement>('input[name="' + name + '"]')!;
+    input.value = value;
+    input.dispatchEvent(new Event('input', {bubbles: true}));
+    return input;
+  }
+
+  function mockDialog(dialog: HTMLDialogElement): void {
+    dialog.showModal = vi.fn(() => { dialog.open = true; });
+    dialog.close = vi.fn(() => { dialog.open = false; });
+  }
+
+  function clientPage(items: typeof client[], search = ''): void {
+    http.expectOne(request => request.url === clientEndpoint + '/page' &&
+      request.params.get('search') === search).flush({items, page: 1, pageCount: 1});
+  }
+
+  it.each(['Выбрать автора', 'Добавить соавтора'])('creates a participant from %s', async label => {
+    const {fixture, dialog} = await openEditor();
+    const picker = dialog.querySelector<HTMLDialogElement>('.conferences__client-picker')!;
+    const editor = dialog.querySelector<HTMLDialogElement>('.consumers__dialog')!;
+    mockDialog(picker);
+    mockDialog(editor);
+    const title = typeValue(dialog, 'title', 'Мой доклад');
+    buttonIn(dialog, label).click();
+    clientPage([]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    buttonIn(picker, 'Добавить клиента').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(editor.open).toBe(true);
+    expect(editor.querySelector('h2')?.textContent).toBe('Новый клиент');
+    for (const [name, value] of Object.entries({
+      firstName: client.firstName, lastName: client.lastName, email: client.email, phone0: client.phones[0],
+    })) {
+      typeValue(editor, name, value);
+    }
+    editor.querySelector('form')!.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+    const request = http.expectOne({method: 'POST', url: clientEndpoint});
+    expect(request.request.body).toMatchObject({email: client.email, phones: client.phones});
+    request.flush(client);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(editor.open).toBe(false);
+    expect(picker.open).toBe(false);
+    expect(dialog.open).toBe(true);
+    expect(title.value).toBe('Мой доклад');
+    const participant = label === 'Выбрать автора' ? '.conferences__author-name' : '.conferences__item-row span';
+    expect(dialog.querySelector(participant)?.textContent).toBe('Петров Иван');
+  });
+
+  it('edits a selected client without replacing a participant or clearing the search', async () => {
+    const {fixture, dialog} = await openEditor();
+    const picker = dialog.querySelector<HTMLDialogElement>('.conferences__client-picker')!;
+    const editor = dialog.querySelector<HTMLDialogElement>('.consumers__dialog')!;
+    mockDialog(picker);
+    mockDialog(editor);
+    buttonIn(dialog, 'Выбрать автора').click();
+    clientPage([client]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    buttonIn(picker, 'Выбрать Петров Иван').click();
+
+    buttonIn(dialog, 'Добавить соавтора').click();
+    clientPage([client]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const query = typeValue(picker, 'query', 'Иван');
+    buttonIn(picker, 'Найти').click();
+    clientPage([client], 'Иван');
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(buttonIn(picker, 'Выбрать Петров Иван').disabled).toBe(true);
+
+    buttonIn(picker, 'Редактировать клиента Петров Иван').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(editor.querySelector<HTMLInputElement>('input[name="email"]')?.value).toBe(client.email);
+    buttonIn(editor, 'Закрыть редактор').click();
+    expect(editor.open).toBe(false);
+    expect(picker.open).toBe(true);
+    expect(query.value).toBe('Иван');
+
+    buttonIn(picker, 'Редактировать клиента Петров Иван').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    typeValue(editor, 'lastName', 'Сидоров');
+    editor.querySelector('form')!.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+    const request = http.expectOne({method: 'PUT', url: clientEndpoint + '/' + client.id});
+    expect(request.request.body.lastName).toBe('Сидоров');
+    const updated = {...client, lastName: 'Сидоров'};
+    request.flush(updated);
+    clientPage([updated], 'Иван');
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(picker.open).toBe(true);
+    expect(query.value).toBe('Иван');
+    expect(buttonIn(picker, 'Выбрать Сидоров Иван').disabled).toBe(true);
+    expect(dialog.querySelector('.conferences__author-name')?.textContent).toBe('Сидоров Иван');
+    expect(dialog.querySelector('.conferences__item-row')).toBeNull();
+  });
+
   it('shows lookup errors as a toast inside the open picker', async () => {
     const {fixture, dialog} = await openEditor();
     const picker = dialog.querySelector<HTMLDialogElement>('dialog')!;

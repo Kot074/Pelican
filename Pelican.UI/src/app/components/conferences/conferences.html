@@ -304,13 +304,15 @@
         <form class="conferences__actions conferences__client-search" (ngSubmit)="search()">
           <label>Поиск клиента <input autofocus name="query" [(ngModel)]="query"></label>
           <button class="conferences__button" [disabled]="busy()">Найти</button>
+          <button class="conferences__button conferences__button--primary" type="button" [disabled]="busy()"
+                  (click)="consumerEditor.open()">Добавить клиента</button>
         </form>
         @if (busy()) { <span class="conferences__spinner" role="status" aria-label="Поиск клиентов"></span> }
         </header>
         <div class="conferences__table">
           <table aria-labelledby="conference-client-title" [attr.aria-busy]="busy()">
             <thead>
-              <tr><th scope="col">ФИО</th><th scope="col">Номер телефона</th><th scope="col">Город</th><th scope="col">Индекс</th></tr>
+              <tr><th scope="col">ФИО</th><th scope="col">Номер телефона</th><th scope="col">Город</th><th scope="col">Индекс</th><th scope="col" aria-label="Действия"></th></tr>
             </thead>
             <tbody>
               @for (client of matches(); track client.id) {
@@ -323,12 +325,22 @@
                             [attr.aria-label]="'Выбрать ' + fullName(client)">{{ fullName(client) }}</button>
                     @if (selectedRole) { <span class="conferences__client-role">{{ selectedRole }}</span> }
                   </td>
-                  <td>{{ client.phones[client.primaryPhoneIndex] || '—' }}</td>
+                  <td>{{ client.phones[client.primaryPhoneIndex ?? 0] || '—' }}</td>
                   <td>{{ client.city || '—' }}</td>
                   <td>{{ client.postalCode || '—' }}</td>
+                  <td>
+                    <button class="conferences__button conferences__client-edit" type="button" [disabled]="busy()"
+                            [attr.aria-label]="'Редактировать клиента ' + fullName(client)" title="Редактировать клиента"
+                            (click)="$event.stopPropagation(); consumerEditor.open(client)">
+                      <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                           stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="m4 16 11-11 4 4L8 20H4zM13 7l4 4" />
+                      </svg>
+                    </button>
+                  </td>
                 </tr>
               } @empty {
-                @if (!busy() && !operationFailed()) { <tr><td colspan="4">Клиенты не найдены</td></tr> }
+                @if (!busy() && !operationFailed()) { <tr><td colspan="5">Клиенты не найдены</td></tr> }
               }
             </tbody>
           </table>
@@ -349,6 +361,8 @@
         </footer>
         <app-toast-container></app-toast-container>
       </dialog>
+      <app-consumer-editor #consumerEditor
+                           (saved)="clientSaved(clientPicker, $event.client, $event.created, form)" />
       <app-toast-container></app-toast-container>
     }
   </dialog>

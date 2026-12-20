@@ -12,14 +12,11 @@ import {ToastContainer} from '../common/toast/toast-container';
 import {CertificatePrint} from './certificate-print/certificate-print';
 import {PaperReceiptPreview} from './paper-receipt-preview/paper-receipt-preview';
 import {RefundEditor} from '../conference-refunds/refund-editor/refund-editor';
+import {Consumer, ConsumerEditor} from '../common/consumer-editor/consumer-editor';
 import {ConferenceCreateDialog} from '../common/conference-create-dialog/conference-create-dialog';
 
 interface Conference { id: string; name: string; archived: boolean; eventDate: string | null; }
-interface Client {
-  id: string; firstName: string; lastName: string; patronymic?: string;
-  phones: string[]; primaryPhoneIndex: number;
-  city?: string | null; postalCode?: string | null;
-}
+type Client = Consumer & {id: string};
 interface Details {
   title: string; section: string | null; pages: number; phone: string;
   coauthors: string[]; costs: Record<string, number>; noPrintedCopy: boolean;
@@ -45,7 +42,7 @@ interface Draft extends Omit<Details, 'costs'> {
 
 @Component({
   selector: 'app-conferences',
-  imports: [FormsModule, RouterLink, ToastContainer, PaperReceiptPreview, CertificatePrint, RefundEditor, ConferenceCreateDialog],
+  imports: [FormsModule, RouterLink, ToastContainer, PaperReceiptPreview, CertificatePrint, RefundEditor, ConferenceCreateDialog, ConsumerEditor],
   providers: [DatePipe],
   templateUrl: './conferences.html',
   styleUrls: ['./conferences.css', './conference-dialog-actions.css', './conference-list.css'],
@@ -406,13 +403,27 @@ export class Conferences {
       if (draft.authorId === client.id) { dialog.close(); return; }
       draft.authorId = client.id;
       draft.authorName = this.fullName(client);
-      draft.phone = client.phones[client.primaryPhoneIndex] ?? '';
+      draft.phone = client.phones[client.primaryPhoneIndex ?? 0] ?? '';
       draft.coauthors = draft.coauthors.filter(id => id !== client.id);
     } else if (draft.authorId !== client.id && !draft.coauthors.includes(client.id)) {
       draft.coauthors.push(client.id);
       this.names.update(names => ({...names, [client.id]: this.fullName(client)}));
     }
     dialog.close();
+  }
+
+  protected clientSaved(dialog: HTMLDialogElement, client: Client, created: boolean, draft: Draft): void {
+    if (created) {
+      this.choose(dialog, client, draft);
+      return;
+    }
+
+    const name = this.fullName(client);
+    if (draft.authorId === client.id) draft.authorName = name;
+    if (draft.coauthors.includes(client.id)) {
+      this.names.update(names => ({...names, [client.id]: name}));
+    }
+    void this.search(this.page());
   }
 
   protected fullName(client: Client): string {
