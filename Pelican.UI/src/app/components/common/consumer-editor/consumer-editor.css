@@ -150,8 +150,6 @@
 
 .consumers__add-phone {
   justify-self: start;
-  min-width: 36px;
-  padding: 8px 12px;
   border: 1px solid #28a745;
   border-radius: 6px;
   background: #28a745;
@@ -208,7 +206,6 @@
   background: none;
   border: 0;
   border-radius: 6px;
-  padding: 4px 8px;
   font-size: 1.3rem;
   cursor: pointer;
   transition: color .2s, transform .2s;
@@ -324,12 +321,16 @@
   }
 }
 
-.consumers__editor-action--save,
-.consumers__editor-action--delete {
+.consumers__editor-action,
+.consumers__phone > button {
   display: inline-grid;
   place-items: center;
+  box-sizing: border-box;
+  flex: none;
   inline-size: 2.5rem;
-  block-size: 2rem;
+  block-size: 2.5rem;
+  padding: 0;
+  line-height: 1;
 }
 
 .consumers__action-spinner {
