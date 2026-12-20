@@ -203,6 +203,11 @@
   margin-top: .25rem;
 }
 
+.conferences__client-picker table {
+  border-collapse: separate;
+  border-spacing: 0 5px;
+}
+
 .conferences__client-search :is(input, button),
 .conferences__picker-footer :is(select, button) {
   box-sizing: border-box;
@@ -220,4 +225,15 @@
   block-size: 2.5rem;
   padding: 0;
   line-height: 1;
+}
+
+@media (min-width: 701px) {
+  .conferences__client-picker :is(.conferences__client-search label, .conferences__picker-page-size) {
+    display: flex;
+    align-items: center;
+  }
+
+  .conferences__client-search input {
+    flex: 1;
+  }
 }

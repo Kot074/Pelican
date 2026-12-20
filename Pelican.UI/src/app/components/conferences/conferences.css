@@ -250,7 +250,7 @@
   --picker-chrome: 12rem;
   --picker-row-height: clamp(1.25rem, calc((100dvh - 1rem - var(--picker-chrome)) / 11), 2.5rem);
   width: min(68rem, calc(100% - 2rem));
-  height: min(calc(var(--picker-chrome) + (var(--picker-rows, 10) + 1) * var(--picker-row-height)), calc(100dvh - 1rem));
+  height: max-content;
   box-sizing: border-box;
 }
 
@@ -368,7 +368,10 @@
 }
 
 @media (max-width: 700px) {
-  .conferences__client-picker { --picker-chrome: 15rem; }
+  .conferences__client-picker {
+    --picker-chrome: 15rem;
+    height: calc(var(--picker-chrome) + (var(--picker-rows, 10) + 1) * var(--picker-row-height));
+  }
 }
 
 .conferences__row--selected { background: #e1efff; }
