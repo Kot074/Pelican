@@ -3,6 +3,10 @@
         (cancel)="(busy() || sending()) && $event.preventDefault()">
   <h2 id="paper-receipt-title">Прием доклада</h2>
   @if (busy()) { <span class="paper-receipt__spinner" role="status" aria-label="Формирование предпросмотра"></span> }
+  @if (loadError(); as message) { <p role="alert">{{ message }}</p> }
+  @if (plainPreview()) {
+    <p role="status">Доступен только текст. Чтобы отправить уведомление, повторите загрузку полного предпросмотра.</p>
+  }
   <div class="paper-receipt__tabs" role="tablist" aria-label="Предпросмотр уведомления"
        [hidden]="!ready()" (keydown)="navigateTabs($event, letterTab, documentTab)">
     <button #letterTab type="button" id="paper-receipt-tab-letter" role="tab" aria-controls="paper-receipt-panel-letter"
@@ -14,13 +18,18 @@
   </div>
   <div id="paper-receipt-panel-letter" class="paper-receipt__panel" role="tabpanel" aria-labelledby="paper-receipt-tab-letter"
        tabindex="0" [hidden]="!ready() || activeTab() !== 'letter'">
-    <div #letter class="paper-receipt__document"></div>
+    <div #letter class="paper-receipt__document" [hidden]="!!plainPreview()"></div>
+    @if (plainPreview(); as preview) { <div class="paper-receipt__plain">{{ preview.letter }}</div> }
   </div>
   <div id="paper-receipt-panel-document" class="paper-receipt__panel" role="tabpanel" aria-labelledby="paper-receipt-tab-document"
        tabindex="0" [hidden]="!ready() || activeTab() !== 'document'">
-    <div #document class="paper-receipt__document"></div>
+    <div #document class="paper-receipt__document" [hidden]="!!plainPreview()"></div>
+    @if (plainPreview(); as preview) { <div class="paper-receipt__plain">{{ preview.document }}</div> }
   </div>
   <form method="dialog">
+    @if (!busy() && (loadError() || plainPreview())) {
+      <button class="paper-receipt__close" type="button" (click)="load()">Повторить загрузку</button>
+    }
     <button class="paper-receipt__close" type="submit" [disabled]="busy() || sending()">Закрыть</button>
     @if (canSend()) {
       <button class="paper-receipt__send" type="button" [disabled]="!pendingReceipt() || sending() || sent()"

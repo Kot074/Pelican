@@ -315,9 +315,10 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         return new PreparedReceipt(source.Paper.AuthorId, renderedLetter, renderedDocument, revision);
     }
 
-    private Task<PaperReceiptTemplate> LoadTemplate(CancellationToken cancellationToken) =>
-        database.Set<PaperReceiptTemplate>().AsNoTracking()
-            .SingleAsync(template => template.Id == PaperReceiptTemplate.SharedId, cancellationToken);
+    private async Task<PaperReceiptTemplate> LoadTemplate(CancellationToken cancellationToken) =>
+        await database.Set<PaperReceiptTemplate>().AsNoTracking()
+            .SingleOrDefaultAsync(template => template.Id == PaperReceiptTemplate.SharedId, cancellationToken)
+        ?? throw new PelicanDataConflictException("Общий шаблон уведомления отсутствует.");
 
     private static JsonElement ParseOperations(string operations) => PaperReceiptContent.ReadTemplate(operations);
 

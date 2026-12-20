@@ -637,6 +637,14 @@ public sealed class PaperReceiptTemplateTests
         using var certificateStream = new MemoryStream(file.FileContents);
         using var certificatePdf = PdfSharp.Pdf.IO.PdfReader.Open(certificateStream);
         Assert.Equal(1, certificatePdf.PageCount);
+
+        var template = await database.Set<PaperReceiptTemplate>().FindAsync(PaperReceiptTemplate.SharedId);
+        database.Remove(template!);
+        await database.SaveChangesAsync();
+        var error = await Assert.ThrowsAsync<PelicanDataConflictException>(
+            () => viewer.Generate(conference.Id, paper.Id, ct));
+        Assert.Equal("Общий шаблон уведомления отсутствует.", error.Message);
+        Assert.IsType<NotFoundResult>(await viewer.Generate(Guid.NewGuid(), paper.Id, ct));
     }
 
     [Fact]

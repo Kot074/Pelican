@@ -2,7 +2,7 @@ import {emailAttemptError, emailAttemptKey, forgetEmailAttempt, hasDefinitiveEma
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {Component, DestroyRef, ElementRef, inject, input, output, signal, viewChild} from '@angular/core';
 import Quill, {type Op} from 'quill';
-import {firstValueFrom} from 'rxjs';
+import {firstValueFrom, retry, throwError, timeout, TimeoutError, timer} from 'rxjs';
 import {ToastService} from '../../../services/toast.service';
 import {
   paperPdfMargins, paperReceiptDocumentFormats, paperReceiptFormats, setPaperReceiptContents, setPaperReceiptPdfWidth, type PaperReceiptDocument,
@@ -30,6 +30,9 @@ export class PaperReceiptPreview {
   private documentViewer?: Quill;
   private documentPagination?: ReturnType<typeof observePaperReceiptPagination>;
   protected readonly pendingReceipt = signal<{url: string; revision: string} | null>(null);
+  private previewUrl = '';
+  protected readonly loadError = signal('');
+  protected readonly plainPreview = signal<{letter: string; document: string} | null>(null);
   protected readonly activeTab = signal<ReceiptTab>('letter');
   readonly canSend = input(false);
   readonly receiptSent = output<void>();
@@ -41,15 +44,56 @@ export class PaperReceiptPreview {
   async open(conferenceId: string, paperId: string): Promise<void> {
     if (this.busy() || this.sending()) return;
 
+    this.previewUrl = `/conferencesApi/conferences/${conferenceId}/papers/${paperId}/receipt`;
+    const dialog = this.dialog().nativeElement;
+    if (!dialog.open) dialog.showModal();
+    await this.load();
+  }
+
+  protected async load(): Promise<void> {
+    if (this.busy() || this.sending()) return;
+
+    const url = this.previewUrl;
     this.busy.set(true);
     this.ready.set(false);
     this.sent.set(false);
     this.pendingReceipt.set(null);
+    this.loadError.set('');
+    this.plainPreview.set(null);
     this.activeTab.set('letter');
-    const url = `/conferencesApi/conferences/${conferenceId}/papers/${paperId}/receipt`;
-    this.dialog().nativeElement.showModal();
+
     try {
-      const {operations, documentOperations = [], revision} = await firstValueFrom(this.http.get<PaperReceiptDocument>(url));
+      const result = await firstValueFrom(this.http.get<PaperReceiptDocument>(url).pipe(
+        timeout({first: 60_000}),
+        retry({count: 1, delay: (error: unknown) =>
+          this.isTransient(error) ? timer(750) : throwError(() => error)}),
+      ));
+      const {operations, documentOperations = [], revision} = result ?? {};
+      if (!Array.isArray(operations) || !Array.isArray(documentOperations) ||
+          [...operations, ...documentOperations].some(operation => !operation || typeof operation !== 'object')) {
+        this.loadError.set('Сервер вернул некорректные данные предпросмотра.');
+        return;
+      }
+
+      if (!this.renderPreview(operations, documentOperations)) return;
+      if (!this.hasContent(operations)) {
+        this.toast.error('Сопроводительное письмо пусто. Проверьте шаблон письма и поля доклада.');
+      } else if (!this.hasContent(documentOperations)) {
+        this.toast.error('Документ пуст. Проверьте шаблон документа и поля доклада.');
+      } else if (typeof revision === 'string' && revision) {
+        this.pendingReceipt.set({url, revision});
+      } else {
+        this.loadError.set('Сервер не подтвердил версию предпросмотра. Повторите загрузку перед отправкой.');
+      }
+    } catch (error) {
+      this.loadError.set(this.describeLoadError(error));
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  private renderPreview(operations: Op[], documentOperations: Op[]): boolean {
+    try {
       const letter = this.letterViewer ??= this.createViewer(this.letterHost().nativeElement, paperReceiptFormats);
       const document = this.documentViewer ??= this.createViewer(this.documentHost().nativeElement, paperReceiptDocumentFormats);
       if (!this.documentPagination) {
@@ -64,18 +108,43 @@ export class PaperReceiptPreview {
       document.container.scrollLeft = 0;
       this.ready.set(true);
       this.documentPagination.schedule();
-      if (!this.hasContent(operations)) {
-        this.toast.error('Сопроводительное письмо пусто. Проверьте шаблон письма и поля доклада.');
-      } else if (!this.hasContent(documentOperations)) {
-        this.toast.error('Документ пуст. Проверьте шаблон документа и поля доклада.');
-      } else if (revision) {
-        this.pendingReceipt.set({url, revision});
-      }
-    } catch (error) {
-      this.toast.error(error instanceof HttpErrorResponse && error.status === 404
-        ? 'Доклад больше недоступен.' : 'Не удалось загрузить предпросмотр.');
-    } finally {
-      this.busy.set(false);
+      return true;
+    } catch {
+      this.plainPreview.set({letter: this.plainText(operations), document: this.plainText(documentOperations)});
+      this.ready.set(true);
+      return false;
+    }
+  }
+
+  private plainText(operations: Op[]): string {
+    return operations.map(({insert}) => {
+      if (typeof insert === 'string') return insert;
+      if (!insert || typeof insert !== 'object') return '';
+      if ('image' in insert) return '[Изображение]';
+      return 'lineBreak' in insert || 'pageBreak' in insert ? '\n' : '';
+    }).join('');
+  }
+
+  private isTransient(error: unknown): boolean {
+    return error instanceof TimeoutError ||
+      error instanceof HttpErrorResponse && [0, 408, 502, 503, 504].includes(error.status);
+  }
+
+  private describeLoadError(error: unknown): string {
+    if (error instanceof TimeoutError) return 'Сервер не успел загрузить предпросмотр.';
+    if (!(error instanceof HttpErrorResponse)) return 'Не удалось загрузить предпросмотр.';
+    switch (error.status) {
+      case 0: return 'Связь с сервером прервалась при загрузке предпросмотра.';
+      case 401: return 'Не удалось подтвердить сеанс. Войдите в систему снова.';
+      case 403: return 'У вас нет доступа к предпросмотру.';
+      case 404: return 'Доклад больше недоступен.';
+      case 409: return 'Общий шаблон уведомления отсутствует. Обратитесь к администратору.';
+      case 408:
+      case 502:
+      case 503:
+      case 504: return 'Сервис предпросмотра временно недоступен.';
+      case 200: return 'Сервер вернул некорректный ответ предпросмотра.';
+      default: return 'Не удалось загрузить предпросмотр.';
     }
   }
 
@@ -107,7 +176,7 @@ export class PaperReceiptPreview {
   private hasContent(operations: Op[]): boolean {
     return operations.some(({insert}) => typeof insert === 'string'
       ? Boolean(insert.trim())
-      : Boolean(insert && 'image' in insert));
+      : Boolean(insert && typeof insert === 'object' && 'image' in insert));
   }
 
   protected async send(): Promise<void> {
