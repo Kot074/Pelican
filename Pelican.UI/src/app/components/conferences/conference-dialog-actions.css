@@ -227,6 +227,15 @@
   line-height: 1;
 }
 
+.conferences__client-actions {
+  vertical-align: middle;
+}
+
+.conferences__client-actions .conferences__client-edit {
+  display: grid;
+  margin-inline: auto;
+}
+
 @media (min-width: 701px) {
   .conferences__client-picker :is(.conferences__client-search label, .conferences__picker-page-size) {
     display: flex;

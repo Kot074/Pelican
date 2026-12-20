@@ -328,7 +328,7 @@
                   <td>{{ client.phones[client.primaryPhoneIndex ?? 0] || '—' }}</td>
                   <td>{{ client.city || '—' }}</td>
                   <td>{{ client.postalCode || '—' }}</td>
-                  <td>
+                  <td class="conferences__client-actions">
                     <button class="conferences__button conferences__client-edit" type="button" [disabled]="busy()"
                             [attr.aria-label]="'Редактировать клиента ' + fullName(client)" title="Редактировать клиента"
                             (click)="$event.stopPropagation(); consumerEditor.open(client)">
