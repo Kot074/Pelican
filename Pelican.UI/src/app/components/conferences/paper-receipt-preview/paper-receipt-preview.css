@@ -14,6 +14,7 @@ h2, .paper-receipt__tabs, form { flex: none; }
 h2 { margin-bottom: 1rem; font-size: 1.25rem; }
 .paper-receipt__panel { flex: 1; min-height: 0; }
 .paper-receipt__document { height: 100%; font-size: 12pt; }
+.paper-receipt__plain { height: 100%; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
 .paper-receipt__tabs:not([hidden]) {
   display: flex;
   flex-wrap: wrap;

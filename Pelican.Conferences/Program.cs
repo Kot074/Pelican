@@ -188,11 +188,14 @@ static async Task Forward(HttpContext context, IHttpClientFactory clients, strin
             request.Content.Headers.ContentType = mediaType;
     }
 
+    var logger = context.RequestServices.GetRequiredService<ILoggerFactory>().CreateLogger("ConferenceProxy");
     try
     {
         using var response = await clients.CreateClient(clientName).SendAsync(request, context.RequestAborted);
         if ((int)response.StatusCode >= 500)
         {
+            logger.LogWarning("Proxy returned {StatusCode} for {Method} on {Route}",
+                (int)response.StatusCode, context.Request.Method, (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText);
             context.Response.StatusCode = StatusCodes.Status502BadGateway;
             return;
         }
@@ -208,6 +211,8 @@ static async Task Forward(HttpContext context, IHttpClientFactory clients, strin
     catch (Exception error) when (!context.RequestAborted.IsCancellationRequested &&
         error is HttpRequestException or OperationCanceledException)
     {
+        logger.LogWarning("Proxy request failed with {ErrorType} for {Method} on {Route}",
+            error.GetType().Name, context.Request.Method, (context.GetEndpoint() as RouteEndpoint)?.RoutePattern.RawText);
         if (context.Response.HasStarted) throw;
         context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
     }
