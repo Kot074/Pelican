@@ -12,6 +12,32 @@ namespace Pelican.Proxy.Tests;
 
 public sealed class BannerMoveTests
 {
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task CreatingABannerPersistsItsInitialVisibility(bool isVisible)
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<ProxyDbContext>().UseSqlite(connection).Options;
+        await using var database = new ProxyDbContext(options);
+        await database.Database.EnsureCreatedAsync();
+        database.Add(new JosModule { Id = 74 });
+        await database.SaveChangesAsync();
+
+        using var logger = new LoggerConfiguration().CreateLogger();
+        var banners = new BannersService(database, logger);
+        var dto = new BannerCreateDto(74, "", "blue", "Конференция", "Название", new DateTime(2027, 5, 1), null);
+        var created = await banners.CreateBannerAsync(isVisible ? dto : dto with { IsVisible = false });
+
+        Assert.Equal(isVisible, created.IsVisible);
+        database.ChangeTracker.Clear();
+        var stored = Assert.Single(await banners.GetBannersAsync(74));
+        Assert.Equal(created.Id, stored.Id);
+        Assert.Equal(isVisible, stored.IsVisible);
+        Assert.Equal(isVisible, database.JosModules.Find(74)!.Content.Contains("<table", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task MovingABannerPreservesItsId()
     {

@@ -3,15 +3,13 @@
     <div class="header">
       <div class="banner-editor__heading">
         <h2>{{editingId() ? 'Редактирование афиши' : 'Создание афиши'}}</h2>
-        @if (editingId()) {
-          <button type="button" class="banner-editor__visibility" role="switch"
-                  [attr.aria-checked]="isVisible()"
-                  [disabled]="isSaving()"
-                  (click)="isVisible.set(!isVisible())">
-            <span class="banner-editor__visibility-track" aria-hidden="true"></span>
-            <span>Показать</span>
-          </button>
-        }
+        <button type="button" class="banner-editor__visibility" role="switch"
+                [attr.aria-checked]="isVisible()"
+                [disabled]="isSaving()"
+                (click)="isVisible.set(!isVisible())">
+          <span class="banner-editor__visibility-track" aria-hidden="true"></span>
+          <span>Показать</span>
+        </button>
       </div>
       <div class="header-actions">
         @if(editingId()){

@@ -71,6 +71,7 @@ export class BannerEditor implements OnInit {
       }
     } else {
       // Creating mode - reset to empty
+      this.isVisible.set(false);
       this.type = '';
       this.title = '';
       this.color = 'blue';
@@ -121,7 +122,8 @@ export class BannerEditor implements OnInit {
         type: this.type,
         title: this.title,
         startDate: this.toISO(this.startDate),
-        endDate: this.endDate ? this.toISO(this.endDate) : null
+        endDate: this.endDate ? this.toISO(this.endDate) : null,
+        isVisible: this.isVisible()
       };
       this.bannersService.create(dto).pipe(finalize(() => this.isSaving.set(false))).subscribe({
         next: () => {

@@ -69,6 +69,8 @@ This route map and the EventEditor operation descriptions are the current API co
 ### Banner visibility and schedule
 
 Banner reads include `isVisible` and `schedule`. Hidden banners are returned by the same list and lookup routes.
+Use `"isVisible": false` in `POST /api/banners` (`/eventEditorApi/banners` through the gateway) to create a banner hidden from the website. Omitting `isVisible` creates a visible banner.
+
 Use `PUT /api/banners/{id}` (`/eventEditorApi/banners/{id}` through the gateway) with either or both of these fields:
 
 - `"isVisible": false` hides the banner immediately. Use `true` to show it. This field preserves the pending schedule.

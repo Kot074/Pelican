@@ -139,7 +139,8 @@ public class BannersService : IBannersService
                 dto.Type, 
                 dto.Title, 
                 dateText,
-                dto.StartDate
+                dto.StartDate,
+                dto.IsVisible
             );
 
             module.Content = newContent;
@@ -156,7 +157,8 @@ public class BannersService : IBannersService
                 Type: dto.Type,
                 Title: dto.Title,
                 StartDate: dto.StartDate,
-                EndDate: dto.EndDate
+                EndDate: dto.EndDate,
+                IsVisible: dto.IsVisible
             );
         }
         catch (Exception ex)

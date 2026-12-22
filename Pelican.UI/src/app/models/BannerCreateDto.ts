@@ -6,4 +6,5 @@ export interface BannerCreateDto {
   title: string;
   startDate: string;
   endDate: string | null;
+  isVisible: boolean;
 }

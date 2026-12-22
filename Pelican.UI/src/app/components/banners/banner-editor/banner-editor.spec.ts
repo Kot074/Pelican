@@ -8,6 +8,34 @@ import { EventsService } from '../../../services/events.service';
 import { ToastService } from '../../../services/toast.service';
 import { BannerEditor } from './banner-editor';
 
+it.each([false, true])('creates a banner with the selected visibility (%s)', async isVisible => {
+  const create = vi.fn<BannersService['create']>(dto => of({ id: 'banner', ...dto }));
+  TestBed.configureTestingModule({
+    imports: [BannerEditor],
+    providers: [
+      { provide: COMPOSITION_BUFFER_MODE, useValue: true },
+      { provide: BannersService, useValue: { create } },
+      { provide: ToastService, useValue: { success: vi.fn() } },
+      { provide: ConfirmService, useValue: {} },
+      { provide: EventsService, useValue: {} },
+    ],
+  });
+  const fixture = TestBed.createComponent(BannerEditor);
+  fixture.componentRef.setInput('bannerId', null);
+  fixture.detectChanges();
+  await fixture.whenStable();
+
+  const host: HTMLElement = fixture.nativeElement;
+  const toggle = host.querySelector<HTMLButtonElement>('[role="switch"]')!;
+  expect(toggle.getAttribute('aria-checked')).toBe('false');
+  if (isVisible) {
+    toggle.click();
+  }
+  host.querySelector<HTMLButtonElement>('.btn-save-header')!.click();
+
+  expect(create).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ isVisible }));
+});
+
 it.each([false, true])('applies draft visibility only when the editor saves (%s)', async shouldSave => {
   const banner = {
     id: 'banner', side: 74, title: 'Афиша', type: 'Конференция', url: '', color: 'blue',

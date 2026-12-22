@@ -26,7 +26,8 @@ public record BannerCreateDto(
     string Type,
     string Title,
     DateTime StartDate,   // Дата начала (обязательно)
-    DateTime? EndDate     // Дата окончания (опционально, если null то одиночная дата)
+    DateTime? EndDate,    // Дата окончания (опционально, если null то одиночная дата)
+    bool IsVisible = true
 );
 
 /// <summary>
