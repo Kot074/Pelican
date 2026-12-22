@@ -7,6 +7,7 @@ import { ConfirmService } from '../../../services/confirm.service';
 import { EventsService } from '../../../services/events.service';
 import { BannerCreateDto } from '../../../models/BannerCreateDto';
 import { BannerUpdateDto } from '../../../models/BannerUpdateDto';
+import { finalize } from 'rxjs';
 
 @Component({
   imports: [CommonModule, FormsModule],
@@ -44,7 +45,8 @@ export class BannerEditor implements OnInit {
   protected side = 80;
   protected isUploading = signal(false);
   protected readonly isVisible = signal(true);
-  protected readonly changingVisibility = signal(false);
+  private originalVisibility = true;
+  protected readonly isSaving = signal(false);
 
   // Computed value to check if editing mode
   protected editingId = computed(() => this.bannerId() !== null && this.bannerId() !== '');
@@ -64,7 +66,8 @@ export class BannerEditor implements OnInit {
         this.originalEndDate = this.endDate;
         this.url = banner.url;
         this.side = banner.side;
-        this.isVisible.set(banner.isVisible !== false);
+        this.originalVisibility = banner.isVisible !== false;
+        this.isVisible.set(this.originalVisibility);
       }
     } else {
       // Creating mode - reset to empty
@@ -78,29 +81,15 @@ export class BannerEditor implements OnInit {
     }
   }
 
-  protected toggleVisibility(): void {
-    const id = this.bannerId();
-    if (!id || this.changingVisibility()) return;
-
-    this.changingVisibility.set(true);
-    this.bannersService.savePublication(id, { isVisible: !this.isVisible() }).subscribe({
-      next: updated => {
-        this.isVisible.set(updated.isVisible !== false);
-        this.changingVisibility.set(false);
-      },
-      error: () => {
-        this.toastService.error('Не удалось изменить видимость афиши. Повторите попытку.');
-        this.changingVisibility.set(false);
-      }
-    });
-  }
-
   protected save(): void {
+    if (this.isSaving()) return;
+
     const id = this.bannerId();
     if (!this.startDate && (!id || this.originalStartDate)) {
       this.toastService.error('Укажите дату начала афиши');
       return;
     }
+    this.isSaving.set(true);
     if (id) {
       // Update existing
       const dto: BannerUpdateDto = {
@@ -109,10 +98,11 @@ export class BannerEditor implements OnInit {
         title: this.title,
         type: this.type,
         color: this.color,
+        ...(this.isVisible() !== this.originalVisibility ? {isVisible: this.isVisible()} : {}),
         ...(this.startDate && this.startDate !== this.originalStartDate ? {startDate: this.toISO(this.startDate)} : {}),
         ...(this.endDate !== this.originalEndDate ? {endDate: this.endDate ? this.toISO(this.endDate) : null} : {}),
       };
-      this.bannersService.save(id, dto).subscribe({
+      this.bannersService.save(id, dto).pipe(finalize(() => this.isSaving.set(false))).subscribe({
         next: () => {
           this.toastService.success('Афиша обновлена');
           this.close.emit();
@@ -133,7 +123,7 @@ export class BannerEditor implements OnInit {
         startDate: this.toISO(this.startDate),
         endDate: this.endDate ? this.toISO(this.endDate) : null
       };
-      this.bannersService.create(dto).subscribe({
+      this.bannersService.create(dto).pipe(finalize(() => this.isSaving.set(false))).subscribe({
         next: () => {
           this.toastService.success('Афиша создана');
           this.close.emit();

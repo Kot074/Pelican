@@ -6,24 +6,25 @@
         @if (editingId()) {
           <button type="button" class="banner-editor__visibility" role="switch"
                   [attr.aria-checked]="isVisible()"
-                  [attr.aria-busy]="changingVisibility()"
-                  [disabled]="changingVisibility()"
-                  (click)="toggleVisibility()">
-            <span class="banner-editor__visibility-track" aria-hidden="true">
-              @if (changingVisibility()) {
-                <span class="banner-editor__visibility-spinner"></span>
-              }
-            </span>
+                  [disabled]="isSaving()"
+                  (click)="isVisible.set(!isVisible())">
+            <span class="banner-editor__visibility-track" aria-hidden="true"></span>
             <span>Показать</span>
           </button>
         }
       </div>
       <div class="header-actions">
         @if(editingId()){
-          <button type="button" class="btn-delete-header" [disabled]="changingVisibility()" (click)="delete()" title="Удалить">🗑</button>
+          <button type="button" class="btn-delete-header" [disabled]="isSaving()" (click)="delete()" title="Удалить">🗑</button>
         }
-        <button type="button" class="btn-save-header" [disabled]="changingVisibility()" (click)="save()" title="Сохранить">💾</button>
-        <button class="btn-close" (click)="closeEditor()" title="Закрыть">✕</button>
+        <button type="button" class="btn-save-header" [disabled]="isSaving()" [attr.aria-busy]="isSaving()"
+                (click)="save()" title="Сохранить" aria-label="Сохранить">
+          <span class="banner-editor__save-icon" aria-hidden="true">💾</span>
+          @if (isSaving()) {
+            <span class="banner-editor__save-spinner" aria-hidden="true"></span>
+          }
+        </button>
+        <button class="btn-close" [disabled]="isSaving()" (click)="closeEditor()" title="Закрыть">✕</button>
       </div>
     </div>
     <div class="body">

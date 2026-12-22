@@ -62,6 +62,7 @@
 }
 
 .btn-save-header {
+  position: relative;
   background: none;
   border: none;
   font-size: 1.3rem;
@@ -77,7 +78,7 @@
   border-radius: 6px;
 }
 
-.btn-save-header:hover {
+.btn-save-header:hover:enabled {
   color: #218838;
   transform: scale(1.1);
 }
@@ -374,7 +375,6 @@
 }
 
 .banner-editor__visibility-track {
-  position: relative;
   display: inline-flex;
   align-items: center;
   width: 2rem;
@@ -399,11 +399,11 @@
   background: #245b96;
 }
 
-.banner-editor__visibility[aria-busy='true'] .banner-editor__visibility-track::before {
+.btn-save-header[aria-busy='true'] .banner-editor__save-icon {
   visibility: hidden;
 }
 
-.banner-editor__visibility-spinner {
+.banner-editor__save-spinner {
   position: absolute;
   inset: 0;
   margin: auto;

@@ -7,6 +7,10 @@ Each banner card SHALL provide a schedule dialog with independently optional sho
 - **WHEN** an editor saves any combination of show and hide dates, including two empty fields
 - **THEN** the banner uses that schedule and continues to appear in Pelican regardless of its website visibility
 
-#### Scenario: Toggle visibility
-- **WHEN** an editor changes the manual switch in the edit dialog
-- **THEN** the website visibility changes and pending dates are preserved
+#### Scenario: Save a visibility change
+- **WHEN** an editor changes the manual switch and successfully saves the banner
+- **THEN** the website visibility changes together with the other edits and pending dates are preserved
+
+#### Scenario: Close without saving
+- **WHEN** an editor changes the manual switch and closes the edit dialog without saving
+- **THEN** the website visibility stays unchanged
