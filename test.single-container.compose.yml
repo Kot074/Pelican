@@ -8,6 +8,7 @@ services:
         PELICAN_CONTAINER_VERSION: ${PELICAN_CONTAINER_VERSION:?Load the version from pelican-container.version}
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
+      - BannerVisibility__CheckIntervalMinutes=2
       - JwtSettings__Secret=${TEST_JWTSETTINGS__SECRET:?Set TEST_JWTSETTINGS__SECRET in D:/Laboratory/pelican-secrets.env}
       - JwtSettings__Issuer=Pelican.Users
       - JwtSettings__Audience=Pelican.Users.Client

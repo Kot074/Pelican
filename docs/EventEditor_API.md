@@ -65,3 +65,13 @@ The former module API documents have been removed as part of service retirement.
 - Legacy `/toolsApi/`, `/eventsApi/`, and `/bannersApi/` gateway prefixes are removed; no aliases are provided.
 
 This route map and the EventEditor operation descriptions are the current API contract. Legacy projects, their old gateway aliases, and module-specific API documents are retired.
+
+### Banner visibility and schedule
+
+Banner reads include `isVisible` and `schedule`. Hidden banners are returned by the same list and lookup routes.
+Use `PUT /api/banners/{id}` (`/eventEditorApi/banners/{id}` through the gateway) with either or both of these fields:
+
+- `"isVisible": false` hides the banner immediately. Use `true` to show it. This field preserves the pending schedule.
+- `"schedule": { "showOn": "2027-05-01", "hideOn": null }` replaces both scheduled dates. Use two null dates to clear the schedule. Omitting `schedule` preserves it.
+
+Dates use `yyyy-MM-dd` and take effect at 00:00 Moscow time. The Proxy worker checks on startup, at midnight and at the interval configured in `BannerVisibility__CheckIntervalMinutes` (two minutes in test, 60 in production). It consumes due dates after applying them. When both dates are due, the later action wins. If the dates are the same, the banner is hidden.

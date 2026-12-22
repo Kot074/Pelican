@@ -11,7 +11,9 @@ public record BannerDto(
     string Type,
     string Title,
     DateTime? StartDate,  // Дата начала (nullable)
-    DateTime? EndDate     // Дата окончания (nullable, если null то это же значение что и StartDate)
+    DateTime? EndDate,
+    bool IsVisible = true,
+    BannerScheduleDto? Schedule = null
 );
 
 /// <summary>
@@ -37,5 +39,9 @@ public record BannerUpdateDto(
     string? Title = null,
     DateTime? StartDate = null,
     DateTime? EndDate = null,
-    int? Side = null
+    int? Side = null,
+    bool? IsVisible = null,
+    BannerScheduleDto? Schedule = null
 );
+
+public record BannerScheduleDto(DateOnly? ShowOn, DateOnly? HideOn);

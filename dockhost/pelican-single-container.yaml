@@ -13,6 +13,7 @@ containers:
             cpuFraction: 10
         variables:
             ASPNETCORE_ENVIRONMENT: Production
+            BannerVisibility__CheckIntervalMinutes: "60"
             JwtSettings__Secret: $JWT_SECRET_KEY
             JwtSettings__Issuer: Pelican.Users
             JwtSettings__Audience: Pelican.Users.Client

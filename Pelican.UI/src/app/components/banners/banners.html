@@ -58,6 +58,11 @@
               <span class="type-label">{{banner.type}}</span>
             </div>
             <div class="card-actions">
+              <button type="button" class="banner-card__schedule-button"
+                      title="Планировщик" aria-label="Планировщик" aria-haspopup="dialog"
+                      (click)="openSchedule(banner, $event, scheduleDialog)">
+                <span aria-hidden="true">📅</span>
+              </button>
               @if (banner.side === 74 && canCreateConference()) {
                 <button type="button" class="banner-card__conference-button"
                         title="Создать конференцию" aria-label="Создать конференцию" aria-haspopup="dialog"
@@ -88,11 +93,60 @@
               <span class="label">Дата окончания:</span>
               <span class="value" [class.expired-date]="isExpired(banner.endDate)">{{banner.endDate | date:'dd.MM.yyyy'}}</span>
             </div>
+            <button type="button" class="banner-card__visibility" role="switch"
+                    aria-label="Показывать афишу на сайте" [attr.aria-checked]="banner.isVisible !== false"
+                    [attr.aria-busy]="changingVisibility() === banner.id"
+                    [disabled]="changingVisibility() !== null"
+                    (click)="toggleVisibility(banner, $event)">
+              <span class="banner-card__visibility-track" aria-hidden="true">
+                @if (changingVisibility() === banner.id) {
+                  <span class="banner-card__conference-spinner"></span>
+                }
+              </span>
+              <span aria-hidden="true">{{ banner.isVisible === false ? 'Скрыта на сайте' : 'Видна на сайте' }}</span>
+            </button>
           </div>
         </div>
       }
     </div>
   }
+  <dialog #scheduleDialog class="banner-schedule" aria-labelledby="banner-schedule-title"
+          (cancel)="preventScheduleClose($event)">
+    <form class="banner-schedule__form" (ngSubmit)="saveSchedule(scheduleDialog)">
+      <h2 id="banner-schedule-title">Планировщик афиши</h2>
+      <p>{{ schedulingBanner?.title }}</p>
+      <p>Даты по московскому времени. Действия выполняются в 00:00.</p>
+      <div class="banner-schedule__field">
+        <label for="banner-show-on">Показывать с</label>
+        <div class="banner-schedule__date">
+          <input id="banner-show-on" type="date" name="showOn" [(ngModel)]="showOn" [disabled]="savingSchedule()">
+          <button type="button" aria-label="Очистить дату показа" [disabled]="!showOn || savingSchedule()"
+                  (click)="showOn = ''">Очистить</button>
+        </div>
+      </div>
+      <div class="banner-schedule__field">
+        <label for="banner-hide-on">Скрыть с</label>
+        <div class="banner-schedule__date">
+          <input id="banner-hide-on" type="date" name="hideOn" [(ngModel)]="hideOn" [disabled]="savingSchedule()">
+          <button type="button" aria-label="Очистить дату скрытия" [disabled]="!hideOn || savingSchedule()"
+                  (click)="hideOn = ''">Очистить</button>
+        </div>
+      </div>
+      @if (scheduleError) {
+        <p class="banner-schedule__error" role="alert">{{ scheduleError }}</p>
+      }
+      <div class="banner-schedule__actions">
+        <button type="button" [disabled]="savingSchedule()" (click)="scheduleDialog.close()">Отмена</button>
+        <button type="submit" class="banner-schedule__save" aria-label="Сохранить расписание"
+                [attr.aria-busy]="savingSchedule()" [disabled]="savingSchedule()">
+          <span [class.banner-card__conference-icon--hidden]="savingSchedule()">Сохранить</span>
+          @if (savingSchedule()) {
+            <span class="banner-card__conference-spinner" aria-hidden="true"></span>
+          }
+        </button>
+      </div>
+    </form>
+  </dialog>
   <app-conference-create-dialog #conferenceCreator></app-conference-create-dialog>
   @if(isEditorOpen){
     <div class="editor">

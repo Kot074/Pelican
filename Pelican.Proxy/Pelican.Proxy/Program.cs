@@ -70,6 +70,7 @@ builder.Services.AddScoped<IEventsService, EventsService>();
 
 // Register BannersService
 builder.Services.AddScoped<IBannersService, BannersService>();
+builder.Services.AddHostedService<BannerVisibilityWorker>();
 
 // Register ContentService
 builder.Services.AddScoped<IContentService, ContentService>();

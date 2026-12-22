@@ -35,6 +35,12 @@ export class Banners implements OnInit {
   ].filter(Boolean).length);
   protected isChecking = signal(true);
   protected readonly checkingConference = signal<string | null>(null);
+  protected schedulingBanner: BannerModel | null = null;
+  protected showOn = '';
+  protected hideOn = '';
+  protected scheduleError = '';
+  protected savingSchedule = signal(false);
+  protected changingVisibility = signal<string | null>(null);
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
@@ -128,6 +134,50 @@ export class Banners implements OnInit {
       this.toast.error('Не удалось открыть конференцию. Повторите попытку.');
     } finally {
       this.checkingConference.set(null);
+    }
+  }
+
+  protected openSchedule(banner: BannerModel, event: Event, dialog: HTMLDialogElement): void {
+    event.stopPropagation();
+    this.schedulingBanner = banner;
+    this.showOn = banner.schedule?.showOn ?? '';
+    this.hideOn = banner.schedule?.hideOn ?? '';
+    this.scheduleError = '';
+    dialog.showModal();
+  }
+
+  protected preventScheduleClose(event: Event): void {
+    if (this.savingSchedule()) event.preventDefault();
+  }
+
+  protected async saveSchedule(dialog: HTMLDialogElement): Promise<void> {
+    if (!this.schedulingBanner || this.savingSchedule()) return;
+
+    this.savingSchedule.set(true);
+    this.scheduleError = '';
+    try {
+      await firstValueFrom(this.bannersService.savePublication(this.schedulingBanner.id, {
+        schedule: { showOn: this.showOn || null, hideOn: this.hideOn || null }
+      }));
+      dialog.close();
+    } catch {
+      this.scheduleError = 'Не удалось сохранить расписание. Повторите попытку.';
+    } finally {
+      this.savingSchedule.set(false);
+    }
+  }
+
+  protected async toggleVisibility(banner: BannerModel, event: Event): Promise<void> {
+    event.stopPropagation();
+    if (this.changingVisibility()) return;
+
+    this.changingVisibility.set(banner.id);
+    try {
+      await firstValueFrom(this.bannersService.savePublication(banner.id, { isVisible: banner.isVisible === false }));
+    } catch {
+      this.toast.error('Не удалось изменить видимость афиши. Повторите попытку.');
+    } finally {
+      this.changingVisibility.set(null);
     }
   }
 

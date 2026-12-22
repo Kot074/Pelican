@@ -1,4 +1,7 @@
+using System.Globalization;
+using System.Text;
 using System.Text.RegularExpressions;
+using Pelican.Proxy.DTOs;
 using Serilog;
 using SerilogILogger = Serilog.ILogger;
 
@@ -22,11 +25,18 @@ public static class BannerHtmlParser
         string Type,
         string Title,
         string DateText,
-        string HtmlBlock
+        string HtmlBlock,
+        bool IsVisible = true,
+        BannerScheduleDto? Schedule = null
     );
 
     private const string BannerIdPattern = @"<!--\s*banner_id:\s*([0-9a-fA-F\-]{36})\s*-->";
     private const string BannerTextPattern = @"<div[^>]*>(.*?)</div>";
+
+    private const string HiddenPrefix = "<!-- pelican_hidden_banner: ";
+    private const string HiddenPattern = @"<!-- pelican_hidden_banner: ([A-Za-z0-9+/]+={0,2}) -->";
+    private const string SchedulePattern = @"<!-- pelican_banner_schedule: ([0-9-]+) ([0-9-]+) -->";
+    private const string ScheduleDateFormat = "yyyy-MM-dd";
 
     #region Public Methods
 
@@ -41,12 +51,21 @@ public static class BannerHtmlParser
             return banners;
 
         // Извлекаем все <table> блоки с контентом афиш
-        var tablePattern = @"<table[^>]*>(.*?)</table>";
+        var tablePattern = $@"{HiddenPattern}|<table[^>]*>.*?</table>";
         var tables = Regex.Matches(htmlContent, tablePattern, RegexOptions.Singleline | RegexOptions.IgnoreCase);
 
         foreach (Match table in tables)
         {
-            var tableHtml = table.Value;
+            var hidden = table.Groups[1].Success;
+            string tableHtml;
+            try
+            {
+                tableHtml = hidden ? DecodeHiddenTable(table.Groups[1].Value) : table.Value;
+            }
+            catch (FormatException)
+            {
+                continue;
+            }
             
             // Проверяем, что это таблица афиши (есть onclick с window.open)
             if (!tableHtml.Contains("window.open", StringComparison.OrdinalIgnoreCase))
@@ -54,7 +73,7 @@ public static class BannerHtmlParser
 
             var banner = ParseSingleBanner(tableHtml);
             if (banner != null)
-                banners.Add(banner);
+                banners.Add(banner with { HtmlBlock = table.Value, IsVisible = !hidden });
         }
 
         return banners;
@@ -109,14 +128,10 @@ public static class BannerHtmlParser
         
         foreach (var banner in sortedBanners)
         {
-            result.Append(GenerateBannerHtml(
-                banner.Id,
-                banner.Url,
-                banner.Color,
-                banner.Type,
-                banner.Title,
-                banner.DateText
-            ));
+            result.Append(string.IsNullOrEmpty(banner.HtmlBlock)
+                ? RenderBanner(banner, GenerateBannerHtml(banner.Id, banner.Url, banner.Color,
+                    banner.Type, banner.Title, banner.DateText))
+                : banner.HtmlBlock);
             result.Append("\n\n");
         }
 
@@ -127,7 +142,8 @@ public static class BannerHtmlParser
     /// Вставляет новый баннер в HTML контент с сортировкой
     /// Если баннер с таким ID уже существует, он будет заменён
     /// </summary>
-    public static string InsertBannerInOrder(string htmlContent, Guid id, string url, string color, string type, string title, string date, DateTime? startDate)
+    public static string InsertBannerInOrder(string htmlContent, Guid id, string url, string color, string type, string title, string date, DateTime? startDate,
+        bool isVisible = true, BannerScheduleDto? schedule = null)
     {
         // 1. Парсим существующие баннеры
         var banners = ParseBanners(htmlContent);
@@ -137,13 +153,13 @@ public static class BannerHtmlParser
         if (existingIndex >= 0)
         {
             // Заменяем существующий
-            banners[existingIndex] = new BannerItem(id, url, color, type, title, date, string.Empty);
+            banners[existingIndex] = new BannerItem(id, url, color, type, title, date, string.Empty, isVisible, schedule);
             Logger.Information("Banner with id {Id} updated (found in existing banners)", id);
         }
         else
         {
             // Добавляем новый
-            banners.Add(new BannerItem(id, url, color, type, title, date, string.Empty));
+            banners.Add(new BannerItem(id, url, color, type, title, date, string.Empty, isVisible, schedule));
             Logger.Information("New banner added with id {Id}", id);
         }
 
@@ -154,7 +170,8 @@ public static class BannerHtmlParser
     /// <summary>
     /// Обновляет существующую афишу по ID
     /// </summary>
-    public static string UpdateBannerInHtml(string htmlContent, Guid id, string url, string color, string type, string title, string date)
+    public static string UpdateBannerInHtml(string htmlContent, Guid id, string url, string color, string type, string title, string date,
+        bool? isVisible = null, BannerScheduleDto? schedule = null)
     {
         // 1. Парсим существующие баннеры
         var banners = ParseBanners(htmlContent);
@@ -168,15 +185,8 @@ public static class BannerHtmlParser
         }
 
         // 3. Обновляем данные
-        banners[index] = new BannerItem(
-            id,
-            url,
-            color,
-            type,
-            title,
-            date,
-            banners[index].HtmlBlock
-        );
+        banners[index] = new BannerItem(id, url, color, type, title, date, string.Empty,
+            isVisible ?? banners[index].IsVisible, schedule ?? banners[index].Schedule);
 
         // 4. Генерируем новый HTML
         return GenerateFullHtml(banners);
@@ -184,7 +194,7 @@ public static class BannerHtmlParser
 
     internal static string? ReplaceDateInHtml(string content, BannerItem banner, string date)
     {
-        var block = banner.HtmlBlock;
+        var block = GetTable(banner);
         var blockIndex = content.IndexOf(block, StringComparison.Ordinal);
         var text = Regex.Match(block, BannerTextPattern, RegexOptions.Singleline | RegexOptions.IgnoreCase).Groups[1];
         var dateIndex = text.Value.LastIndexOf(banner.DateText, StringComparison.Ordinal);
@@ -196,7 +206,7 @@ public static class BannerHtmlParser
         if (!guid.Success || !Guid.TryParse(guid.Groups[1].Value, out _))
             block = block.Insert(block.IndexOf('>') + 1, $"<!-- banner_id: {banner.Id} -->");
 
-        return content.Remove(blockIndex, banner.HtmlBlock.Length).Insert(blockIndex, block);
+        return content.Remove(blockIndex, banner.HtmlBlock.Length).Insert(blockIndex, WrapTable(block, banner.IsVisible));
     }
 
     /// <summary>
@@ -221,6 +231,40 @@ public static class BannerHtmlParser
         // 3. Генерируем новый HTML из оставшихся баннеров
         return GenerateFullHtml(banners);
     }
+
+    internal static string ChangePublication(BannerItem banner, bool isVisible, BannerScheduleDto? schedule) =>
+        RenderBanner(banner with { IsVisible = isVisible, Schedule = schedule }, GetTable(banner));
+
+    private static string GetTable(BannerItem banner) => banner.IsVisible
+        ? banner.HtmlBlock
+        : DecodeHiddenTable(Regex.Match(banner.HtmlBlock, HiddenPattern).Groups[1].Value);
+
+    private static string DecodeHiddenTable(string encoded) => Encoding.UTF8.GetString(Convert.FromBase64String(encoded));
+
+    private static string WrapTable(string table, bool isVisible) => isVisible
+        ? table
+        : HiddenPrefix + Convert.ToBase64String(Encoding.UTF8.GetBytes(table)) + " -->";
+
+    private static string RenderBanner(BannerItem banner, string table)
+    {
+        table = Regex.Replace(table, SchedulePattern, "");
+        if (!Regex.IsMatch(table, BannerIdPattern))
+            table = table.Insert(table.IndexOf('>') + 1, $"<!-- banner_id: {banner.Id} -->");
+
+        if (banner.Schedule is { } schedule && (schedule.ShowOn.HasValue || schedule.HideOn.HasValue))
+        {
+            var showOn = schedule.ShowOn?.ToString(ScheduleDateFormat, CultureInfo.InvariantCulture) ?? "-";
+            var hideOn = schedule.HideOn?.ToString(ScheduleDateFormat, CultureInfo.InvariantCulture) ?? "-";
+            table = table.Insert(table.IndexOf('>') + 1, $"<!-- pelican_banner_schedule: {showOn} {hideOn} -->");
+        }
+
+        return WrapTable(table, banner.IsVisible);
+    }
+
+    private static DateOnly? ParseScheduleDate(string value) =>
+        DateOnly.TryParseExact(value, ScheduleDateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)
+            ? date
+            : null;
 
     #endregion
 
@@ -309,7 +353,12 @@ public static class BannerHtmlParser
             if (title.StartsWith("«") && title.EndsWith("»"))
                 title = title.Substring(1, title.Length - 2);
 
-            return new BannerItem(bannerId, url, color, type, title, dateText, tableHtml);
+            var scheduleMatch = Regex.Match(tableHtml, SchedulePattern);
+            var schedule = scheduleMatch.Success
+                ? new BannerScheduleDto(ParseScheduleDate(scheduleMatch.Groups[1].Value),
+                    ParseScheduleDate(scheduleMatch.Groups[2].Value))
+                : null;
+            return new BannerItem(bannerId, url, color, type, title, dateText, tableHtml, Schedule: schedule);
         }
         catch
         {

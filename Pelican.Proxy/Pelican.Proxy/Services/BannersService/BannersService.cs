@@ -52,7 +52,9 @@ public class BannersService : IBannersService
                     Type: b.Type,
                     Title: b.Title,
                     StartDate: startDate,
-                    EndDate: endDate
+                    EndDate: endDate,
+                    IsVisible: b.IsVisible,
+                    Schedule: b.Schedule
                 );
             })
             // Сортировка: сначала по StartDate (убывание), затем по EndDate (убывание)
@@ -100,7 +102,9 @@ public class BannersService : IBannersService
                         Type: banner.Type,
                         Title: banner.Title,
                         StartDate: startDate,
-                        EndDate: endDate
+                        EndDate: endDate,
+                        IsVisible: banner.IsVisible,
+                        Schedule: banner.Schedule
                     );
                 }
             }
@@ -194,10 +198,21 @@ public class BannersService : IBannersService
 
                 var dateText = DateParser.Format(newStartDate, newEndDate);
 
+                var isVisible = dto.IsVisible ?? banner.IsVisible;
+                var schedule = dto.Schedule ?? banner.Schedule;
                 if (targetSide == side)
                 {
-                    module.Content = BannerHtmlParser.UpdateBannerInHtml(
-                        module.Content, id, newUrl, newColor, newType, newTitle, dateText);
+                    if (dto is { Url: null, Color: null, Type: null, Title: null, StartDate: null, EndDate: null, Side: null }
+                        && (dto.IsVisible.HasValue || dto.Schedule is not null))
+                    {
+                        module.Content = module.Content.Replace(banner.HtmlBlock,
+                            BannerHtmlParser.ChangePublication(banner, isVisible, schedule), StringComparison.Ordinal);
+                    }
+                    else
+                    {
+                        module.Content = BannerHtmlParser.UpdateBannerInHtml(
+                            module.Content, id, newUrl, newColor, newType, newTitle, dateText, isVisible, schedule);
+                    }
                 }
                 else
                 {
@@ -206,7 +221,7 @@ public class BannersService : IBannersService
                         throw new InvalidOperationException($"Module not found with id {targetSide}");
 
                     var targetContent = BannerHtmlParser.InsertBannerInOrder(
-                        target.Content, id, newUrl, newColor, newType, newTitle, dateText, newStartDate);
+                        target.Content, id, newUrl, newColor, newType, newTitle, dateText, newStartDate, isVisible, schedule);
                     module.Content = BannerHtmlParser.RemoveBannerFromHtml(module.Content, id);
                     target.Content = targetContent;
                 }
@@ -222,7 +237,9 @@ public class BannersService : IBannersService
                     Type: newType,
                     Title: newTitle,
                     StartDate: newStartDate,
-                    EndDate: newEndDate
+                    EndDate: newEndDate,
+                    IsVisible: isVisible,
+                    Schedule: schedule is { ShowOn: null, HideOn: null } ? null : schedule
                 );
             }
 
@@ -311,6 +328,9 @@ public class BannersService : IBannersService
                 var (start, end) = DateParser.Parse(banner.DateText);
                 var dateText = DateParser.Format(start, end);
                 
+                if (!banner.IsVisible || banner.Schedule is not null)
+                    continue;
+
                 var newHtml = BannerHtmlParser.GenerateBannerHtml(
                     newGuid,
                     banner.Url,

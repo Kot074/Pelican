@@ -45,6 +45,12 @@ export class BannersService {
     );
   }
 
+  savePublication(id: string, dto: Pick<BannerUpdateDto, 'isVisible' | 'schedule'>): Observable<BannerModel> {
+    return this.http.put<BannerModel>(`${this.apiUrl}/banners/${id}`, dto).pipe(
+      tap(updated => this.banners.update(banners => banners.map(banner => banner.id === id ? updated : banner)))
+    );
+  }
+
   delete(id: string): Observable<void> {
     return this.http.delete<void>(`${this.apiUrl}/banners/${id}`).pipe(
       tap(() => this.loadBanners().subscribe())
