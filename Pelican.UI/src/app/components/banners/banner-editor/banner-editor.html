@@ -4,13 +4,27 @@
       <h2>{{editingId() ? 'Редактирование афиши' : 'Создание афиши'}}</h2>
       <div class="header-actions">
         @if(editingId()){
-          <button type="button" class="btn-delete-header" (click)="delete()" title="Удалить">🗑</button>
+          <button type="button" class="btn-delete-header" [disabled]="changingVisibility()" (click)="delete()" title="Удалить">🗑</button>
         }
-        <button type="button" class="btn-save-header" (click)="save()" title="Сохранить">💾</button>
+        <button type="button" class="btn-save-header" [disabled]="changingVisibility()" (click)="save()" title="Сохранить">💾</button>
         <button class="btn-close" (click)="closeEditor()" title="Закрыть">✕</button>
       </div>
     </div>
     <div class="body">
+      @if (editingId()) {
+        <button type="button" class="banner-editor__visibility" role="switch"
+                aria-label="Показывать афишу на сайте" [attr.aria-checked]="isVisible()"
+                [attr.aria-busy]="changingVisibility()"
+                [disabled]="changingVisibility()"
+                (click)="toggleVisibility()">
+          <span class="banner-editor__visibility-track" aria-hidden="true">
+            @if (changingVisibility()) {
+              <span class="banner-editor__visibility-spinner"></span>
+            }
+          </span>
+          <span aria-hidden="true">{{ !isVisible() ? 'Скрыта на сайте' : 'Видна на сайте' }}</span>
+        </button>
+      }
       <div class="form-grid">
         <div class="field field-full">
           <label>Тип</label>

@@ -40,7 +40,6 @@ export class Banners implements OnInit {
   protected hideOn = '';
   protected scheduleError = '';
   protected savingSchedule = signal(false);
-  protected changingVisibility = signal<string | null>(null);
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
@@ -164,20 +163,6 @@ export class Banners implements OnInit {
       this.scheduleError = 'Не удалось сохранить расписание. Повторите попытку.';
     } finally {
       this.savingSchedule.set(false);
-    }
-  }
-
-  protected async toggleVisibility(banner: BannerModel, event: Event): Promise<void> {
-    event.stopPropagation();
-    if (this.changingVisibility()) return;
-
-    this.changingVisibility.set(banner.id);
-    try {
-      await firstValueFrom(this.bannersService.savePublication(banner.id, { isVisible: banner.isVisible === false }));
-    } catch {
-      this.toast.error('Не удалось изменить видимость афиши. Повторите попытку.');
-    } finally {
-      this.changingVisibility.set(null);
     }
   }
 

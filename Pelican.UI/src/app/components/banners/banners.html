@@ -93,18 +93,6 @@
               <span class="label">Дата окончания:</span>
               <span class="value" [class.expired-date]="isExpired(banner.endDate)">{{banner.endDate | date:'dd.MM.yyyy'}}</span>
             </div>
-            <button type="button" class="banner-card__visibility" role="switch"
-                    aria-label="Показывать афишу на сайте" [attr.aria-checked]="banner.isVisible !== false"
-                    [attr.aria-busy]="changingVisibility() === banner.id"
-                    [disabled]="changingVisibility() !== null"
-                    (click)="toggleVisibility(banner, $event)">
-              <span class="banner-card__visibility-track" aria-hidden="true">
-                @if (changingVisibility() === banner.id) {
-                  <span class="banner-card__conference-spinner"></span>
-                }
-              </span>
-              <span aria-hidden="true">{{ banner.isVisible === false ? 'Скрыта на сайте' : 'Видна на сайте' }}</span>
-            </button>
           </div>
         </div>
       }

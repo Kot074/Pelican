@@ -4,7 +4,7 @@ Editors need to manage website visibility for individual banners without deletin
 
 ## What Changes
 
-- Add a schedule dialog and manual visibility switch to banner cards.
+- Add a schedule action to banner cards and a manual visibility switch to the banner edit dialog.
 - Persist optional show and hide dates and apply due actions through Pelican.Proxy.
 - Configure checks every two minutes in test and hourly in production.
 

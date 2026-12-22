@@ -43,6 +43,8 @@ export class BannerEditor implements OnInit {
   protected url = '';
   protected side = 80;
   protected isUploading = signal(false);
+  protected readonly isVisible = signal(true);
+  protected readonly changingVisibility = signal(false);
 
   // Computed value to check if editing mode
   protected editingId = computed(() => this.bannerId() !== null && this.bannerId() !== '');
@@ -62,6 +64,7 @@ export class BannerEditor implements OnInit {
         this.originalEndDate = this.endDate;
         this.url = banner.url;
         this.side = banner.side;
+        this.isVisible.set(banner.isVisible !== false);
       }
     } else {
       // Creating mode - reset to empty
@@ -73,6 +76,23 @@ export class BannerEditor implements OnInit {
       this.url = '';
       this.side = 80;
     }
+  }
+
+  protected toggleVisibility(): void {
+    const id = this.bannerId();
+    if (!id || this.changingVisibility()) return;
+
+    this.changingVisibility.set(true);
+    this.bannersService.savePublication(id, { isVisible: !this.isVisible() }).subscribe({
+      next: updated => {
+        this.isVisible.set(updated.isVisible !== false);
+        this.changingVisibility.set(false);
+      },
+      error: () => {
+        this.toastService.error('Не удалось изменить видимость афиши. Повторите попытку.');
+        this.changingVisibility.set(false);
+      }
+    });
   }
 
   protected save(): void {
