@@ -1,5 +1,8 @@
 ## Implementation
 
+- [x] Size schedule label columns to their content to bring the date fields closer.
+- [ ] Verify service startup on the test target after adjusting date spacing.
+
 - [x] Persist visibility and optional dates through the existing banner API and preserve state across edits and moves.
 - [x] Apply due actions in a background worker with configurable checks.
 - [x] Add the schedule dialog to cards.
@@ -9,7 +12,7 @@
 - [x] Refine the visibility switch, hidden cards and schedule dialog layout.
 - [x] Apply visibility changes only on banner save.
 - [x] Replace date-clear buttons with independent enable checkboxes.
-- [ ] Verify service startup on the test target after the schedule dialog update.
+- [x] Verify service startup on the test target after the schedule dialog update.
 
 The seven Proxy banner tests cover manual visibility, moving a hidden banner, clearing dates, overdue actions and preserving a future action.
 
@@ -24,3 +27,7 @@ Four banner UI unit tests passed, including saving draft visibility and discardi
 Test startup verified for version 0.40.0 built from commit f4a09aba97e4f31de98bf60891413367b85c6a68. The container is healthy and the UI responds with HTTP 200.
 
 Five banner UI unit tests passed, including validation of checked dates and exclusion of unchecked dates from the saved schedule.
+
+Test startup verified for version 0.40.0 built from commit dfcafb7ee1a4e1816e4a407e4abc44f1b7af2c19. The container is healthy and the UI responds with HTTP 200.
+
+All five banner UI unit tests passed after the spacing adjustment.
