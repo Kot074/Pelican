@@ -125,6 +125,10 @@
   position: relative;
 }
 
+.banner-card--hidden {
+  background-color: #fff3dc;
+}
+
 .banner-card:hover {
   transform: translateY(-4px);
   box-shadow: 0 8px 15px rgba(0, 0, 0, 0.1);
@@ -164,7 +168,21 @@
   align-items: flex-start;
 }
 
+.banner-card--hidden .card-type {
+  gap: 0.5rem;
+  background-color: #ffe8bd;
+}
+
+.banner-card__visibility-status {
+  flex-shrink: 0;
+  margin-inline-start: auto;
+  color: #69440c;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
 .type-label {
+  min-width: 0;
   font-size: 0.85rem;
   font-weight: 500;
   color: #666;
@@ -363,7 +381,13 @@
 }
 
 .banner-schedule {
+  position: fixed;
+  inset: 0;
+  margin: auto;
   width: min(26rem, calc(100vw - 2rem));
+  height: fit-content;
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
   box-sizing: border-box;
   padding: 1.25rem;
   border: 1px solid #ddd;

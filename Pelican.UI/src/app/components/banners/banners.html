@@ -52,10 +52,13 @@
   @if(!isChecking()) {
     <div class="banners-grid">
       @for(banner of filteredBanners(); track banner.id){
-        <div class="banner-card" (click)="selectBanner(banner)" [class.expired]="isExpired(banner.endDate)" [class.side-left]="banner.side === 80" [class.side-right]="banner.side === 74" [style.borderLeftColor]="banner.side === 80 ? getBannerColor(banner.color) : ''" [style.borderRightColor]="banner.side === 74 ? getBannerColor(banner.color) : ''">
+        <div class="banner-card" (click)="selectBanner(banner)" [class.banner-card--hidden]="banner.isVisible === false" [class.expired]="isExpired(banner.endDate)" [class.side-left]="banner.side === 80" [class.side-right]="banner.side === 74" [style.borderLeftColor]="banner.side === 80 ? getBannerColor(banner.color) : ''" [style.borderRightColor]="banner.side === 74 ? getBannerColor(banner.color) : ''">
           <div class="banner-card__top">
             <div class="card-type">
               <span class="type-label">{{banner.type}}</span>
+              @if (banner.isVisible === false) {
+                <span class="banner-card__visibility-status">Скрыта</span>
+              }
             </div>
             <div class="card-actions">
               <button type="button" class="banner-card__schedule-button"
