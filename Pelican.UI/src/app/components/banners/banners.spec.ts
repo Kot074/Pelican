@@ -37,6 +37,7 @@ it.each([null, 'linked-conference'])('opens the appropriate destination for link
   dialog.close = vi.fn(() => { dialog.open = false; });
   const selector = 'button[aria-label="Создать конференцию"]';
 
+  expect(host.querySelector('.banner-card__schedule-button--scheduled')).toBeNull();
   const archive = 'button[aria-label="Архивировать"]';
   expect(host.querySelector('.side-right ' + archive)).toBeNull();
   expect(host.querySelector('.side-left ' + archive)).not.toBeNull();
@@ -92,7 +93,7 @@ it('saves only checked schedule dates and requires a date for each checked actio
   const dialog = host.querySelector<HTMLDialogElement>('.banner-schedule')!;
   dialog.showModal = vi.fn(() => { dialog.open = true; });
   dialog.close = vi.fn(() => { dialog.open = false; });
-  host.querySelector<HTMLButtonElement>('.banner-card__schedule-button')!.click();
+  host.querySelector<HTMLButtonElement>('.banner-card__schedule-button--scheduled')!.click();
   fixture.detectChanges();
   await fixture.whenStable();
 

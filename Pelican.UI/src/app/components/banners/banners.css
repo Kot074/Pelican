@@ -126,7 +126,7 @@
 }
 
 .banner-card--hidden {
-  background-color: #fff3dc;
+  background-color: #f0f1f3;
 }
 
 .banner-card:hover {
@@ -170,13 +170,13 @@
 
 .banner-card--hidden .card-type {
   gap: 0.5rem;
-  background-color: #ffe8bd;
+  background-color: #e4e6e9;
 }
 
 .banner-card__visibility-status {
   flex-shrink: 0;
   margin-inline-start: auto;
-  color: #69440c;
+  color: #4b5563;
   font-size: 0.85rem;
   font-weight: 600;
 }
@@ -330,6 +330,16 @@
   background-color: #4a90e2;
   border-color: #4a90e2;
   transform: scale(1.1);
+}
+
+.banner-card__schedule-button--scheduled {
+  background-color: #9cdbab;
+  border-color: #68a979;
+}
+
+.banner-card__schedule-button--scheduled:hover {
+  background-color: #83cb95;
+  border-color: #579766;
 }
 
 @media (max-width: 768px) {

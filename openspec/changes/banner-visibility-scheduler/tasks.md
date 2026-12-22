@@ -1,7 +1,9 @@
 ## Implementation
 
 - [x] Size schedule label columns to their content to bring the date fields closer.
-- [ ] Verify service startup on the test target after adjusting date spacing.
+- [x] Verify service startup on the test target after adjusting date spacing.
+- [x] Use light gray for hidden cards and green for buttons with a pending schedule.
+- [ ] Verify service startup on the test target after updating card colors.
 
 - [x] Persist visibility and optional dates through the existing banner API and preserve state across edits and moves.
 - [x] Apply due actions in a background worker with configurable checks.
@@ -31,3 +33,7 @@ Five banner UI unit tests passed, including validation of checked dates and excl
 Test startup verified for version 0.40.0 built from commit dfcafb7ee1a4e1816e4a407e4abc44f1b7af2c19. The container is healthy and the UI responds with HTTP 200.
 
 All five banner UI unit tests passed after the spacing adjustment.
+
+Test startup verified for version 0.40.0 built from commit 0604e8ffc3ea1860a601d08e7ad62e45c943b781. The container is healthy and the UI responds with HTTP 200.
+
+Five banner UI unit tests passed, including rendering the schedule indicator only for a banner with a saved date.

@@ -61,8 +61,12 @@
               }
             </div>
             <div class="card-actions">
+              @let hasSchedule = !!(banner.schedule?.showOn || banner.schedule?.hideOn);
               <button type="button" class="banner-card__schedule-button"
-                      title="Планировщик" aria-label="Планировщик" aria-haspopup="dialog"
+                      [class.banner-card__schedule-button--scheduled]="hasSchedule"
+                      [title]="hasSchedule ? 'Планировщик · Есть расписание' : 'Планировщик'"
+                      [attr.aria-label]="hasSchedule ? 'Планировщик, есть расписание' : 'Планировщик'"
+                      aria-haspopup="dialog"
                       (click)="openSchedule(banner, $event, scheduleDialog)">
                 <span aria-hidden="true">📅</span>
               </button>
