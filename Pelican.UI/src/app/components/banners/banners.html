@@ -105,23 +105,21 @@
           (cancel)="preventScheduleClose($event)">
     <form class="banner-schedule__form" (ngSubmit)="saveSchedule(scheduleDialog)">
       <h2 id="banner-schedule-title">Планировщик афиши</h2>
-      <p>{{ schedulingBanner?.title }}</p>
-      <p>Даты по московскому времени. Действия выполняются в 00:00.</p>
       <div class="banner-schedule__field">
-        <label for="banner-show-on">Показывать с</label>
-        <div class="banner-schedule__date">
-          <input id="banner-show-on" type="date" name="showOn" [(ngModel)]="showOn" [disabled]="savingSchedule()">
-          <button type="button" aria-label="Очистить дату показа" [disabled]="!showOn || savingSchedule()"
-                  (click)="showOn = ''">Очистить</button>
-        </div>
+        <label class="banner-schedule__toggle">
+          <input type="checkbox" name="showEnabled" [(ngModel)]="showEnabled" [disabled]="savingSchedule()">
+          Показывать с
+        </label>
+        <input type="date" name="showOn" aria-label="Дата показа" [(ngModel)]="showOn"
+               [required]="showEnabled" [disabled]="!showEnabled || savingSchedule()">
       </div>
       <div class="banner-schedule__field">
-        <label for="banner-hide-on">Скрыть с</label>
-        <div class="banner-schedule__date">
-          <input id="banner-hide-on" type="date" name="hideOn" [(ngModel)]="hideOn" [disabled]="savingSchedule()">
-          <button type="button" aria-label="Очистить дату скрытия" [disabled]="!hideOn || savingSchedule()"
-                  (click)="hideOn = ''">Очистить</button>
-        </div>
+        <label class="banner-schedule__toggle">
+          <input type="checkbox" name="hideEnabled" [(ngModel)]="hideEnabled" [disabled]="savingSchedule()">
+          Скрыть с
+        </label>
+        <input type="date" name="hideOn" aria-label="Дата скрытия" [(ngModel)]="hideOn"
+               [required]="hideEnabled" [disabled]="!hideEnabled || savingSchedule()">
       </div>
       @if (scheduleError) {
         <p class="banner-schedule__error" role="alert">{{ scheduleError }}</p>

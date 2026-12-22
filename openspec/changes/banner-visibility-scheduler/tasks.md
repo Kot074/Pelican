@@ -8,7 +8,8 @@
 - [x] Cover the scheduler and hidden banner round trip with unit tests.
 - [x] Refine the visibility switch, hidden cards and schedule dialog layout.
 - [x] Apply visibility changes only on banner save.
-- [ ] Verify service startup on the test target after updating the save flow.
+- [x] Replace date-clear buttons with independent enable checkboxes.
+- [ ] Verify service startup on the test target after the schedule dialog update.
 
 The seven Proxy banner tests cover manual visibility, moving a hidden banner, clearing dates, overdue actions and preserving a future action.
 
@@ -19,3 +20,7 @@ Both existing banner list unit tests passed after moving the switch. Test startu
 Both banner list unit tests passed after the layout changes. Test startup was verified for version 0.40.0 built from commit 87c40a08ea2d04eefab7513fe1497233d7ec7f10. The container is healthy and the UI responds with HTTP 200.
 
 Four banner UI unit tests passed, including saving draft visibility and discarding it when closing the editor.
+
+Test startup verified for version 0.40.0 built from commit f4a09aba97e4f31de98bf60891413367b85c6a68. The container is healthy and the UI responds with HTTP 200.
+
+Five banner UI unit tests passed, including validation of checked dates and exclusion of unchecked dates from the saved schedule.

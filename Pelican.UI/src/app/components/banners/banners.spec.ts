@@ -66,3 +66,64 @@ it.each([null, 'linked-conference'])('opens the appropriate destination for link
   expect(navigate).toHaveBeenCalledWith(['/conferences', 'created']);
   http.verify();
 });
+
+it('saves only checked schedule dates and requires a date for each checked action', async () => {
+  const banner = {
+    id: 'banner', side: 80, title: 'Афиша', type: 'Конференция', url: '', color: 'blue',
+    startDate: '2027-05-01T00:00:00Z', endDate: null,
+    schedule: { showOn: '2027-04-20', hideOn: null },
+  };
+  const savePublication = vi.fn(() => of(banner));
+  TestBed.configureTestingModule({
+    imports: [Banners],
+    providers: [
+      provideHttpClient(),
+      provideRouter([]),
+      { provide: COMPOSITION_BUFFER_MODE, useValue: true },
+      { provide: BannersService, useValue: {
+        getAll: () => signal([banner]), loadBanners: () => of([banner]), savePublication,
+      } },
+      { provide: LoginService, useValue: { whoAmI: () => () => null } },
+    ],
+  });
+  const fixture = TestBed.createComponent(Banners);
+  fixture.detectChanges();
+  const host: HTMLElement = fixture.nativeElement;
+  const dialog = host.querySelector<HTMLDialogElement>('.banner-schedule')!;
+  dialog.showModal = vi.fn(() => { dialog.open = true; });
+  dialog.close = vi.fn(() => { dialog.open = false; });
+  host.querySelector<HTMLButtonElement>('.banner-card__schedule-button')!.click();
+  fixture.detectChanges();
+  await fixture.whenStable();
+
+  const showEnabled = dialog.querySelector<HTMLInputElement>('input[name="showEnabled"]')!;
+  const hideEnabled = dialog.querySelector<HTMLInputElement>('input[name="hideEnabled"]')!;
+  const showOn = dialog.querySelector<HTMLInputElement>('input[name="showOn"]')!;
+  const hideOn = dialog.querySelector<HTMLInputElement>('input[name="hideOn"]')!;
+  const form = dialog.querySelector('form')!;
+  expect(showEnabled.checked).toBe(true);
+  expect(hideEnabled.checked).toBe(false);
+  expect(showOn.disabled).toBe(false);
+  expect(hideOn.disabled).toBe(true);
+
+  showEnabled.click();
+  hideEnabled.click();
+  fixture.detectChanges();
+  await fixture.whenStable();
+  expect(showOn.disabled).toBe(true);
+  expect(showOn.value).toBe('2027-04-20');
+  expect(hideOn.disabled).toBe(false);
+
+  form.dispatchEvent(new Event('submit', { cancelable: true }));
+  fixture.detectChanges();
+  expect(savePublication).not.toHaveBeenCalled();
+  expect(dialog.querySelector('[role="alert"]')).not.toBeNull();
+
+  hideOn.value = '2027-05-20';
+  hideOn.dispatchEvent(new Event('input'));
+  form.dispatchEvent(new Event('submit', { cancelable: true }));
+  await fixture.whenStable();
+  expect(savePublication).toHaveBeenCalledExactlyOnceWith(banner.id, {
+    schedule: { showOn: null, hideOn: '2027-05-20' },
+  });
+});

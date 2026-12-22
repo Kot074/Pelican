@@ -36,6 +36,8 @@ export class Banners implements OnInit {
   protected isChecking = signal(true);
   protected readonly checkingConference = signal<string | null>(null);
   protected schedulingBanner: BannerModel | null = null;
+  protected showEnabled = false;
+  protected hideEnabled = false;
   protected showOn = '';
   protected hideOn = '';
   protected scheduleError = '';
@@ -141,6 +143,8 @@ export class Banners implements OnInit {
     this.schedulingBanner = banner;
     this.showOn = banner.schedule?.showOn ?? '';
     this.hideOn = banner.schedule?.hideOn ?? '';
+    this.showEnabled = !!this.showOn;
+    this.hideEnabled = !!this.hideOn;
     this.scheduleError = '';
     dialog.showModal();
   }
@@ -152,11 +156,18 @@ export class Banners implements OnInit {
   protected async saveSchedule(dialog: HTMLDialogElement): Promise<void> {
     if (!this.schedulingBanner || this.savingSchedule()) return;
 
+    const showOn = this.showEnabled ? this.showOn : null;
+    const hideOn = this.hideEnabled ? this.hideOn : null;
+    if (showOn === '' || hideOn === '') {
+      this.scheduleError = 'Укажите дату для каждого включённого действия.';
+      return;
+    }
+
     this.savingSchedule.set(true);
     this.scheduleError = '';
     try {
       await firstValueFrom(this.bannersService.savePublication(this.schedulingBanner.id, {
-        schedule: { showOn: this.showOn || null, hideOn: this.hideOn || null }
+        schedule: { showOn, hideOn }
       }));
       dialog.close();
     } catch {
