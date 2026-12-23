@@ -15,14 +15,18 @@ public sealed class ConsumerCardTests
     [Theory]
     [InlineData(nameof(ConsumerCard.LastName))]
     [InlineData(nameof(ConsumerCard.FirstName))]
-    [InlineData(nameof(ConsumerCard.Email))]
-    [InlineData(nameof(ConsumerCard.Phones))]
     public void Rejects_each_missing_required_field(string field)
     {
         var card = CreateCard();
         typeof(ConsumerCard).GetProperty(field)!.SetValue(card, null);
 
         Assert.False(IsValid(card));
+    }
+
+    [Fact]
+    public void Validates_a_card_with_only_first_and_last_name()
+    {
+        Assert.True(IsValid(new ConsumerCard { LastName = "Иванов", FirstName = "Иван" }));
     }
 
     [Fact]

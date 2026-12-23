@@ -1,7 +1,7 @@
 import {HttpClient} from '@angular/common/http';
 import {ChangeDetectorRef, Component, DestroyRef, ElementRef, inject, input, output, signal, viewChild} from '@angular/core';
 import {takeUntilDestroyed} from '@angular/core/rxjs-interop';
-import {FormsModule, NgForm} from '@angular/forms';
+import {FormsModule, NgForm, NgModel} from '@angular/forms';
 import {ConfirmService} from '../../../services/confirm.service';
 import {ToastService} from '../../../services/toast.service';
 import {ToastContainer} from '../toast/toast-container';
@@ -19,7 +19,7 @@ const fieldGroups = [
     {key: 'position', label: 'Должность', required: false},
   ]},
   {key: 'contacts', label: 'Контакты', fields: [
-    {key: 'email', label: 'Email', required: true},
+    {key: 'email', label: 'Email', required: false},
   ]},
   {key: 'address', label: 'Почтовый адрес', fields: [
     {key: 'postalCode', label: 'Индекс', required: false},
@@ -75,8 +75,12 @@ export class ConsumerEditor {
     if (dialog.open) return;
     const form = this.form();
     this.recipientEdited = false;
-    const draft: Consumer = card ? {...card, phones: [...card.phones],
-      primaryPhoneIndex: card.phones.length === 1 ? 0 : card.primaryPhoneIndex ?? 0} : {phones: [''], primaryPhoneIndex: 0};
+    const draft: Consumer = {
+      ...card,
+      country: 'Россия',
+      phones: card?.phones.length ? [...card.phones] : [''],
+      primaryPhoneIndex: card?.primaryPhoneIndex ?? 0,
+    };
 
     const phoneValues = Object.fromEntries(draft.phones.map((phone, index) => ['phone' + index, phone]));
     this.resetting = true;
@@ -87,9 +91,9 @@ export class ConsumerEditor {
     dialog.showModal();
   }
 
-  protected changeField(field: keyof Omit<Consumer, 'id' | 'phones' | 'primaryPhoneIndex'>, value: string): void {
+  protected changeField(field: keyof Omit<Consumer, 'id' | 'phones' | 'primaryPhoneIndex'>, value: string, model: NgModel, input: HTMLInputElement): void {
     if (this.resetting) return;
-    this.draft[field] = value;
+    this.draft[field] = this.capitalize(value, model, input);
     if (field === 'recipient') this.recipientEdited = true;
     if (this.draft.id || this.recipientEdited) return;
     if (field !== 'lastName' && field !== 'firstName' && field !== 'patronymic') return;
@@ -116,13 +120,31 @@ export class ConsumerEditor {
     input.title = input.scrollWidth > input.clientWidth ? input.value : '';
   }
 
-  protected hasPhone(): boolean {
-    return this.draft.phones.some(phone => !!phone?.trim());
+  protected changePhone(index: number, value: string, model: NgModel, input: HTMLInputElement): void {
+    if (this.resetting) return;
+    this.draft.phones[index] = this.capitalize(value, model, input);
+  }
+
+  private capitalize(value: string, model: NgModel, input: HTMLInputElement): string {
+    const capitalized = value.replace(/\p{L}/u, letter => letter.toUpperCase());
+    if (capitalized !== value) {
+      const {selectionStart, selectionEnd} = input;
+      model.control.setValue(capitalized, {emitViewToModelChange: false});
+      if (selectionStart !== null && selectionEnd !== null) {
+        const lengthChange = capitalized.length - value.length;
+        const letterIndex = value.search(/\p{L}/u);
+        input.setSelectionRange(
+          selectionStart + (selectionStart > letterIndex ? lengthChange : 0),
+          selectionEnd + (selectionEnd > letterIndex ? lengthChange : 0),
+        );
+      }
+    }
+    return capitalized;
   }
 
   protected save(dialog: HTMLDialogElement, form: NgForm): void {
     if (this.saving()) return;
-    if (form.invalid || !this.hasPhone()) {
+    if (form.invalid) {
       form.form.markAllAsTouched();
       return;
     }
@@ -131,7 +153,7 @@ export class ConsumerEditor {
       .map((phone, index) => ({number: phone?.trim(), index}))
       .filter(phone => !!phone.number);
     const primaryPhoneIndex = Math.max(0, phones.findIndex(phone => phone.index === card.primaryPhoneIndex));
-    const payload = {...card, phones: phones.map(phone => phone.number), primaryPhoneIndex};
+    const payload = {...card, email: card.email?.trim() || null, phones: phones.map(phone => phone.number), primaryPhoneIndex};
     this.saving.set(true);
     this.editError.set('');
     const request = id ? this.http.put<SavedConsumer>(`${this.endpoint}/${id}`, payload) : this.http.post<SavedConsumer>(this.endpoint, payload);

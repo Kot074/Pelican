@@ -742,15 +742,26 @@ describe('Conferences', () => {
     await fixture.whenStable();
     expect(editor.open).toBe(true);
     expect(editor.querySelector('h2')?.textContent).toBe('Новый клиент');
-    for (const [name, value] of Object.entries({
-      firstName: client.firstName, lastName: client.lastName, email: client.email, phone0: client.phones[0],
-    })) {
-      typeValue(editor, name, value);
+    expect(editor.querySelector<HTMLInputElement>('input[name="country"]')?.value).toBe('Россия');
+    expect(typeValue(editor, 'firstName', 'иван').value).toBe('Иван');
+    expect(typeValue(editor, 'lastName', 'петров').value).toBe('Петров');
+
+    const includeContacts = label === 'Выбрать автора';
+    if (includeContacts) {
+      expect(typeValue(editor, 'email', client.email).value).toBe('Ivan@example.test');
+      typeValue(editor, 'phone0', client.phones[0]);
     }
+
     editor.querySelector('form')!.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
     const request = http.expectOne({method: 'POST', url: clientEndpoint});
-    expect(request.request.body).toMatchObject({email: client.email, phones: client.phones});
-    request.flush(client);
+    expect(request.request.body).toMatchObject({
+      firstName: client.firstName,
+      lastName: client.lastName,
+      country: 'Россия',
+      email: includeContacts ? 'Ivan@example.test' : null,
+      phones: includeContacts ? client.phones : [],
+    });
+    request.flush({...request.request.body, id: client.id});
     await fixture.whenStable();
     fixture.detectChanges();
 

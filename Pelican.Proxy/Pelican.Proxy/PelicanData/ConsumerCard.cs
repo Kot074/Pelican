@@ -47,7 +47,7 @@ public sealed class ConsumerCard : IValidatableObject
     [StringLength(255)]
     public string? ApartmentNumber { get; set; }
 
-    [Required, StringLength(255), EmailAddress]
+    [StringLength(255), EmailAddress]
     public string? Email { get; set; }
 
     [StringLength(255)]
@@ -64,9 +64,9 @@ public sealed class ConsumerCard : IValidatableObject
             yield return new ValidationResult("Выберите основной телефон из списка.", [nameof(PrimaryPhoneIndex)]);
         }
 
-        if (Phones is null || Phones.Count == 0 || Phones.Any(phone => string.IsNullOrWhiteSpace(phone) || phone.Length > 64))
+        if (Phones?.Any(phone => string.IsNullOrWhiteSpace(phone) || phone.Length > 64) == true)
         {
-            yield return new ValidationResult("Укажите хотя бы один телефон. Каждый номер должен содержать от 1 до 64 символов.", [nameof(Phones)]);
+            yield return new ValidationResult("Каждый номер должен содержать от 1 до 64 символов.", [nameof(Phones)]);
         }
     }
 }

@@ -39,7 +39,7 @@
                 <input #fieldInput (mouseenter)="updateInputHint(fieldInput)" [type]="field.key === 'email' ? 'email' : 'text'" [name]="field.key" [attr.name]="field.key"
                        [required]="field.required" [email]="field.key === 'email'"
                        [pattern]="field.required ? '.*[^\\s].*' : ''" maxlength="255"
-                       [ngModel]="draft[field.key]" (ngModelChange)="changeField(field.key, $event)" #value="ngModel"
+                       [ngModel]="draft[field.key]" (ngModelChange)="changeField(field.key, $event, value, fieldInput)" #value="ngModel"
                        [attr.aria-invalid]="value.touched && value.invalid ? true : null">
               </label>
             }
@@ -55,7 +55,8 @@
                 </div>
                 <div class="consumers__phone">
                   <input #phoneInput (mouseenter)="updateInputHint(phoneInput)" type="tel" [id]="'consumer-phone-' + index" [name]="'phone' + index" [attr.name]="'phone' + index"
-                         maxlength="64" [(ngModel)]="draft.phones[index]" #number="ngModel"
+                         maxlength="64" [ngModel]="draft.phones[index]" #number="ngModel"
+                         (ngModelChange)="changePhone(index, $event, number, phoneInput)"
                        [attr.aria-invalid]="number.touched && number.invalid ? true : null">
                   @if (index < draft.phones.length - 1) {
                     <button class="consumers__button consumers__button--danger" type="button"
@@ -67,9 +68,6 @@
                             aria-label="Добавить телефон" (click)="draft.phones.push('')">+</button>
                   }
                 </div>
-              }
-              @if (form.submitted && !hasPhone()) {
-                <p class="consumers__error" role="alert">Укажите хотя бы один номер телефона.</p>
               }
             }
           </div>

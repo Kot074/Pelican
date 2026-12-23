@@ -129,10 +129,10 @@ public sealed class ConsumerDataController(PelicanDataDbContext database) : Cont
         entity.Street = card.Street?.Trim();
         entity.HouseNumber = card.HouseNumber?.Trim();
         entity.ApartmentNumber = card.ApartmentNumber?.Trim();
-        entity.Email = card.Email!.Trim();
+        entity.Email = card.Email?.Trim() ?? string.Empty;
         entity.Recipient = card.Recipient?.Trim();
-        entity.PrimaryPhoneIndex = card.PrimaryPhoneIndex;
-        entity.Phones = card.Phones.Select(phone => new ConsumerPhoneEntity { Number = phone.Trim() }).ToList();
+        entity.Phones = (card.Phones ?? []).Select(phone => new ConsumerPhoneEntity { Number = phone.Trim() }).ToList();
+        entity.PrimaryPhoneIndex = entity.Phones.Count == 0 ? 0 : card.PrimaryPhoneIndex;
     }
 
     private static ConsumerCard ToCard(ConsumerEntity entity) => new()
@@ -152,7 +152,7 @@ public sealed class ConsumerDataController(PelicanDataDbContext database) : Cont
         Street = entity.Street,
         HouseNumber = entity.HouseNumber,
         ApartmentNumber = entity.ApartmentNumber,
-        Email = entity.Email,
+        Email = entity.Email.Length == 0 ? null : entity.Email,
         Recipient = entity.Recipient,
         PrimaryPhoneIndex = entity.PrimaryPhoneIndex,
         Phones = entity.Phones.OrderBy(phone => phone.Id).Select(phone => phone.Number).ToList()

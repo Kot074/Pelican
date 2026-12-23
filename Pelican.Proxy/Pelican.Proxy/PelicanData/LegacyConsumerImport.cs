@@ -132,6 +132,8 @@ internal static class LegacyConsumerImport
         Validator.TryValidateObject(card, new ValidationContext(card), errors, validateAllProperties: true);
         return errors.SelectMany(error => error.MemberNames)
             .Concat(card.Validate(new ValidationContext(card)).SelectMany(error => error.MemberNames))
+            .Concat(string.IsNullOrWhiteSpace(card.Email) ? [nameof(card.Email)] : Array.Empty<string>())
+            .Concat(card.Phones is not { Count: > 0 } ? [nameof(card.Phones)] : Array.Empty<string>())
             .Concat(string.IsNullOrWhiteSpace(card.Patronymic) ? [nameof(card.Patronymic)] : Array.Empty<string>())
             .Distinct()
             .ToArray();
