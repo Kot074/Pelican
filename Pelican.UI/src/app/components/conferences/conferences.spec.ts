@@ -705,7 +705,7 @@ describe('Conferences', () => {
   const clientEndpoint = '/consumersApi/consumers';
   const client = {
     id: 'existing-client', firstName: 'Иван', lastName: 'Петров', email: 'ivan@example.test',
-    phones: ['12345'], primaryPhoneIndex: 0,
+    phones: ['12345'], primaryPhoneIndex: 0, recipient: 'Петров И.',
   };
 
   function typeValue(parent: ParentNode, name: string, value: string): HTMLInputElement {
@@ -746,6 +746,13 @@ describe('Conferences', () => {
     expect(typeValue(editor, 'firstName', 'иван').value).toBe('Иван');
     expect(typeValue(editor, 'lastName', 'петров').value).toBe('Петров');
 
+    typeValue(editor, 'patronymic', 'иванович');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const recipient = editor.querySelector<HTMLInputElement>('input[name="recipient"]')!;
+    expect(recipient.value).toBe('Петров Иван Иванович');
+    typeValue(editor, 'patronymic', '');
+
     const includeContacts = label === 'Выбрать автора';
     if (includeContacts) {
       expect(typeValue(editor, 'email', client.email).value).toBe('Ivan@example.test');
@@ -758,6 +765,7 @@ describe('Conferences', () => {
       firstName: client.firstName,
       lastName: client.lastName,
       country: 'Россия',
+      recipient: 'Петров Иван',
       email: includeContacts ? 'Ivan@example.test' : null,
       phones: includeContacts ? client.phones : [],
     });
@@ -800,6 +808,7 @@ describe('Conferences', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(editor.querySelector<HTMLInputElement>('input[name="email"]')?.value).toBe(client.email);
+    expect(editor.querySelector<HTMLInputElement>('input[name="recipient"]')?.value).toBe('Петров Иван');
     buttonIn(editor, 'Закрыть редактор').click();
     expect(editor.open).toBe(false);
     expect(picker.open).toBe(true);
@@ -808,11 +817,12 @@ describe('Conferences', () => {
     buttonIn(picker, 'Редактировать клиента Петров Иван').click();
     fixture.detectChanges();
     await fixture.whenStable();
+    typeValue(editor, 'recipient', 'Отдел регистрации');
     typeValue(editor, 'lastName', 'Сидоров');
     editor.querySelector('form')!.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
     const request = http.expectOne({method: 'PUT', url: clientEndpoint + '/' + client.id});
-    expect(request.request.body.lastName).toBe('Сидоров');
-    const updated = {...client, lastName: 'Сидоров'};
+    expect(request.request.body).toMatchObject({lastName: 'Сидоров', recipient: 'Отдел регистрации'});
+    const updated = {...client, lastName: 'Сидоров', recipient: 'Отдел регистрации'};
     request.flush(updated);
     clientPage([updated], 'Иван');
     await fixture.whenStable();

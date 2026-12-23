@@ -41,6 +41,10 @@ export type Consumer = Partial<Record<(typeof fieldGroups)[number]['fields'][num
 
 type SavedConsumer = Consumer & {id: string};
 
+function fullRecipient({lastName, firstName, patronymic}: Consumer): string {
+  return [lastName, firstName, patronymic].map(part => part?.trim()).filter(Boolean).join(' ');
+}
+
 @Component({
   selector: 'app-consumer-editor',
   imports: [FormsModule, ToastContainer],
@@ -74,13 +78,23 @@ export class ConsumerEditor {
     const dialog = this.dialog().nativeElement;
     if (dialog.open) return;
     const form = this.form();
-    this.recipientEdited = false;
     const draft: Consumer = {
       ...card,
       country: 'Россия',
       phones: card?.phones.length ? [...card.phones] : [''],
       primaryPhoneIndex: card?.primaryPhoneIndex ?? 0,
     };
+
+    const initials = [draft.firstName, draft.patronymic]
+      .map(name => name?.trim().charAt(0).toUpperCase())
+      .filter(Boolean)
+      .map(initial => initial + '.')
+      .join('');
+    const previousRecipient = [draft.lastName?.trim(), initials].filter(Boolean).join(' ');
+    const recipient = draft.recipient?.trim();
+    const fullName = fullRecipient(draft);
+    this.recipientEdited = !!recipient && recipient !== previousRecipient && recipient !== fullName;
+    if (!this.recipientEdited) draft.recipient = fullName;
 
     const phoneValues = Object.fromEntries(draft.phones.map((phone, index) => ['phone' + index, phone]));
     this.resetting = true;
@@ -95,16 +109,10 @@ export class ConsumerEditor {
     if (this.resetting) return;
     this.draft[field] = this.capitalize(value, model, input);
     if (field === 'recipient') this.recipientEdited = true;
-    if (this.draft.id || this.recipientEdited) return;
+    if (this.recipientEdited) return;
     if (field !== 'lastName' && field !== 'firstName' && field !== 'patronymic') return;
 
-    const {lastName, firstName, patronymic} = this.draft;
-    const initials = [firstName, patronymic]
-      .map(name => name?.trim().charAt(0).toUpperCase())
-      .filter(Boolean)
-      .map(initial => initial + '.')
-      .join('');
-    this.draft.recipient = [lastName?.trim(), initials].filter(Boolean).join(' ');
+    this.draft.recipient = fullRecipient(this.draft);
   }
 
   protected async removePhone(index: number): Promise<void> {
