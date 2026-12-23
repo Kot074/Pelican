@@ -1,0 +1,8 @@
+#!/bin/sh
+
+[ "$3" = 1 ] || exit 0
+[ -f tools/repo-search/search.mjs ] || exit 0
+[ -f .search-cache/index.sqlite ] && exit 0
+
+common_dir=$(git rev-parse --path-format=absolute --git-common-dir) || exit 1
+node "$common_dir/hooks/pelican-search-bootstrap.mjs" .
