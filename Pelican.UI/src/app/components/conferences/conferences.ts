@@ -1,6 +1,6 @@
 import {DatePipe} from '@angular/common';
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
-import {Component, computed, inject, signal} from '@angular/core';
+import {Component, computed, DestroyRef, inject, signal} from '@angular/core';
 import {toSignal} from '@angular/core/rxjs-interop';
 import {FormsModule} from '@angular/forms';
 import {ActivatedRoute, RouterLink} from '@angular/router';
@@ -28,6 +28,9 @@ interface Paper {
 }
 type PaperColumn = 'incomingNumber' | 'title' | 'authorName' | 'receivedAt';
 type SortDirection = 'ascending' | 'descending';
+
+const HOUR_MS = 60 * 60 * 1000;
+const PAYMENT_TERM_MS = 7 * 24 * HOUR_MS;
 
 const LATIN_TO_CYRILLIC: Record<string, string> = {
   a: 'а', b: 'в', c: 'с', e: 'е', h: 'н', k: 'к',
@@ -146,6 +149,7 @@ export class Conferences {
   });
   protected readonly selected = signal<Conference | null>(null);
   protected readonly papers = signal<Paper[]>([]);
+  private readonly paymentCheckTime = signal(Date.now());
   protected readonly paperSearchInput = new Subject<string>();
   private readonly paperQuery = toSignal(this.paperSearchInput.pipe(
     debounceTime(500),
@@ -205,6 +209,8 @@ export class Conferences {
   constructor() {
     const id = this.conferenceId;
     if (id) {
+      const timer = setInterval(() => this.paymentCheckTime.set(Date.now()), HOUR_MS);
+      inject(DestroyRef).onDestroy(() => clearInterval(timer));
       void this.run(async () => {
         const path = `${this.endpoint}/${id}`;
         const [conference, papers] = await Promise.all([
@@ -217,6 +223,10 @@ export class Conferences {
     } else {
       void this.show(this.route.snapshot.queryParamMap.get('archived') === 'true');
     }
+  }
+
+  protected isPaymentOverdue(paper: Paper): boolean {
+    return !paper.paidAt && this.paymentCheckTime() - Date.parse(paper.receivedAt) >= PAYMENT_TERM_MS;
   }
 
   private show(archived: boolean): Promise<void> {

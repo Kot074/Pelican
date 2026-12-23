@@ -258,6 +258,28 @@ describe('Conferences', () => {
       cell => cell.textContent.trim());
   }
 
+  it('highlights unpaid papers at the seven-day threshold and updates the open list hourly', async () => {
+    vi.useFakeTimers({toFake: ['Date', 'setInterval', 'clearInterval']});
+    vi.setSystemTime(new Date('2026-02-08T12:00:00Z'));
+    const {fixture, host} = await openPapers([
+      {...papers[0], paidAt: null, receivedAt: '2026-02-01T12:00:00Z'},
+      {...papers[1], paidAt: '2026-02-07T12:00:00Z', receivedAt: '2026-02-01T12:00:00Z'},
+      {...papers[2], paidAt: null, receivedAt: '2026-02-01T12:30:00Z'},
+    ]);
+    const overdueNumbers = () => Array.from(
+      host.querySelectorAll('.conferences__row--payment-overdue td:first-child'),
+      cell => cell.textContent.trim(),
+    );
+
+    expect(overdueNumbers()).toEqual(['10']);
+    vi.advanceTimersByTime(60 * 60 * 1000 - 1);
+    fixture.detectChanges();
+    expect(overdueNumbers()).toEqual(['10']);
+    vi.advanceTimersByTime(1);
+    fixture.detectChanges();
+    expect(overdueNumbers()).toEqual(['2/3', '10']);
+  });
+
   function typePaperQuery(host: HTMLElement, query: string): void {
     const input = host.querySelector<HTMLInputElement>('.conferences__paper-search input')!;
     input.value = query;

@@ -116,7 +116,9 @@
         </thead>
         <tbody>
           @for (paper of visiblePapers(); track paper.id) {
-            <tr [class.conferences__row]="!busy()" (click)="!busy() && edit(editor, paper)">
+            <tr [class.conferences__row]="!busy()"
+                [class.conferences__row--payment-overdue]="isPaymentOverdue(paper)"
+                (click)="!busy() && edit(editor, paper)">
               <td>{{ paper.incomingNumber }}</td>
               <td>
                 <button class="conferences__row-button" type="button" aria-haspopup="dialog"

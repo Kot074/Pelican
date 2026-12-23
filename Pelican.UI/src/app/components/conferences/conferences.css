@@ -324,6 +324,10 @@
 .conferences__row, .conferences__sort-button { cursor: pointer; }
 .conferences__row:hover, .conferences__row:focus-within { background: #edf5ff; }
 
+.conferences__row--payment-overdue { background: #fff3cd; }
+.conferences__row--payment-overdue:hover,
+.conferences__row--payment-overdue:focus-within { background: #ffe69c; }
+
 .conferences__row-button { cursor: inherit; }
 
 .conferences__client-picker[open] {
