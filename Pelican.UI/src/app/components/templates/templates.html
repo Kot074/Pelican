@@ -19,27 +19,32 @@
   @if (hasTabs()) {
   <div #receiptTabs class="templates__tabs" role="tablist" aria-label="Шаблоны уведомления"
        (keydown)="navigateTabs($event, receiptTabs)">
-    <button type="button" #receiptLetterTab id="receipt-tab-letter" role="tab" aria-controls="receipt-tab-panel"
+    <button type="button" id="receipt-tab-letter" role="tab" aria-controls="receipt-tab-panel"
             [attr.aria-selected]="activeTab() === 'letter'" [attr.tabindex]="activeTab() === 'letter' ? 0 : -1"
             [disabled]="busy() || !ready()" (click)="switchTab('letter')">Сопроводительное письмо</button>
     @if (legacyDocument()) {
-      <button type="button" id="receipt-tab-document" role="tab" aria-controls="receipt-tab-panel"
-              [attr.aria-selected]="activeTab() === 'document'" [attr.tabindex]="activeTab() === 'document' ? 0 : -1"
-              [disabled]="busy() || !ready()" (click)="switchTab('document')">Документ</button>
+      <div class="templates__attachment-tab" role="presentation">
+        <button type="button" id="receipt-tab-document" role="tab" aria-controls="receipt-tab-panel"
+                [attr.aria-selected]="activeTab() === 'document'" [attr.tabindex]="activeTab() === 'document' ? 0 : -1"
+                [disabled]="busy() || !ready()" (click)="switchTab('document')">Документ</button>
+        <button class="templates__tab-action templates__tab-action--remove" type="button"
+                aria-label="Удалить вложение «Документ»" title="Удалить вложение «Документ»"
+                [disabled]="busy() || !ready()" (click)="removeAttachment('document', receiptTabs)">×</button>
+      </div>
     }
     @for (tab of attachments(); track tab.id) {
-      <button type="button" role="tab" aria-controls="receipt-tab-panel" [id]="'receipt-tab-' + tab.id"
-              [attr.aria-selected]="activeTab() === tab.id" [attr.tabindex]="activeTab() === tab.id ? 0 : -1"
-              [disabled]="busy() || !ready()" (click)="switchTab(tab.id)">{{ tab.name }}</button>
+      <div class="templates__attachment-tab" role="presentation">
+        <button type="button" role="tab" aria-controls="receipt-tab-panel" [id]="'receipt-tab-' + tab.id"
+                [attr.aria-selected]="activeTab() === tab.id" [attr.tabindex]="activeTab() === tab.id ? 0 : -1"
+                [disabled]="busy() || !ready()" (click)="switchTab(tab.id)">{{ tab.name }}</button>
+        <button class="templates__tab-action templates__tab-action--remove" type="button"
+                [attr.aria-label]="'Удалить вложение «' + tab.name + '»'" [title]="'Удалить вложение «' + tab.name + '»'"
+                [disabled]="busy() || !ready()" (click)="removeAttachment(tab.id, receiptTabs)">×</button>
+      </div>
     }
-  </div>
-  <div class="templates__attachment-actions">
-    <button class="templates__insert" type="button" aria-haspopup="dialog" [disabled]="busy() || !ready()"
-            (click)="attachmentNameError.set(''); attachmentName.value = ''; attachmentDialog.showModal()">Добавить вложение</button>
-    @if (activeTab() !== 'letter') {
-      <button class="templates__insert" type="button" [disabled]="busy() || !ready()"
-              (click)="removeAttachment(); receiptLetterTab.focus()">Удалить вкладку</button>
-    }
+    <button class="templates__tab-action" type="button" aria-haspopup="dialog"
+            aria-label="Добавить вложение" title="Добавить вложение" [disabled]="busy() || !ready()"
+            (click)="attachmentNameError.set(''); attachmentName.value = ''; attachmentDialog.showModal()">+</button>
   </div>
   }
   <div id="receipt-tab-panel" [attr.role]="hasTabs() ? 'tabpanel' : null"

@@ -3,12 +3,38 @@
   overflow-wrap: anywhere;
 }
 
-.templates__attachment-actions {
+.templates__attachment-tab {
   display: flex;
-  flex-wrap: wrap;
-  gap: .5rem;
-  margin-block-end: .75rem;
+  align-items: center;
+  min-inline-size: 0;
+  max-inline-size: 100%;
 }
+
+.templates__attachment-tab [role="tab"] {
+  min-inline-size: 0;
+  padding-inline-end: .25rem;
+}
+
+.templates__tabs .templates__tab-action {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  align-self: center;
+  inline-size: 2rem;
+  block-size: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: .35rem;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.templates__tabs .templates__tab-action--remove {
+  font-size: 1rem;
+}
+
+.templates__tab-action:not(:disabled):hover { background-color: #edf2f7; }
+.templates__tab-action:disabled { opacity: .5; cursor: default; }
 
 .templates__attachment-preview {
   display: grid;

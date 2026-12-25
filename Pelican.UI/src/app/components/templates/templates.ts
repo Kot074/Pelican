@@ -330,10 +330,9 @@ export class Templates {
     this.switchTab(attachment.id);
   }
 
-  protected removeAttachment(): void {
-    const tab = this.activeTab();
-    if (tab === 'letter') return;
-    this.switchTab('letter');
+  protected removeAttachment(tab: Exclude<TemplateTab, 'letter'>, container: HTMLElement): void {
+    if (this.busy() || !this.ready()) return;
+    if (tab === this.activeTab()) this.switchTab('letter');
     if (tab === 'document') {
       this.legacyDocument.set(false);
       this.legacyRemoved = true;
@@ -341,6 +340,7 @@ export class Templates {
       this.attachments.update(tabs => tabs.filter(attachment => attachment.id !== tab));
       this.attachmentsChanged = true;
     }
+    container.querySelector<HTMLButtonElement>(`#receipt-tab-${this.activeTab()}`)?.focus();
   }
 
   private openFilePreview(): void {
