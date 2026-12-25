@@ -17,12 +17,16 @@ internal static class PaperReceiptEmail
             : insert.TryGetProperty("image", out _);
     });
 
-    internal static MimeEntity CreateBody(JsonElement operations, byte[]? pdf = null)
+    internal static MimeEntity CreateBody(JsonElement operations, byte[]? pdf = null,
+        IReadOnlyList<(string Name, byte[] Data, ContentType ContentType)>? files = null)
     {
         var body = new BodyBuilder();
         body.HtmlBody = RenderHtml(operations, body);
         if (pdf is not null)
             body.Attachments.Add("Прием доклада.pdf", pdf, new ContentType("application", "pdf"));
+        if (files is not null)
+            foreach (var (name, data, contentType) in files)
+                body.Attachments.Add(name, data, contentType);
         return body.ToMessageBody();
     }
 

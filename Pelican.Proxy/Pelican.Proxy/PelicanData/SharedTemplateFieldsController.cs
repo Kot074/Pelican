@@ -86,9 +86,15 @@ public sealed class SharedTemplateFieldsController(PelicanDataDbContext database
                 PaperReceiptContent.UsesField(parsed, field.LegacyKey);
         }
 
+        bool EmailUsesField(string operations)
+        {
+            var email = EmailTemplateContent.Read(operations);
+            return email.UsesField(field.Key) || email.UsesField(field.LegacyKey);
+        }
+
         var uses = new List<string>();
-        if (UsesField(template.Operations))
-            uses.Add("Сопроводительное письмо");
+        if (EmailUsesField(template.Operations))
+            uses.Add("Сопроводительное письмо или его вложения");
         if (UsesField(template.DocumentOperations ?? "[]"))
             uses.Add("Документ (PDF)");
         if (uses.Count > 0)
@@ -98,7 +104,7 @@ public sealed class SharedTemplateFieldsController(PelicanDataDbContext database
             .Select(item => item.Operations)
             .SingleOrDefaultAsync(ct);
         if (paymentOperations is not null &&
-            UsesField(paymentOperations))
+            EmailUsesField(paymentOperations))
             return Conflict(new { message = "Поле используется в шаблоне «Уведомление об оплате». Сначала удалите его из шаблона." });
         var certificateOperations = await database.Set<PaperReceiptTemplate>().AsNoTracking()
             .Where(item => item.Id == PaperReceiptTemplate.CertificateId)

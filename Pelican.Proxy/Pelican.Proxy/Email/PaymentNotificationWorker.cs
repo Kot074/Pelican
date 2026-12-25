@@ -19,7 +19,8 @@ internal sealed class PaymentNotificationWorker(
             {
                 await using var scope = scopes.CreateAsyncScope();
                 if (await ProcessNextAsync(scope.ServiceProvider.GetRequiredService<PelicanDataDbContext>(),
-                        scope.ServiceProvider.GetRequiredService<IEmailSender>(), logger, stoppingToken))
+                        scope.ServiceProvider.GetRequiredService<IEmailSender>(), logger, stoppingToken,
+                        scope.ServiceProvider.GetRequiredService<IPaperReceiptPdf>()))
                     continue;
             }
             catch (Exception error) when (!stoppingToken.IsCancellationRequested)
@@ -32,7 +33,7 @@ internal sealed class PaymentNotificationWorker(
     }
 
     internal static async Task<bool> ProcessNextAsync(PelicanDataDbContext database, IEmailSender sender,
-        ILogger logger, CancellationToken ct)
+        ILogger logger, CancellationToken ct, IPaperReceiptPdf pdf)
     {
         var now = DateTime.UtcNow;
         var ready = database.Set<PaymentNotification>()
@@ -51,8 +52,14 @@ internal sealed class PaymentNotificationWorker(
 
         try
         {
-            var body = PaperReceiptEmail.CreateBody(PaperReceiptContent.ReadTemplate(notification.Operations));
+            var email = EmailTemplateContent.Read(notification.Operations);
+            var body = await email.CreateBodyAsync(pdf, null, ct);
             await sender.SendAsync(notification.Recipient, "Уведомление об оплате", body, ct);
+        }
+        catch (PaperReceiptPdfException)
+        {
+            logger.LogWarning("Payment notification {NotificationId} could not render a PDF attachment.", notification.Id);
+            return true;
         }
         catch (EmailDeliveryUncertainException)
         {

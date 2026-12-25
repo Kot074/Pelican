@@ -228,7 +228,7 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
             .Where(item => item.Id == PaperReceiptTemplate.PaymentNotificationId)
             .Select(item => item.Operations).SingleOrDefaultAsync(ct);
         if (template is null) return UnprocessableEntity("Шаблон уведомления об оплате пуст.");
-        var operations = PaperReceiptContent.ReadTemplate(template);
+        var email = EmailTemplateContent.Read(template);
         var recipient = (await database.Set<ConsumerEntity>().AsNoTracking()
             .Where(author => author.Id == paper.AuthorId).Select(author => author.Email)
             .SingleOrDefaultAsync(ct))?.Trim();
@@ -238,9 +238,9 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         var now = DateTime.UtcNow;
         paper.PaidAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerSecond));
         var fields = await PaperReceiptFields.Resolve(database, paper, conference.Name,
-            PaperReceiptContent.UsesField(operations, "coauthors"), ct);
-        var letter = PaperReceiptContent.Render(operations, fields);
-        if (!PaperReceiptEmail.HasContent(letter))
+            email.UsesField("coauthors"), ct);
+        var rendered = email.MapOperations(ops => PaperReceiptContent.Render(ops, fields));
+        if (!PaperReceiptEmail.HasContent(rendered.Operations))
             return UnprocessableEntity("Письмо по шаблону уведомления об оплате пусто.");
 
         database.Add(new PaymentNotification
@@ -248,7 +248,7 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
             Id = Guid.NewGuid(),
             PaperId = paperId,
             Recipient = recipient,
-            Operations = letter.GetRawText(),
+            Operations = rendered.Write(),
             AvailableAt = now
         });
         await database.SaveChangesAsync(ct);

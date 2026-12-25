@@ -1,5 +1,6 @@
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {ChangeDetectorRef, Component, computed, DestroyRef, ElementRef, inject, signal, viewChild, ViewEncapsulation} from '@angular/core';
+import {DomSanitizer} from '@angular/platform-browser';
 import {observePaperReceiptPagination} from '../common/paper-receipt-pagination';
 import Quill, {Delta, type Op, type Range} from 'quill';
 import {TableCell, type TableContainer, type TableRow} from 'quill/formats/table.js';
@@ -17,7 +18,7 @@ import {
   PaperReceiptImage, paperReceiptImageLimit, paperReceiptImageTypes, paperReceiptSizeLimit, paperReceiptTableAlignments,
   PaperReceiptEditor, PaperReceiptLineBreak, PaperReceiptPageBreak, paperReceiptCellParagraphs, paperReceiptTableBorders,
   paperReceiptTableDimensionLimit, paperReceiptVerticalAlignments, setPaperReceiptContents, setPaperReceiptPdfWidth,
-  paperPdfMargins, isPaperPdfMargins, type PaperPdfMargins, type PaperReceiptDocument, type PaperReceiptField,
+  paperPdfMargins, isPaperPdfMargins, type PaperPdfMargins, type PaperReceiptDocument, type PaperReceiptField, type EmailTemplateAttachment,
 } from '../common/paper-receipt-document';
 import {TemplateFieldPicker} from './template-field-picker/template-field-picker';
 import {readTemplateClipboard, writeTemplateClipboard, type TemplateClipboard} from './templates-clipboard';
@@ -34,7 +35,20 @@ type TableDimension = 'tableColumnWidth' | 'tableRowHeight';
 type TableSpan = 'tableColSpan' | 'tableRowSpan';
 type ClipboardAction = 'copy' | 'cut' | 'paste';
 type EditorDropdown = 'table';
-type TemplateTab = 'letter' | 'document';
+type TemplateTab = 'letter' | 'document' | `attachment-${number}`;
+const attachmentsSizeLimit = 20 * 1024 * 1024;
+const attachmentPreviewTypes: Record<string, string> = {
+  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif',
+  webp: 'image/webp', bmp: 'image/bmp', avif: 'image/avif', ico: 'image/x-icon', pdf: 'application/pdf',
+};
+
+interface AttachmentTab {
+  id: `attachment-${number}`;
+  name: string;
+  draft?: TemplateDraft;
+  data?: string;
+}
+
 type TemplateKind = 'paper-receipt' | 'payment-notification' | 'certificate' | 'agreement';
 
 interface TemplateDraft {
@@ -65,7 +79,7 @@ interface CellSelectionPointer {
   selector: 'app-templates',
   templateUrl: './templates.html',
   imports: [TemplateFieldPicker],
-  styleUrls: ['./templates.css', './template-conditions.css'],
+  styleUrls: ['./templates.css', './template-conditions.css', './template-attachments.css'],
   encapsulation: ViewEncapsulation.None,
   host: {
     '(document:selectionchange)': 'updateNativeCellSelection()',
@@ -78,12 +92,29 @@ export class Templates {
   private schedulePagination?: () => void;
   private readonly http = inject(HttpClient);
   private readonly toast = inject(ToastService);
+  private readonly sanitizer = inject(DomSanitizer);
   private readonly fieldPicker = viewChild<TemplateFieldPicker>('fieldPicker');
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly tableSizeDialog = viewChild.required<ElementRef<HTMLDialogElement>>('tableSizeDialog');
   private readonly tableSizeInput = viewChild.required<ElementRef<HTMLInputElement>>('tableSizeInput');
   protected readonly templateKind = signal<TemplateKind>('paper-receipt');
-  protected readonly hasTabs = computed(() => this.templateKind() === 'paper-receipt');
+  protected readonly hasTabs = computed(() => this.templateKind() === 'paper-receipt' || this.templateKind() === 'payment-notification');
+  protected readonly legacyDocument = signal(false);
+  protected readonly attachments = signal<AttachmentTab[]>([]);
+  protected readonly attachmentNameError = signal('');
+  protected readonly readingAttachment = signal(false);
+  protected readonly activeAttachment = computed(() => this.attachments().find(tab => tab.id === this.activeTab()));
+  protected readonly filePreview = signal<{url: string; type: string} | null>(null);
+  protected readonly pdfPreview = computed(() => {
+    const preview = this.filePreview();
+    return preview?.type === 'application/pdf' && navigator.pdfViewerEnabled
+      ? this.sanitizer.bypassSecurityTrustResourceUrl(preview.url)
+      : null;
+  });
+  protected readonly editingPdf = computed(() => this.activeTab() === 'document' || Boolean(this.activeAttachment()?.draft));
+  private attachmentId = 0;
+  private attachmentsChanged = false;
+  private legacyRemoved = false;
   protected readonly templateTitle = computed(() => ({
     'paper-receipt': 'Шаблоны уведомления о приеме доклада',
     'payment-notification': 'Шаблон уведомления об оплате',
@@ -96,7 +127,7 @@ export class Templates {
   private cellSelection?: CellSelection;
   private selectionPointer?: CellSelectionPointer;
   private extendingSelectionWithShift = false;
-  private drafts: Record<TemplateTab, TemplateDraft> = {letter: {operations: []}, document: {operations: []}};
+  private drafts: Record<'letter' | 'document', TemplateDraft> = {letter: {operations: []}, document: {operations: []}};
   protected readonly activeTab = signal<TemplateTab>('letter');
   protected readonly pageMargins = signal<PaperPdfMargins>(paperPdfMargins([], false));
   protected readonly pageSides = [
@@ -174,6 +205,11 @@ export class Templates {
 
     const editor = this.editor ??= this.createEditor(dialog, toolbar, editorHost);
     this.templateKind.set(kind);
+    this.clearFilePreview();
+    this.attachments.set([]);
+    this.attachmentsChanged = false;
+    this.legacyRemoved = false;
+    this.legacyDocument.set(false);
     this.error.set('');
     this.activeTab.set(kind === 'certificate' || kind === 'agreement' ? 'document' : 'letter');
     this.resetEditorControls();
@@ -181,14 +217,21 @@ export class Templates {
     this.busy.set(true);
     dialog.showModal();
     try {
-      const {operations, documentOperations, fields} = await firstValueFrom(this.http.get<PaperReceiptDocument>(this.endpoint()));
+      const {operations, documentOperations, fields, attachments, legacyDocumentRemoved} = await firstValueFrom(this.http.get<PaperReceiptDocument>(this.endpoint()));
       this.fields.set(fields ?? []);
       const pdf = documentOperations ?? [];
       this.savedMargins = paperPdfMargins(pdf, kind === 'certificate');
       this.hasSavedMargins = pdf.length > 0 && isPaperPdfMargins(pdf[0]);
       this.pageMargins.set(this.savedMargins);
       this.drafts = {letter: {operations}, document: {operations: pdf}};
-      this.loadDraft(editor, this.drafts[this.activeTab()]);
+      this.legacyDocument.set(kind === 'paper-receipt' && !legacyDocumentRemoved);
+      this.attachments.set((attachments ?? []).map(attachment => ({
+        id: `attachment-${++this.attachmentId}`,
+        name: attachment.name,
+        data: attachment.data ?? undefined,
+        draft: attachment.operations ? {operations: attachment.operations} : undefined,
+      })));
+      this.loadDraft(editor, this.currentDraft()!);
       this.ready.set(true);
     } catch {
       this.error.set('Не удалось загрузить сохранённый шаблон.');
@@ -205,24 +248,118 @@ export class Templates {
     this.activeTab.set(tab);
     this.error.set('');
     this.resetEditorControls();
-    this.loadDraft(editor, this.drafts[tab]);
+    this.clearFilePreview();
+    const draft = this.currentDraft();
+    if (draft) {
+      this.loadDraft(editor, draft);
+    } else {
+      this.openFilePreview();
+    }
+  }
+
+  private currentDraft(): TemplateDraft | undefined {
+    const tab = this.activeTab();
+    return tab === 'letter' || tab === 'document' ? this.drafts[tab] : this.activeAttachment()?.draft;
   }
 
   protected navigateTabs(event: KeyboardEvent, container: HTMLElement): void {
-    if (this.busy() || !this.ready()) return;
+    const tabs = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]:not(:disabled)'));
+    const current = tabs.indexOf(event.target as HTMLButtonElement);
+    if (current < 0) return;
 
-    let next: TemplateTab;
+    let next: number;
     switch (event.key) {
-      case 'Home': next = 'letter'; break;
-      case 'End': next = 'document'; break;
-      case 'ArrowLeft':
-      case 'ArrowRight': next = this.activeTab() === 'letter' ? 'document' : 'letter'; break;
+      case 'Home': next = 0; break;
+      case 'End': next = tabs.length - 1; break;
+      case 'ArrowLeft': next = (current + tabs.length - 1) % tabs.length; break;
+      case 'ArrowRight': next = (current + 1) % tabs.length; break;
       default: return;
     }
-
     event.preventDefault();
-    this.switchTab(next);
-    container.querySelector<HTMLButtonElement>(`#receipt-tab-${next}`)?.focus();
+    tabs[next].click();
+    tabs[next].focus();
+  }
+
+  protected createPdfAttachment(dialog: HTMLDialogElement, name: string): void {
+    const label = name.trim();
+    const filename = /\.pdf$/i.test(label) ? label : `${label}.pdf`;
+    if (!label || filename.length > 255 || /[/\\\u0000-\u001f\u007f]/.test(filename)) {
+      this.attachmentNameError.set('Введите допустимое имя файла.');
+      return;
+    }
+    this.addAttachment({id: `attachment-${++this.attachmentId}`, name: filename, draft: {operations: []}});
+    dialog.close();
+  }
+
+  protected chooseAttachmentFile(dialog: HTMLDialogElement): void {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.onchange = () => {
+      const file = input.files?.[0];
+      if (file && dialog.open) void this.readAttachment(file, dialog);
+    };
+    input.click();
+  }
+
+  private async readAttachment(file: File, dialog: HTMLDialogElement): Promise<void> {
+    this.attachmentNameError.set('');
+    if (Math.ceil(file.size / 3) * 4 > attachmentsSizeLimit) {
+      this.attachmentNameError.set('Файл превышает допустимый размер вложения.');
+      return;
+    }
+    this.readingAttachment.set(true);
+    try {
+      const data = (await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      })).split(',')[1];
+      this.addAttachment({id: `attachment-${++this.attachmentId}`, name: file.name, data});
+      dialog.close();
+    } catch {
+      this.attachmentNameError.set('Не удалось прочитать файл.');
+    } finally {
+      this.readingAttachment.set(false);
+    }
+  }
+
+  private addAttachment(attachment: AttachmentTab): void {
+    this.attachments.update(tabs => [...tabs, attachment]);
+    this.attachmentsChanged = true;
+    this.switchTab(attachment.id);
+  }
+
+  protected removeAttachment(): void {
+    const tab = this.activeTab();
+    if (tab === 'letter') return;
+    this.switchTab('letter');
+    if (tab === 'document') {
+      this.legacyDocument.set(false);
+      this.legacyRemoved = true;
+    } else {
+      this.attachments.update(tabs => tabs.filter(attachment => attachment.id !== tab));
+      this.attachmentsChanged = true;
+    }
+  }
+
+  private openFilePreview(): void {
+    const file = this.activeAttachment();
+    if (file?.data === undefined) return;
+    const bytes = Uint8Array.from(atob(file.data), character => character.charCodeAt(0));
+    const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
+    let type = attachmentPreviewTypes[extension] ?? 'application/octet-stream';
+    if (type === 'application/pdf' && new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') {
+      type = 'application/octet-stream';
+    }
+    const url = URL.createObjectURL(new Blob([bytes], {type}));
+    this.filePreview.set({url, type});
+  }
+
+  protected clearFilePreview(): void {
+    const preview = this.filePreview();
+    if (preview) URL.revokeObjectURL(preview.url);
+    this.filePreview.set(null);
   }
 
   protected selectToolbarTab(tab: ToolbarTab): void {
@@ -251,7 +388,8 @@ export class Templates {
   }
 
   private captureDraft(editor: Quill): void {
-    const draft = this.drafts[this.activeTab()];
+    const draft = this.currentDraft();
+    if (!draft) return;
     const contents = editor.getContents();
     draft.operations = contents.ops.map(operation => {
       const emptyColor = operation.attributes?.['color'] === '';
@@ -276,8 +414,8 @@ export class Templates {
   private loadDraft(editor: Quill, draft: TemplateDraft): void {
     this.clearListMarkerSelection();
     editor.history.clear();
-    const document = this.activeTab() === 'document';
-    setPaperReceiptPdfWidth(editor, document ? this.pageMargins() : undefined);
+    const margins = this.activeTab() === 'document' ? this.pageMargins() : paperPdfMargins(draft.operations, false);
+    setPaperReceiptPdfWidth(editor, this.editingPdf() ? margins : undefined);
     setPaperReceiptContents(editor, draft.operations);
     this.schedulePagination?.();
     draft.baseline ??= editor.getContents();
@@ -335,7 +473,7 @@ export class Templates {
 
   protected insertPageBreak(range?: Range): boolean {
     const editor = this.editor;
-    if (!editor || !this.ready() || this.busy() || this.activeTab() !== 'document') return false;
+    if (!editor || !this.ready() || this.busy() || !this.editingPdf()) return false;
 
     if (!range) {
       editor.focus({preventScroll: true});
@@ -1230,14 +1368,33 @@ export class Templates {
         ? [{insert: {pageMargins: margins}}, ...content]
         : content;
     }
-    const {operations, documentOperations} = payload;
-    if (!operations && !documentOperations) {
+    if (this.legacyRemoved) {
+      payload.documentOperations = [];
+      payload.legacyDocumentRemoved = true;
+    }
+    if (this.attachmentsChanged || this.attachments().some(tab => tab.draft?.changed)) {
+      const attachments = this.attachments().map(({name, data, draft}) =>
+        ({name, data, operations: draft?.operations}));
+      if (attachments.some(attachment => attachment.operations &&
+        !attachment.operations.some(op => typeof op.insert === 'string' ? op.insert.trim() : op.insert &&
+          ('image' in op.insert || 'paperField' in op.insert)))) {
+        this.error.set('Заполните содержимое всех шаблонов вложений или удалите пустые вкладки.');
+        return;
+      }
+      payload.attachments = attachments;
+    }
+    const {operations, documentOperations, attachments} = payload;
+    if (!operations && !documentOperations && !attachments) {
       dialog.close();
       return;
     }
     const encoder = new TextEncoder();
-    if ([operations, documentOperations].some(ops => ops && encoder.encode(JSON.stringify(ops)).length > paperReceiptSizeLimit)) {
+    if ([operations, documentOperations, ...(attachments ?? []).map(item => item.operations)].some(ops => ops && encoder.encode(JSON.stringify(ops)).length > paperReceiptSizeLimit)) {
       this.error.set('Размер шаблона превышает 2 МиБ. Уменьшите изображения или удалите часть из них.');
+      return;
+    }
+    if (attachments && encoder.encode(JSON.stringify(attachments)).length > attachmentsSizeLimit) {
+      this.error.set('Суммарный размер данных вложений превышает 20 МиБ.');
       return;
     }
     this.error.set('');
@@ -1249,8 +1406,10 @@ export class Templates {
       this.toast.success('Шаблон сохранён.');
     } catch (error) {
       this.error.set(error instanceof HttpErrorResponse && error.status === 413
-        ? 'Размер шаблона превышает 2 МиБ.'
-        : 'Не удалось сохранить шаблон.');
+        ? 'Превышен допустимый размер шаблона и вложений.'
+        : error instanceof HttpErrorResponse && typeof error.error === 'string'
+          ? error.error
+          : 'Не удалось сохранить шаблон.');
     } finally {
       editor.enable();
       this.busy.set(false);
@@ -1357,7 +1516,7 @@ export class Templates {
             ['IMG', (node: HTMLImageElement, delta: Delta) =>
               isPaperReceiptImage(node.getAttribute('src') ?? '') ? delta : new Delta()],
             ['div.paper-receipt__page-break', (_node: HTMLElement, delta: Delta) =>
-              this.activeTab() === 'document' && !this.inTable() ? delta : new Delta()],
+              this.editingPdf() && !this.inTable() ? delta : new Delta()],
           ],
         },
       },
@@ -1417,6 +1576,7 @@ export class Templates {
     const pagination = observePaperReceiptPagination(editor, dialog);
     this.schedulePagination = pagination.schedule;
     this.destroyRef.onDestroy(pagination.dispose);
+    this.destroyRef.onDestroy(() => this.clearFilePreview());
     return editor;
   }
 

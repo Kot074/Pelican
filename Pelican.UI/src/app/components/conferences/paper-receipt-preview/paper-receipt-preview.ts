@@ -33,6 +33,8 @@ export class PaperReceiptPreview {
   private previewUrl = '';
   protected readonly loadError = signal('');
   protected readonly plainPreview = signal<{letter: string; document: string} | null>(null);
+  protected readonly legacyDocumentRemoved = signal(false);
+  protected readonly attachmentNames = signal<string[]>([]);
   protected readonly activeTab = signal<ReceiptTab>('letter');
   readonly canSend = input(false);
   readonly receiptSent = output<void>();
@@ -61,6 +63,7 @@ export class PaperReceiptPreview {
     this.loadError.set('');
     this.plainPreview.set(null);
     this.activeTab.set('letter');
+    this.attachmentNames.set([]);
 
     try {
       const result = await firstValueFrom(this.http.get<PaperReceiptDocument>(url).pipe(
@@ -68,17 +71,19 @@ export class PaperReceiptPreview {
         retry({count: 1, delay: (error: unknown) =>
           this.isTransient(error) ? timer(750) : throwError(() => error)}),
       ));
-      const {operations, documentOperations = [], revision} = result ?? {};
+      const {operations, documentOperations = [], revision, legacyDocumentRemoved, attachmentNames} = result ?? {};
       if (!Array.isArray(operations) || !Array.isArray(documentOperations) ||
           [...operations, ...documentOperations].some(operation => !operation || typeof operation !== 'object')) {
         this.loadError.set('Сервер вернул некорректные данные предпросмотра.');
         return;
       }
 
+      this.legacyDocumentRemoved.set(legacyDocumentRemoved === true);
+      this.attachmentNames.set(attachmentNames ?? []);
       if (!this.renderPreview(operations, documentOperations)) return;
       if (!this.hasContent(operations)) {
         this.toast.error('Сопроводительное письмо пусто. Проверьте шаблон письма и поля доклада.');
-      } else if (!this.hasContent(documentOperations)) {
+      } else if (!this.legacyDocumentRemoved() && !this.hasContent(documentOperations)) {
         this.toast.error('Документ пуст. Проверьте шаблон документа и поля доклада.');
       } else if (typeof revision === 'string' && revision) {
         this.pendingReceipt.set({url, revision});
@@ -149,6 +154,7 @@ export class PaperReceiptPreview {
   }
 
   protected selectTab(tab: ReceiptTab): void {
+    if (tab === 'document' && this.legacyDocumentRemoved()) return;
     this.activeTab.set(tab);
     if (tab === 'document') this.documentPagination?.schedule();
   }

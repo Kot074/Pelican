@@ -22,8 +22,9 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
 
         var template = await LoadTemplate(cancellationToken);
         var (fields, aliases) = await LoadCatalog(cancellationToken);
-        return Ok(new PaperReceiptTemplateDocument(
-            PaperReceiptContent.WithSharedFieldKeys(ParseOperations(template.Operations), aliases), fields,
+        var email = EmailTemplateContent.Read(template.Operations).MapOperations(ops => PaperReceiptContent.WithSharedFieldKeys(ops, aliases));
+        return Ok(new PaperReceiptTemplateDocument(email.Operations, fields, Attachments: email.Attachments,
+            LegacyDocumentRemoved: email.LegacyDocumentRemoved ? true : null,
             DocumentOperations: PaperReceiptContent.WithSharedFieldKeys(ParseOperations(template.DocumentOperations ?? "[]"), aliases)));
     }
 
@@ -37,8 +38,8 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
             .Select(template => template.Operations)
             .SingleOrDefaultAsync(cancellationToken);
         var (fields, aliases) = await LoadCatalog(cancellationToken);
-        return Ok(new PaperReceiptTemplateDocument(
-            PaperReceiptContent.WithSharedFieldKeys(ParseOperations(operations ?? "[]"), aliases), fields));
+        var email = EmailTemplateContent.Read(operations ?? "[]").MapOperations(ops => PaperReceiptContent.WithSharedFieldKeys(ops, aliases));
+        return Ok(new PaperReceiptTemplateDocument(email.Operations, fields, Attachments: email.Attachments));
     }
 
     [HttpGet("templates/certificate")]
@@ -86,12 +87,12 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
     }
 
     [HttpPut("templates/paper-receipt")]
-    [RequestSizeLimit(2 * TemplateSizeLimit + 1024)]
+    [RequestSizeLimit(2 * TemplateSizeLimit + EmailTemplateContent.AttachmentSizeLimit + 1024)]
     public Task<IActionResult> Save(PaperReceiptTemplateDocument document, CancellationToken cancellationToken) =>
         SaveTemplate(document, PaperReceiptTemplate.SharedId, cancellationToken);
 
     [HttpPut("templates/payment-notification")]
-    [RequestSizeLimit(TemplateSizeLimit + 1024)]
+    [RequestSizeLimit(TemplateSizeLimit + EmailTemplateContent.AttachmentSizeLimit + 1024)]
     public Task<IActionResult> SavePaymentNotification(PaperReceiptTemplateDocument document, CancellationToken cancellationToken) =>
         SaveTemplate(document, PaperReceiptTemplate.PaymentNotificationId, cancellationToken);
 
@@ -111,6 +112,7 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         if (!User.IsInRole("Admin")) return StatusCode(403);
         var letter = document.Operations;
         var pdf = document.DocumentOperations;
+        var attachments = document.Attachments;
         var isCertificate = templateId == PaperReceiptTemplate.CertificateId;
         var isAgreement = templateId == PaperReceiptTemplate.AgreementId;
         if (templateId == PaperReceiptTemplate.PaymentNotificationId && pdf is not null)
@@ -119,7 +121,13 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
             return BadRequest("Шаблон справки содержит только документ.");
         if (isAgreement && letter.ValueKind != JsonValueKind.Undefined)
             return BadRequest("Шаблон договора содержит только документ.");
-        if ((letter.ValueKind == JsonValueKind.Undefined && pdf is null) ||
+        if (document.LegacyDocumentRemoved is not null && templateId != PaperReceiptTemplate.SharedId)
+            return BadRequest("В этом шаблоне нет отдельного документа.");
+        if (attachments is not null && ((isCertificate || isAgreement) ||
+            EmailTemplateContent.AttachmentSize(attachments) > EmailTemplateContent.AttachmentSizeLimit ||
+            attachments.Any(attachment => !IsValidAttachment(attachment))))
+            return BadRequest("Проверьте имена, содержимое и размер вложений.");
+        if ((letter.ValueKind == JsonValueKind.Undefined && pdf is null && attachments is null && document.LegacyDocumentRemoved is null) ||
             (letter.ValueKind != JsonValueKind.Undefined && !IsValidTemplate(letter, allowPageBreaks: false)) ||
             (pdf is { } operations && !IsValidTemplate(operations, allowPageBreaks: true, certificate: isCertificate, agreement: isAgreement)))
         {
@@ -130,7 +138,8 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         var shared = await database.Set<SharedTemplateField>().AsNoTracking().ToListAsync(cancellationToken);
         var keys = shared.SelectMany(field => new[] { field.Key, field.LegacyKey }).ToHashSet();
         if ((letter.ValueKind != JsonValueKind.Undefined && !IsValidTemplate(letter, false, keys)) ||
-            (pdf is { } doc && !IsValidTemplate(doc, true, keys, isCertificate, isAgreement)))
+            (pdf is { } doc && !IsValidTemplate(doc, true, keys, isCertificate, isAgreement)) ||
+            attachments?.Any(attachment => attachment.Operations is { } ops && !IsValidTemplate(ops, true, keys)) == true)
             return BadRequest("Одно из полей удалено из справочника. Обновите шаблон.");
         var template = await database.Set<PaperReceiptTemplate>()
             .FindAsync([templateId], cancellationToken);
@@ -140,7 +149,13 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
             template = new PaperReceiptTemplate { Id = templateId };
             database.Add(template);
         }
-        if (letter.ValueKind != JsonValueKind.Undefined) template.Operations = letter.GetRawText();
+        if (letter.ValueKind != JsonValueKind.Undefined || attachments is not null || document.LegacyDocumentRemoved is not null)
+        {
+            var email = EmailTemplateContent.Read(template.Operations);
+            template.Operations = new EmailTemplateContent(
+                letter.ValueKind == JsonValueKind.Undefined ? email.Operations : letter,
+                attachments ?? email.Attachments, document.LegacyDocumentRemoved ?? email.LegacyDocumentRemoved).Write();
+        }
         if (pdf is { } documentOperations) template.DocumentOperations = documentOperations.GetRawText();
         await database.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
@@ -240,8 +255,10 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         var receipt = await PrepareReceipt(id, paperId, cancellationToken);
         return receipt is null
             ? NotFound()
-            : Ok(new PaperReceiptTemplateDocument(receipt.Letter, Revision: receipt.Revision,
-                DocumentOperations: receipt.Document));
+            : Ok(new PaperReceiptTemplateDocument(receipt.Email.Operations, Revision: receipt.Revision,
+                DocumentOperations: receipt.Document,
+                LegacyDocumentRemoved: receipt.Email.LegacyDocumentRemoved ? true : null,
+                AttachmentNames: receipt.Email.Attachments.Select(attachment => attachment.Name).ToArray()));
     }
 
     [HttpGet("{id:guid}/papers/{paperId:guid}/receipt/document")]
@@ -263,9 +280,10 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         if (receipt is null) return NotFound();
         if (request.Revision != receipt.Revision)
             return Conflict(new { message = "Данные изменились. Закройте окно и откройте предпросмотр заново." });
-        if (!PaperReceiptEmail.HasContent(receipt.Letter))
+        if (!PaperReceiptEmail.HasContent(receipt.Email.Operations))
             return UnprocessableEntity(new { message = "Сопроводительное письмо пусто." });
-        if (!PaperReceiptEmail.HasContent(receipt.Document))
+
+        if (!receipt.Email.LegacyDocumentRemoved && !PaperReceiptEmail.HasContent(receipt.Document))
             return UnprocessableEntity(new { message = "Документ пуст." });
 
         var recipient = await database.Set<ConsumerEntity>().AsNoTracking()
@@ -278,8 +296,10 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
 
         try
         {
-            var attachment = await pdf.CreateAsync(receipt.Document, cancellationToken);
-            var body = PaperReceiptEmail.CreateBody(receipt.Letter, attachment);
+            var attachment = !receipt.Email.LegacyDocumentRemoved
+                ? await pdf.CreateAsync(receipt.Document, cancellationToken)
+                : null;
+            var body = await receipt.Email.CreateBodyAsync(pdf, attachment, cancellationToken);
             await sender.SendAsync(recipient, "Прием доклада", body, cancellationToken);
             return NoContent();
         }
@@ -303,16 +323,16 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         if (source is null) return null;
 
         var template = await LoadTemplate(cancellationToken);
-        var letter = ParseOperations(template.Operations);
+        var email = EmailTemplateContent.Read(template.Operations);
         var document = ParseOperations(template.DocumentOperations ?? "[]");
         var fields = await PaperReceiptFields.Resolve(database, source.Paper, source.Conference,
-            PaperReceiptContent.UsesField(letter, "coauthors") || PaperReceiptContent.UsesField(document, "coauthors"),
+            email.UsesField("coauthors") || PaperReceiptContent.UsesField(document, "coauthors"),
             cancellationToken);
-        var renderedLetter = PaperReceiptContent.Render(letter, fields);
+        var renderedEmail = email.MapOperations(ops => PaperReceiptContent.Render(ops, fields));
         var renderedDocument = PaperReceiptContent.Render(document, fields);
-        var revisionInput = $"{id:N}{paperId:N}{source.Paper.AuthorId:N}\n{renderedLetter.GetRawText()}\n{renderedDocument.GetRawText()}";
+        var revisionInput = $"{id:N}{paperId:N}{source.Paper.AuthorId:N}\n{renderedEmail.Write()}\n{renderedDocument.GetRawText()}";
         var revision = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(revisionInput)));
-        return new PreparedReceipt(source.Paper.AuthorId, renderedLetter, renderedDocument, revision);
+        return new PreparedReceipt(source.Paper.AuthorId, renderedEmail, renderedDocument, revision);
     }
 
     private async Task<PaperReceiptTemplate> LoadTemplate(CancellationToken cancellationToken) =>
@@ -331,12 +351,29 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
             (allowPageBreaks && (PaperReceiptContent.IsPageBreakOperation(item.operation) ||
                 item.index == 0 && PaperPdfMargins.Read(item.operation) is not null)));
 
-    private sealed record PreparedReceipt(Guid AuthorId, JsonElement Letter, JsonElement Document, string Revision);
+    private static bool IsValidAttachment(EmailTemplateAttachment? attachment)
+    {
+        if (attachment is null || string.IsNullOrWhiteSpace(attachment.Name) || attachment.Name.Length > 255 ||
+            attachment.Name is "." or ".." || attachment.Name.Any(ch => char.IsControl(ch) || ch is '/' or '\\'))
+            return false;
+
+        return attachment.Operations is { } operations
+            ? attachment.Data is null && attachment.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) &&
+                IsValidTemplate(operations, true) && (PaperReceiptEmail.HasContent(operations) ||
+                    operations.EnumerateArray().Any(op => op.GetProperty("insert") is { ValueKind: JsonValueKind.Object } insert &&
+                        insert.TryGetProperty("paperField", out _)))
+            : attachment.Data is not null;
+    }
+
+    private sealed record PreparedReceipt(Guid AuthorId, EmailTemplateContent Email, JsonElement Document, string Revision);
 }
 
 public sealed record PaperReceiptTemplateDocument(JsonElement Operations = default,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<PaperReceiptField>? Fields = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Revision = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? DocumentOperations = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? DocumentOperations = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<EmailTemplateAttachment>? Attachments = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? LegacyDocumentRemoved = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? AttachmentNames = null);
 
 public sealed record PaperReceiptSendRequest([Required, StringLength(64, MinimumLength = 64)] string Revision, string? AttemptId = null);

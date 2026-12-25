@@ -8,11 +8,11 @@
     <p role="status">Доступен только текст. Чтобы отправить уведомление, повторите загрузку полного предпросмотра.</p>
   }
   <div class="paper-receipt__tabs" role="tablist" aria-label="Предпросмотр уведомления"
-       [hidden]="!ready()" (keydown)="navigateTabs($event, letterTab, documentTab)">
+       [hidden]="!ready()" (keydown)="!legacyDocumentRemoved() && navigateTabs($event, letterTab, documentTab)">
     <button #letterTab type="button" id="paper-receipt-tab-letter" role="tab" aria-controls="paper-receipt-panel-letter"
             [attr.aria-selected]="activeTab() === 'letter'" [attr.tabindex]="activeTab() === 'letter' ? 0 : -1"
             (click)="selectTab('letter')">Сопроводительное письмо</button>
-    <button #documentTab type="button" id="paper-receipt-tab-document" role="tab" aria-controls="paper-receipt-panel-document"
+    <button #documentTab type="button" [hidden]="legacyDocumentRemoved()" id="paper-receipt-tab-document" role="tab" aria-controls="paper-receipt-panel-document"
             [attr.aria-selected]="activeTab() === 'document'" [attr.tabindex]="activeTab() === 'document' ? 0 : -1"
             (click)="selectTab('document')">Документ</button>
   </div>
@@ -26,6 +26,12 @@
     <div #document class="paper-receipt__document" [hidden]="!!plainPreview()"></div>
     @if (plainPreview(); as preview) { <div class="paper-receipt__plain">{{ preview.document }}</div> }
   </div>
+  @if (ready() && attachmentNames().length) {
+    <p>Вложения письма</p>
+    <ul>
+      @for (name of attachmentNames(); track $index) { <li>{{ name }}</li> }
+    </ul>
+  }
   <form method="dialog">
     @if (!busy() && (loadError() || plainPreview())) {
       <button class="paper-receipt__close" type="button" (click)="load()">Повторить загрузку</button>

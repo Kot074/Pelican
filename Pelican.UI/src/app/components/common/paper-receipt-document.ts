@@ -14,9 +14,18 @@ export interface PaperReceiptField {
   options?: readonly string[] | null;
 }
 
+export interface EmailTemplateAttachment {
+  name: string;
+  operations?: Op[];
+  data?: string;
+}
+
 export interface PaperReceiptDocument {
   operations: Op[];
   documentOperations?: Op[];
+  attachments?: EmailTemplateAttachment[];
+  legacyDocumentRemoved?: boolean;
+  attachmentNames?: string[];
   fields?: PaperReceiptField[];
   revision?: string;
 }

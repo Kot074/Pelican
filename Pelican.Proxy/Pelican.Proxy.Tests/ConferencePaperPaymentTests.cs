@@ -15,8 +15,10 @@ namespace Pelican.Proxy.Tests;
 
 public sealed class ConferencePaperPaymentTests
 {
-    [Fact]
-    public async Task PaymentQueuesLetterOnceAndDeliveryCanRetryAfterCommit()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task PaymentQueuesLetterOnceAndDeliveryCanRetryAfterCommit(bool attachFile)
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");
         await connection.OpenAsync();
@@ -39,11 +41,17 @@ public sealed class ConferencePaperPaymentTests
                  {"insert":" "},{"insert":{"paperField":"paidAt"}},{"insert":"\n"}]
                 """
         };
+        var originalOperations = template.Operations;
+        var file = new EmailTemplateAttachment("Оплата.bin", Data: [0, 1, 255]);
+        if (attachFile)
+            template.Operations = new EmailTemplateContent(PaperReceiptContent.ReadTemplate(originalOperations), [file]).Write();
+
         database.AddRange(conference, author, paper);
         await database.SaveChangesAsync();
         var admin = Controller(database, "Admin");
         var reader = Controller(database, "User");
         var sender = new CapturingSender();
+        var pdf = new PaperReceiptPdf(NullLogger<PaperReceiptPdf>.Instance);
         var ct = CancellationToken.None;
 
         Assert.Equal(403, Assert.IsType<StatusCodeResult>(await reader.MarkPaid(conference.Id, paper.Id, ct)).StatusCode);
@@ -64,25 +72,39 @@ public sealed class ConferencePaperPaymentTests
         Assert.Equal(0, sender.Count);
         Assert.Null(database.Database.CurrentTransaction);
 
+        template.Operations = originalOperations;
+        await database.SaveChangesAsync();
+
         sender.Uncertain = true;
-        Assert.True(await PaymentNotificationWorker.ProcessNextAsync(database, sender, NullLogger.Instance, ct));
-        Assert.False(await PaymentNotificationWorker.ProcessNextAsync(database, sender, NullLogger.Instance, ct));
+        Assert.True(await PaymentNotificationWorker.ProcessNextAsync(database, sender, NullLogger.Instance, ct, pdf));
+        Assert.False(await PaymentNotificationWorker.ProcessNextAsync(database, sender, NullLogger.Instance, ct, pdf));
         Assert.Equal(9999, (await database.Set<PaymentNotification>().Select(item => item.AvailableAt).SingleAsync()).Year);
         await database.Set<PaymentNotification>()
             .ExecuteUpdateAsync(update => update.SetProperty(item => item.AvailableAt, DateTime.UtcNow.AddSeconds(-1)));
         sender.Uncertain = false;
         sender.Fail = true;
-        Assert.True(await PaymentNotificationWorker.ProcessNextAsync(database, sender, NullLogger.Instance, ct));
+        Assert.True(await PaymentNotificationWorker.ProcessNextAsync(database, sender, NullLogger.Instance, ct, pdf));
         Assert.Equal(date, await database.Set<ConferencePaper>().Select(item => item.PaidAt).SingleAsync());
-        Assert.False(await PaymentNotificationWorker.ProcessNextAsync(database, sender, NullLogger.Instance, ct));
+        Assert.False(await PaymentNotificationWorker.ProcessNextAsync(database, sender, NullLogger.Instance, ct, pdf));
         await database.Set<PaymentNotification>()
             .ExecuteUpdateAsync(update => update.SetProperty(item => item.AvailableAt, DateTime.UtcNow.AddSeconds(-1)));
         sender.Fail = false;
-        Assert.True(await PaymentNotificationWorker.ProcessNextAsync(database, sender, NullLogger.Instance, ct));
-        Assert.False(await PaymentNotificationWorker.ProcessNextAsync(database, sender, NullLogger.Instance, ct));
+        Assert.True(await PaymentNotificationWorker.ProcessNextAsync(database, sender, NullLogger.Instance, ct, pdf));
+        Assert.False(await PaymentNotificationWorker.ProcessNextAsync(database, sender, NullLogger.Instance, ct, pdf));
         Assert.Equal("author@example.com", sender.Recipient);
         Assert.Equal("Уведомление об оплате", sender.Subject);
-        var body = Assert.IsType<TextPart>(sender.Body);
+        MimeEntity? letter = sender.Body;
+        if (attachFile)
+        {
+            var mixed = Assert.IsType<Multipart>(sender.Body);
+            var attachment = Assert.IsType<MimePart>(mixed[1]);
+            Assert.Equal(file.Name, attachment.FileName);
+            using var bytes = new MemoryStream();
+            Assert.IsAssignableFrom<IMimeContent>(attachment.Content).DecodeTo(bytes);
+            Assert.Equal(file.Data, bytes.ToArray());
+            letter = mixed[0];
+        }
+        var body = Assert.IsType<TextPart>(letter);
         Assert.Contains("<strong>", body.Text);
         Assert.Contains("Проверка оплаты", body.Text);
         Assert.Contains(date.AddHours(3).ToString("dd.MM.yyyy", CultureInfo.InvariantCulture), body.Text);
@@ -104,7 +126,7 @@ public sealed class ConferencePaperPaymentTests
         database.ChangeTracker.Clear();
         Assert.True(ReadPayment(await admin.MarkPaid(conference.Id, paper.Id, ct)).NotificationQueued);
         Assert.Null(ReadPayment(await admin.CancelPayment(conference.Id, paper.Id, ct)).PaidAt);
-        Assert.False(await PaymentNotificationWorker.ProcessNextAsync(database, sender, NullLogger.Instance, ct));
+        Assert.False(await PaymentNotificationWorker.ProcessNextAsync(database, sender, NullLogger.Instance, ct, pdf));
 
         await database.Set<ConferenceEntity>().ExecuteUpdateAsync(update => update.SetProperty(item => item.Archived, true));
         database.ChangeTracker.Clear();

@@ -1,0 +1,31 @@
+.templates__tabs button {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
+
+.templates__attachment-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .5rem;
+  margin-block-end: .75rem;
+}
+
+.templates__attachment-preview {
+  display: grid;
+  justify-items: start;
+  gap: .5rem;
+  overflow-wrap: anywhere;
+}
+
+.templates__attachment-preview p { margin: 0; }
+.templates__attachment-preview img { max-inline-size: 100%; max-block-size: 55dvh; }
+.templates__attachment-preview iframe { inline-size: 100%; block-size: 55dvh; border: 0; }
+
+.templates__attachment-file {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+}
+
+.templates__attachment-label--busy { opacity: 0; }
+.templates__attachment-file .templates__spinner { position: absolute; }
