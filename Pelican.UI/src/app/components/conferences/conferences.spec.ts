@@ -248,9 +248,18 @@ describe('Conferences', () => {
   }
 
   const papers = [
-    {id: '10', incomingNumber: '10', details: {title: 'Биология'}, authorName: 'Яковлев Ян', receivedAt: '2026-01-15T12:00:00'},
-    {id: '2/10', incomingNumber: '2/10', details: {title: 'Экология'}, authorName: 'Алексеев Алексей', receivedAt: '2025-12-31T12:00:00'},
-    {id: '2/3', incomingNumber: '2/3', details: {title: 'Астрономия'}, authorName: 'Иванов Иван Иванович', receivedAt: '2026-02-01T12:00:00'},
+    {id: '10', incomingNumber: '10', details: {title: 'Биология'}, authorName: 'Яковлев Ян', receivedAt: '2026-01-15T12:00:00',
+      paidAt: null, pricing: {pageCost: 0, total: 0}},
+    {id: '2/10', incomingNumber: '2/10', details: {title: 'Экология'}, authorName: 'Алексеев Алексей', receivedAt: '2025-12-31T12:00:00',
+      paidAt: null, pricing: {pageCost: 0, total: 0}},
+    {id: '2/3', incomingNumber: '2/3', details: {title: 'Астрономия'}, authorName: 'Иванов Иван Иванович', receivedAt: '2026-02-01T12:00:00',
+      paidAt: null, pricing: {pageCost: 0, total: 0}},
+  ];
+
+  const papersWithPayments = [
+    {...papers[0], paidAt: '2026-03-08T22:00:00Z', pricing: {pageCost: 0, total: 100}},
+    {...papers[1], paidAt: '2026-03-11T12:00:00Z', pricing: {pageCost: 0, total: 20.5}},
+    papers[2],
   ];
 
   function incomingNumbers(host: HTMLElement): string[] {
@@ -627,7 +636,7 @@ describe('Conferences', () => {
   });
 
   it('searches each column and preserves the selected sort when clearing the query', async () => {
-    const {fixture, host} = await openPapers(papers);
+    const {fixture, host} = await openPapers(papersWithPayments);
     vi.useFakeTimers();
     host.querySelectorAll<HTMLButtonElement>('.conferences__sort-button')[1].click();
     for (const [query, expected] of [
@@ -636,6 +645,8 @@ describe('Conferences', () => {
       ['ИВАНОВ И.И.', ['2/3']],
       ['ИВАНОВИЧ', ['2/3']],
       ['12.2025', ['2/10']],
+      ['09.03.2026', ['10']],
+      ['20,50', ['2/10']],
       ['   ', ['2/3', '10', '2/10']],
     ] as const) {
       typePaperQuery(host, query);
@@ -665,8 +676,22 @@ describe('Conferences', () => {
     }
   });
 
+  it('shows the payment date and total for each paper', async () => {
+    const {host} = await openPapers(papersWithPayments);
+    const table = host.querySelector('table[aria-label="Доклады конференции"]')!;
+    const headings = table.querySelectorAll('th');
+    expect(headings[3].textContent).toContain('Дата оплаты');
+    expect(headings[4].textContent).toContain('Общая сумма');
+    const rows = table.querySelectorAll<HTMLTableRowElement>('tbody tr');
+    expect(rows[0].cells[3].textContent.trim()).toBe('');
+    expect(rows[0].cells[4].textContent).toContain('0,00');
+    expect(rows[2].cells[3].querySelector('time')?.dateTime).toBe('2026-03-08T22:00:00Z');
+    expect(rows[2].cells[3].textContent.trim()).toBe('09.03.2026');
+    expect(rows[1].cells[4].textContent).toContain('20,50');
+  });
+
   it('sorts by each header and reverses the active direction on a second click', async () => {
-    const {fixture, host} = await openPapers(papers);
+    const {fixture, host} = await openPapers(papersWithPayments);
     const headers = Array.from(host.querySelectorAll<HTMLTableCellElement>('th:has(.conferences__sort-button)'));
     expect(incomingNumbers(host)).toEqual(['2/3', '2/10', '10']);
     expect(headers[0].getAttribute('aria-sort')).toBe('ascending');
@@ -678,7 +703,8 @@ describe('Conferences', () => {
     const ascending = [
       ['2/3', '10', '2/10'],
       ['2/10', '2/3', '10'],
-      ['2/10', '10', '2/3'],
+      ['2/3', '10', '2/10'],
+      ['2/3', '2/10', '10'],
     ];
     for (const [index, expected] of ascending.entries()) {
       const header = headers[index + 1];

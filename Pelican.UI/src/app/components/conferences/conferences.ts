@@ -27,7 +27,7 @@ interface Paper {
   processorName: string; receivedAt: string; paidAt: string | null; details: Details;
   pricing: {pageCost: number; total: number};
 }
-type PaperColumn = 'incomingNumber' | 'title' | 'authorName' | 'receivedAt';
+type PaperColumn = 'incomingNumber' | 'title' | 'authorName' | 'paidAt' | 'total';
 type SortDirection = 'ascending' | 'descending';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -161,7 +161,8 @@ export class Conferences {
     {key: 'incomingNumber', label: 'Вх. номер'},
     {key: 'title', label: 'Название'},
     {key: 'authorName', label: 'Автор'},
-    {key: 'receivedAt', label: 'Дата приема'},
+    {key: 'paidAt', label: 'Дата оплаты'},
+    {key: 'total', label: 'Общая сумма'},
   ];
   private readonly textOrder = new Intl.Collator('ru', {sensitivity: 'base'});
   private readonly numberOrder = new Intl.Collator('ru', {numeric: true, sensitivity: 'base'});
@@ -177,6 +178,8 @@ export class Conferences {
       paper.incomingNumber,
       paper.details.title,
       this.paperDate(paper.receivedAt),
+      paper.paidAt ? this.paymentDate(paper.paidAt) : '',
+      this.formatMoney(paper.pricing.total),
     ].some(value => value.toLowerCase().includes(query)) ||
       [paper.authorName, this.shortAuthorName(paper.authorName)].some(name => {
         const lowerName = name.toLowerCase();
@@ -559,12 +562,17 @@ export class Conferences {
         return this.textOrder.compare(left.details.title, right.details.title);
       case 'authorName':
         return this.textOrder.compare(left.authorName, right.authorName);
-      case 'receivedAt':
-        return Date.parse(left.receivedAt) - Date.parse(right.receivedAt);
+      case 'paidAt':
+        if (!left.paidAt || !right.paidAt) {
+          return Number(Boolean(left.paidAt)) - Number(Boolean(right.paidAt));
+        }
+        return Date.parse(left.paidAt) - Date.parse(right.paidAt);
+      case 'total':
+        return left.pricing.total - right.pricing.total;
     }
   }
 
-  protected paperDate(value: string): string {
+  private paperDate(value: string): string {
     return this.datePipe.transform(value, 'dd.MM.yyyy') ?? '';
   }
 

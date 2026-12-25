@@ -125,15 +125,20 @@
                         [disabled]="busy()">{{ paper.details.title }}</button>
               </td>
               <td>{{ shortAuthorName(paper.authorName) }}</td>
-              <td><time [attr.datetime]="paper.receivedAt">{{ paperDate(paper.receivedAt) }}</time></td>
+              <td>
+                @if (paper.paidAt; as paidAt) {
+                  <time [attr.datetime]="paidAt">{{ paymentDate(paidAt) }}</time>
+                }
+              </td>
+              <td>{{ formatMoney(paper.pricing.total) }}&nbsp;₽</td>
             </tr>
           } @empty {
             @if (!item) {
-              <tr><td class="conferences__content-loading" colspan="4">
+              <tr><td class="conferences__content-loading" [attr.colspan]="paperColumns.length">
                 <span class="conferences__spinner" role="status" aria-label="Загрузка докладов"></span>
               </td></tr>
             } @else {
-              <tr><td class="conferences__empty" colspan="4">{{ papers().length ? 'Доклады не найдены' : 'Докладов нет' }}</td></tr>
+              <tr><td class="conferences__empty" [attr.colspan]="paperColumns.length">{{ papers().length ? 'Доклады не найдены' : 'Докладов нет' }}</td></tr>
             }
           }
         </tbody>
