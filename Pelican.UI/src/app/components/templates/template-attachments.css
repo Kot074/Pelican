@@ -1,3 +1,25 @@
+.templates__dialog--editor[open] {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: min(48rem, calc(100dvh - 2rem));
+}
+
+.templates__dialog--editor > :not(#receipt-tab-panel) { flex-shrink: 0; }
+
+.templates__dialog--editor > #receipt-tab-panel {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.templates__dialog--editor > .templates__tabs {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+}
+
+.templates__dialog--editor > .templates__tabs > * { flex: 0 0 auto; }
+
 .templates__tabs button {
   max-inline-size: 100%;
   overflow-wrap: anywhere;
@@ -38,13 +60,15 @@
 
 .templates__attachment-preview {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   justify-items: start;
   gap: .5rem;
   overflow-wrap: anywhere;
 }
 
 .templates__attachment-preview p { margin: 0; }
-.templates__attachment-preview img { max-inline-size: 100%; max-block-size: 55dvh; }
+.templates__attachment-preview img { display: block; max-inline-size: 100%; block-size: auto; }
+.templates__attachment-preview img[hidden] { display: none; }
 .templates__attachment-preview iframe { inline-size: 100%; block-size: 55dvh; border: 0; }
 
 .templates__attachment-file {

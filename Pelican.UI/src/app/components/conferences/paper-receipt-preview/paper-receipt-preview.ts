@@ -1,16 +1,18 @@
 import {emailAttemptError, emailAttemptKey, forgetEmailAttempt, hasDefinitiveEmailError} from '../../common/email-attempt';
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
-import {Component, DestroyRef, ElementRef, inject, input, output, signal, viewChild} from '@angular/core';
+import {Component, computed, DestroyRef, ElementRef, inject, input, output, signal, viewChild} from '@angular/core';
+import {DomSanitizer} from '@angular/platform-browser';
+import {createEmailAttachmentPreview} from '../../common/email-attachment-preview';
 import Quill, {type Op} from 'quill';
 import {firstValueFrom, retry, throwError, timeout, TimeoutError, timer} from 'rxjs';
 import {ToastService} from '../../../services/toast.service';
 import {
-  paperPdfMargins, paperReceiptDocumentFormats, paperReceiptFormats, setPaperReceiptContents, setPaperReceiptPdfWidth, type PaperReceiptDocument,
+  paperPdfMargins, paperReceiptDocumentFormats, paperReceiptFormats, setPaperReceiptContents, setPaperReceiptPdfWidth, type PaperReceiptDocument, type EmailTemplateAttachment,
 } from '../../common/paper-receipt-document';
 import {observePaperReceiptPagination} from '../../common/paper-receipt-pagination';
 import {ToastContainer} from '../../common/toast/toast-container';
 
-type ReceiptTab = 'letter' | 'document';
+type ReceiptTab = 'letter' | 'document' | number;
 
 @Component({
   selector: 'app-paper-receipt-preview',
@@ -23,6 +25,7 @@ export class PaperReceiptPreview {
   private readonly http = inject(HttpClient);
   private readonly destroyRef = inject(DestroyRef);
   private readonly toast = inject(ToastService);
+  private readonly sanitizer = inject(DomSanitizer);
   private readonly dialog = viewChild.required<ElementRef<HTMLDialogElement>>('dialog');
   private readonly letterHost = viewChild.required<ElementRef<HTMLElement>>('letter');
   private readonly documentHost = viewChild.required<ElementRef<HTMLElement>>('document');
@@ -34,7 +37,24 @@ export class PaperReceiptPreview {
   protected readonly loadError = signal('');
   protected readonly plainPreview = signal<{letter: string; document: string} | null>(null);
   protected readonly legacyDocumentRemoved = signal(false);
-  protected readonly attachmentNames = signal<string[]>([]);
+  protected readonly attachments = signal<EmailTemplateAttachment[]>([]);
+  protected readonly selectedAttachment = computed(() => {
+    const tab = this.activeTab();
+    return typeof tab === 'number' ? this.attachments()[tab] : undefined;
+  });
+  protected readonly filePreview = signal<{url: string; type: string} | null>(null);
+  protected readonly pdfPreview = computed(() => {
+    const file = this.filePreview();
+    return file?.type === 'application/pdf' && navigator.pdfViewerEnabled
+      ? this.sanitizer.bypassSecurityTrustResourceUrl(file.url)
+      : null;
+  });
+  protected readonly attachmentText = signal<string | null>(null);
+  private legacyDocumentOperations: Op[] = [];
+
+  constructor() {
+    this.destroyRef.onDestroy(() => this.clearFilePreview());
+  }
   protected readonly activeTab = signal<ReceiptTab>('letter');
   readonly canSend = input(false);
   readonly receiptSent = output<void>();
@@ -63,7 +83,9 @@ export class PaperReceiptPreview {
     this.loadError.set('');
     this.plainPreview.set(null);
     this.activeTab.set('letter');
-    this.attachmentNames.set([]);
+    this.attachments.set([]);
+    this.attachmentText.set(null);
+    this.clearFilePreview();
 
     try {
       const result = await firstValueFrom(this.http.get<PaperReceiptDocument>(url).pipe(
@@ -71,15 +93,18 @@ export class PaperReceiptPreview {
         retry({count: 1, delay: (error: unknown) =>
           this.isTransient(error) ? timer(750) : throwError(() => error)}),
       ));
-      const {operations, documentOperations = [], revision, legacyDocumentRemoved, attachmentNames} = result ?? {};
+      const {operations, documentOperations = [], revision, legacyDocumentRemoved, attachments = []} = result ?? {};
       if (!Array.isArray(operations) || !Array.isArray(documentOperations) ||
+          !Array.isArray(attachments) || attachments.some(file => !file || typeof file.name !== 'string' ||
+            (!Array.isArray(file.operations) && typeof file.data !== 'string')) ||
           [...operations, ...documentOperations].some(operation => !operation || typeof operation !== 'object')) {
         this.loadError.set('Сервер вернул некорректные данные предпросмотра.');
         return;
       }
 
       this.legacyDocumentRemoved.set(legacyDocumentRemoved === true);
-      this.attachmentNames.set(attachmentNames ?? []);
+      this.attachments.set(attachments);
+      this.legacyDocumentOperations = documentOperations;
       if (!this.renderPreview(operations, documentOperations)) return;
       if (!this.hasContent(operations)) {
         this.toast.error('Сопроводительное письмо пусто. Проверьте шаблон письма и поля доклада.');
@@ -105,12 +130,9 @@ export class PaperReceiptPreview {
         this.documentPagination = observePaperReceiptPagination(document, this.dialog().nativeElement);
         this.destroyRef.onDestroy(this.documentPagination.dispose);
       }
-      setPaperReceiptPdfWidth(document, paperPdfMargins(documentOperations, false));
       setPaperReceiptContents(letter, operations);
-      setPaperReceiptContents(document, documentOperations);
+      this.renderDocument(document, documentOperations);
       letter.root.scrollTop = 0;
-      document.container.scrollTop = 0;
-      document.container.scrollLeft = 0;
       this.ready.set(true);
       this.documentPagination.schedule();
       return true;
@@ -154,23 +176,60 @@ export class PaperReceiptPreview {
   }
 
   protected selectTab(tab: ReceiptTab): void {
-    if (tab === 'document' && this.legacyDocumentRemoved()) return;
+    if (tab === this.activeTab()) return;
+    this.clearFilePreview();
+    this.attachmentText.set(null);
     this.activeTab.set(tab);
-    if (tab === 'document') this.documentPagination?.schedule();
+    if (tab === 'letter') return;
+
+    const attachment = this.selectedAttachment();
+    if (typeof attachment?.data === 'string') {
+      this.filePreview.set(createEmailAttachmentPreview(attachment.name, attachment.data));
+      return;
+    }
+
+    const operations = attachment?.operations ?? this.legacyDocumentOperations;
+    if (this.documentViewer) {
+      try {
+        this.renderDocument(this.documentViewer, operations);
+        this.documentPagination?.schedule();
+        return;
+      } catch {
+        this.pendingReceipt.set(null);
+      }
+    }
+    this.attachmentText.set(this.plainText(operations));
   }
 
-  protected navigateTabs(event: KeyboardEvent, letterTab: HTMLButtonElement, documentTab: HTMLButtonElement): void {
-    let next: ReceiptTab;
+  private renderDocument(viewer: Quill, operations: Op[]): void {
+    setPaperReceiptPdfWidth(viewer, paperPdfMargins(operations, false));
+    setPaperReceiptContents(viewer, operations);
+    viewer.container.scrollTop = 0;
+    viewer.container.scrollLeft = 0;
+  }
+
+  protected clearFilePreview(): void {
+    const preview = this.filePreview();
+    if (preview) URL.revokeObjectURL(preview.url);
+    this.filePreview.set(null);
+  }
+
+  protected navigateTabs(event: KeyboardEvent, container: HTMLElement): void {
+    const tabs = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="tab"]:not([hidden])'));
+    const current = tabs.indexOf(event.target as HTMLButtonElement);
+    if (current < 0) return;
+
+    let next: number;
     switch (event.key) {
-      case 'Home': next = 'letter'; break;
-      case 'End': next = 'document'; break;
-      case 'ArrowLeft':
-      case 'ArrowRight': next = this.activeTab() === 'letter' ? 'document' : 'letter'; break;
+      case 'Home': next = 0; break;
+      case 'End': next = tabs.length - 1; break;
+      case 'ArrowLeft': next = (current + tabs.length - 1) % tabs.length; break;
+      case 'ArrowRight': next = (current + 1) % tabs.length; break;
       default: return;
     }
     event.preventDefault();
-    this.selectTab(next);
-    (next === 'letter' ? letterTab : documentTab).focus();
+    tabs[next].click();
+    tabs[next].focus();
   }
 
   private createViewer(host: HTMLElement, formats: string[]): Quill {

@@ -25,7 +25,6 @@ export interface PaperReceiptDocument {
   documentOperations?: Op[];
   attachments?: EmailTemplateAttachment[];
   legacyDocumentRemoved?: boolean;
-  attachmentNames?: string[];
   fields?: PaperReceiptField[];
   revision?: string;
 }

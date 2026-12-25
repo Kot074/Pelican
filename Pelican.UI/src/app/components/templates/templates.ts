@@ -1,6 +1,7 @@
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {ChangeDetectorRef, Component, computed, DestroyRef, ElementRef, inject, signal, viewChild, ViewEncapsulation} from '@angular/core';
 import {DomSanitizer} from '@angular/platform-browser';
+import {createEmailAttachmentPreview} from '../common/email-attachment-preview';
 import {observePaperReceiptPagination} from '../common/paper-receipt-pagination';
 import Quill, {Delta, type Op, type Range} from 'quill';
 import {TableCell, type TableContainer, type TableRow} from 'quill/formats/table.js';
@@ -37,11 +38,6 @@ type ClipboardAction = 'copy' | 'cut' | 'paste';
 type EditorDropdown = 'table';
 type TemplateTab = 'letter' | 'document' | `attachment-${number}`;
 const attachmentsSizeLimit = 20 * 1024 * 1024;
-const attachmentPreviewTypes: Record<string, string> = {
-  png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif',
-  webp: 'image/webp', bmp: 'image/bmp', avif: 'image/avif', ico: 'image/x-icon', pdf: 'application/pdf',
-};
-
 interface AttachmentTab {
   id: `attachment-${number}`;
   name: string;
@@ -346,14 +342,7 @@ export class Templates {
   private openFilePreview(): void {
     const file = this.activeAttachment();
     if (file?.data === undefined) return;
-    const bytes = Uint8Array.from(atob(file.data), character => character.charCodeAt(0));
-    const extension = file.name.split('.').pop()?.toLowerCase() ?? '';
-    let type = attachmentPreviewTypes[extension] ?? 'application/octet-stream';
-    if (type === 'application/pdf' && new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') {
-      type = 'application/octet-stream';
-    }
-    const url = URL.createObjectURL(new Blob([bytes], {type}));
-    this.filePreview.set({url, type});
+    this.filePreview.set(createEmailAttachmentPreview(file.name, file.data));
   }
 
   protected clearFilePreview(): void {

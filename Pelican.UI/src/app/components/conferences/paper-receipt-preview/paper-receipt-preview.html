@@ -1,5 +1,6 @@
 <dialog #dialog class="paper-receipt__dialog" aria-labelledby="paper-receipt-title"
         [attr.aria-busy]="busy() || sending()"
+        (close)="clearFilePreview()"
         (cancel)="(busy() || sending()) && $event.preventDefault()">
   <h2 id="paper-receipt-title">Прием доклада</h2>
   @if (busy()) { <span class="paper-receipt__spinner" role="status" aria-label="Формирование предпросмотра"></span> }
@@ -7,31 +8,46 @@
   @if (plainPreview()) {
     <p role="status">Доступен только текст. Чтобы отправить уведомление, повторите загрузку полного предпросмотра.</p>
   }
-  <div class="paper-receipt__tabs" role="tablist" aria-label="Предпросмотр уведомления"
-       [hidden]="!ready()" (keydown)="!legacyDocumentRemoved() && navigateTabs($event, letterTab, documentTab)">
-    <button #letterTab type="button" id="paper-receipt-tab-letter" role="tab" aria-controls="paper-receipt-panel-letter"
+  <div #tabs class="paper-receipt__tabs" role="tablist" aria-label="Предпросмотр уведомления"
+       [hidden]="!ready()" (keydown)="navigateTabs($event, tabs)">
+    <button type="button" id="paper-receipt-tab-letter" role="tab" aria-controls="paper-receipt-panel-letter"
             [attr.aria-selected]="activeTab() === 'letter'" [attr.tabindex]="activeTab() === 'letter' ? 0 : -1"
             (click)="selectTab('letter')">Сопроводительное письмо</button>
-    <button #documentTab type="button" [hidden]="legacyDocumentRemoved()" id="paper-receipt-tab-document" role="tab" aria-controls="paper-receipt-panel-document"
+    <button type="button" [hidden]="legacyDocumentRemoved()" id="paper-receipt-tab-document" role="tab" aria-controls="paper-receipt-panel-document"
             [attr.aria-selected]="activeTab() === 'document'" [attr.tabindex]="activeTab() === 'document' ? 0 : -1"
             (click)="selectTab('document')">Документ</button>
+    @for (attachment of attachments(); track $index) {
+      <button type="button" role="tab" [id]="'paper-receipt-tab-attachment-' + $index"
+              aria-controls="paper-receipt-panel-document" [title]="attachment.name"
+              [attr.aria-selected]="activeTab() === $index"
+              [attr.tabindex]="activeTab() === $index ? 0 : -1"
+              (click)="selectTab($index)">{{ attachment.name }}</button>
+    }
   </div>
   <div id="paper-receipt-panel-letter" class="paper-receipt__panel" role="tabpanel" aria-labelledby="paper-receipt-tab-letter"
        tabindex="0" [hidden]="!ready() || activeTab() !== 'letter'">
     <div #letter class="paper-receipt__document" [hidden]="!!plainPreview()"></div>
     @if (plainPreview(); as preview) { <div class="paper-receipt__plain">{{ preview.letter }}</div> }
   </div>
-  <div id="paper-receipt-panel-document" class="paper-receipt__panel" role="tabpanel" aria-labelledby="paper-receipt-tab-document"
-       tabindex="0" [hidden]="!ready() || activeTab() !== 'document'">
-    <div #document class="paper-receipt__document" [hidden]="!!plainPreview()"></div>
-    @if (plainPreview(); as preview) { <div class="paper-receipt__plain">{{ preview.document }}</div> }
+  <div id="paper-receipt-panel-document" class="paper-receipt__panel" role="tabpanel"
+       [attr.aria-labelledby]="activeTab() === 'document' ? 'paper-receipt-tab-document' : 'paper-receipt-tab-attachment-' + activeTab()"
+       tabindex="0" [hidden]="!ready() || activeTab() === 'letter'">
+    <div #document class="paper-receipt__document"
+         [hidden]="!!filePreview() || !!plainPreview() || attachmentText() !== null"></div>
+    @if (filePreview(); as file) {
+      <div class="paper-receipt__file">
+        <p>{{ selectedAttachment()?.name }}</p>
+        <a [href]="file.url" [download]="selectedAttachment()?.name">Скачать файл</a>
+        @if (file.type.startsWith('image/')) {
+          <img [src]="file.url" [alt]="selectedAttachment()?.name" (error)="$any($event.target).hidden = true">
+        } @else if (pdfPreview(); as pdf) {
+          <iframe [src]="pdf" [title]="selectedAttachment()?.name"></iframe>
+        }
+      </div>
+    } @else if (attachmentText() !== null || plainPreview()) {
+      <div class="paper-receipt__plain">{{ attachmentText() ?? plainPreview()?.document }}</div>
+    }
   </div>
-  @if (ready() && attachmentNames().length) {
-    <p>Вложения письма</p>
-    <ul>
-      @for (name of attachmentNames(); track $index) { <li>{{ name }}</li> }
-    </ul>
-  }
   <form method="dialog">
     @if (!busy() && (loadError() || plainPreview())) {
       <button class="paper-receipt__close" type="button" (click)="load()">Повторить загрузку</button>

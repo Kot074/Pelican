@@ -258,7 +258,7 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
             : Ok(new PaperReceiptTemplateDocument(receipt.Email.Operations, Revision: receipt.Revision,
                 DocumentOperations: receipt.Document,
                 LegacyDocumentRemoved: receipt.Email.LegacyDocumentRemoved ? true : null,
-                AttachmentNames: receipt.Email.Attachments.Select(attachment => attachment.Name).ToArray()));
+                Attachments: receipt.Email.Attachments));
     }
 
     [HttpGet("{id:guid}/papers/{paperId:guid}/receipt/document")]
@@ -373,7 +373,6 @@ public sealed record PaperReceiptTemplateDocument(JsonElement Operations = defau
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Revision = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] JsonElement? DocumentOperations = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<EmailTemplateAttachment>? Attachments = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? LegacyDocumentRemoved = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] IReadOnlyList<string>? AttachmentNames = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] bool? LegacyDocumentRemoved = null);
 
 public sealed record PaperReceiptSendRequest([Required, StringLength(64, MinimumLength = 64)] string Revision, string? AttemptId = null);

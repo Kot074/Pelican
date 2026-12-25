@@ -624,6 +624,9 @@ public sealed class PaperReceiptTemplateTests
         var filesPreview = Assert.IsType<PaperReceiptTemplateDocument>(
             Assert.IsType<OkObjectResult>(await editor.Generate(conference.Id, paper.Id, ct)).Value);
         Assert.True(filesPreview.LegacyDocumentRemoved);
+        var previewAttachments = Assert.IsAssignableFrom<IReadOnlyList<EmailTemplateAttachment>>(filesPreview.Attachments);
+        Assert.True(JsonElement.DeepEquals(expectedPdf, previewAttachments[0].Operations!.Value));
+        Assert.Equal(files[1].Data, previewAttachments[1].Data);
         Assert.IsType<NoContentResult>(
             await editor.Send(conference.Id, paper.Id, new(filesPreview.Revision!), smtp, renderer, ct));
         var mixedFiles = Assert.IsType<Multipart>(smtp.Body);

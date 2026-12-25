@@ -74,6 +74,39 @@ describe('PaperReceiptPreview recovery', () => {
     http.expectNone({method: 'POST', url: url + '/send'});
   });
 
+  it('shows rendered documents and local files on separate tabs before sending', async () => {
+    const {fixture, dialog, loading} = setup();
+    http.expectOne({method: 'GET', url}).flush({
+      ...preview,
+      attachments: [
+        {name: 'Справка.pdf', operations: [{insert: 'Сформированный документ'}]},
+        {name: 'Таблица.xlsx', data: 'AAE='},
+      ],
+    });
+    await loading;
+    fixture.detectChanges();
+
+    const documentTab = dialog.querySelector<HTMLButtonElement>('#paper-receipt-tab-document')!;
+    const generatedTab = dialog.querySelector<HTMLButtonElement>('#paper-receipt-tab-attachment-0')!;
+    const fileTab = dialog.querySelector<HTMLButtonElement>('#paper-receipt-tab-attachment-1')!;
+    const panel = dialog.querySelector<HTMLElement>('#paper-receipt-panel-document')!;
+
+    generatedTab.click();
+    fixture.detectChanges();
+    expect(panel.textContent).toContain('Сформированный документ');
+    expect(panel.hidden).toBe(false);
+
+    fileTab.click();
+    fixture.detectChanges();
+    expect(panel.querySelector('a')?.download).toBe('Таблица.xlsx');
+
+    documentTab.click();
+    fixture.detectChanges();
+    expect(panel.textContent).toContain('Подтверждение');
+    expect(panel.querySelector('a')).toBeNull();
+    expect(dialog.querySelector<HTMLButtonElement>('[aria-label="Отправить"]')?.disabled).toBe(false);
+  });
+
   it('explains a missing template without an automatic retry', async () => {
     const {fixture, dialog, loading} = setup();
     http.expectOne({method: 'GET', url}).flush(null, {status: 409, statusText: 'Conflict'});
