@@ -330,7 +330,7 @@ describe('Conferences', () => {
     expect(incomingNumbers(host)).toEqual(['2/10']);
   });
 
-  it('disables paper actions while allowing an archived paper to be viewed and closed', async () => {
+  it('keeps document actions available on an archived paper', async () => {
     const paper = {...papers[0], paidAt: '2026-11-24T00:00:00Z', pricing: {pageCost: 0, total: 0},
       details: {...papers[0].details, costs: {}, coauthors: [], pages: 2}};
     const {fixture, host} = await openPapers([paper], true);
@@ -345,13 +345,11 @@ describe('Conferences', () => {
     expect(dialog.querySelector('.conferences__paper-archived')?.textContent).toBe('Архив');
     expect(dialog.querySelector('.conferences__paid')?.textContent).toBe('Оплачено');
     const actions = dialog.querySelector('.conferences__paper-actions')!;
-    for (const label of ['Уведомить', 'Печать справки', 'Сформировать договор']) {
-      expect(buttonIn(actions, label).disabled).toBe(true);
-    }
+    expect(buttonIn(actions, 'Уведомить').disabled).toBe(true);
     const enabledButtons = Array.from(dialog.querySelectorAll('button:not(:disabled)'))
       .filter(button => button.closest('dialog') === dialog)
-      .map(button => button.getAttribute('aria-label'));
-    expect(enabledButtons).toEqual(['Закрыть']);
+      .map(button => button.getAttribute('aria-label') ?? button.textContent.trim());
+    expect(enabledButtons).toEqual(['Закрыть', 'Печать справки', 'Сформировать договор']);
     buttonIn(dialog, 'Закрыть').click();
     expect(dialog.open).toBe(false);
   });
@@ -413,7 +411,7 @@ describe('Conferences', () => {
 
     const paidActions = ['Возврат', 'Печать справки', 'Сформировать договор']
       .map(label => buttonIn(actions, label));
-    expect(paidActions.map(button => button.disabled)).toEqual([true, true, true]);
+    expect(paidActions.map(button => button.disabled)).toEqual([true, false, false]);
 
     const markPaid = buttonIn(actions, 'Оплачено');
     expect(markPaid.classList.contains('conferences__button--primary')).toBe(false);
@@ -421,6 +419,7 @@ describe('Conferences', () => {
     const payment = http.expectOne({method: 'POST', url});
     fixture.detectChanges();
     expect(markPaid.disabled).toBe(true);
+    expect(paidActions.map(button => button.disabled)).toEqual([true, false, false]);
     expect(markPaid.getAttribute('aria-busy')).toBe('true');
     expect(markPaid.querySelector('.conferences__spinner--button')).not.toBeNull();
     expect(host.querySelector('.conferences__spinner[aria-label="Выполняется операция"]')).toBeNull();
@@ -460,7 +459,7 @@ describe('Conferences', () => {
 
     expect(heading.querySelector('.conferences__paid')).toBeNull();
     expect(buttonIn(actions, 'Оплачено')).toBeTruthy();
-    expect(paidActions.map(button => button.disabled)).toEqual([true, true, true]);
+    expect(paidActions.map(button => button.disabled)).toEqual([true, false, false]);
   });
 
   it('opens the agreement PDF in a new tab and closes the tab on generation failure', async () => {
