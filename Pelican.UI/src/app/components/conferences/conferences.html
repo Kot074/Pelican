@@ -295,31 +295,31 @@
         </div>
       </form>
       <dialog #clientPicker class="conferences__dialog conferences__client-picker"
-              [style.--picker-rows]="pageSize" aria-labelledby="conference-client-title" (cancel)="cancelPaper($event)"
+              [style.--picker-rows]="pageSize" aria-labelledby="conference-client-title" (close)="onClientPickerClosed(clientPicker)"
               (pointerdown)="pickerPointerDown($event, clientPicker)" (click)="pickerBackdropClick($event, clientPicker)">
         <header class="conferences__picker-header">
           <div class="conferences__picker-title">
             <h2 id="conference-client-title">{{ participant === 'author' ? 'Выбрать автора' : 'Добавить соавтора' }}</h2>
-            <button class="conferences__picker-close" type="button" aria-label="Закрыть" [disabled]="busy()"
+            <button class="conferences__picker-close" type="button" aria-label="Закрыть"
                     (click)="clientPicker.close()">×</button>
           </div>
-        <form class="conferences__actions conferences__client-search" (ngSubmit)="search()">
-          <label>Поиск клиента <input autofocus name="query" [(ngModel)]="query"></label>
-          <button class="conferences__button" [disabled]="busy()">Найти</button>
-          <button class="conferences__button conferences__button--primary" type="button" [disabled]="busy()"
-                  (click)="consumerEditor.open()">Добавить клиента</button>
-        </form>
-        @if (busy()) { <span class="conferences__spinner" role="status" aria-label="Поиск клиентов"></span> }
+          <div class="conferences__actions conferences__client-search">
+            <input type="search" autofocus name="query" placeholder="Поиск клиента" aria-label="Поиск клиента"
+                   [ngModel]="query" (ngModelChange)="updateClientQuery($event)">
+            <button class="conferences__button conferences__button--primary" type="button" [disabled]="pickerBusy()"
+                    (click)="consumerEditor.open()">Добавить клиента</button>
+          </div>
+          @if (pickerBusy()) { <span class="conferences__spinner" role="status" aria-label="Поиск клиентов"></span> }
         </header>
         <div class="conferences__table">
-          <table aria-labelledby="conference-client-title" [attr.aria-busy]="busy()">
+          <table aria-labelledby="conference-client-title" [attr.aria-busy]="pickerBusy()">
             <thead>
               <tr><th scope="col">ФИО</th><th scope="col">Номер телефона</th><th scope="col">Город</th><th scope="col">Индекс</th><th scope="col" aria-label="Действия"></th></tr>
             </thead>
             <tbody>
               @for (client of matches(); track client.id) {
                 @let selectedRole = form.authorId === client.id ? 'Автор' : form.coauthors.includes(client.id) ? 'Соавтор' : '';
-                @let unavailable = busy() || (participant === 'coauthor' && (form.authorId === client.id || form.coauthors.includes(client.id)));
+                @let unavailable = pickerBusy() || (participant === 'coauthor' && (form.authorId === client.id || form.coauthors.includes(client.id)));
                   <tr [class.conferences__row]="!unavailable" [class.conferences__row--selected]="selectedRole"
                     (click)="!unavailable && choose(clientPicker, client, form)">
                   <td>
@@ -331,7 +331,7 @@
                   <td>{{ client.city || '—' }}</td>
                   <td>{{ client.postalCode || '—' }}</td>
                   <td class="conferences__client-actions">
-                    <button class="conferences__button conferences__client-edit" type="button" [disabled]="busy()"
+                    <button class="conferences__button conferences__client-edit" type="button" [disabled]="pickerBusy()"
                             [attr.aria-label]="'Редактировать клиента ' + fullName(client)" title="Редактировать клиента"
                             (click)="$event.stopPropagation(); consumerEditor.open(client)">
                       <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none"
@@ -342,19 +342,19 @@
                   </td>
                 </tr>
               } @empty {
-                @if (!busy() && !operationFailed()) { <tr><td colspan="5">Клиенты не найдены</td></tr> }
+                @if (!pickerBusy() && !operationFailed()) { <tr><td colspan="5">Клиенты не найдены</td></tr> }
               }
             </tbody>
           </table>
         </div>
         <footer class="conferences__picker-footer">
           <nav class="conferences__picker-pagination" aria-label="Страницы списка клиентов">
-            <button class="conferences__button" type="button" [disabled]="busy() || page() <= 1" (click)="search(page() - 1)">Назад</button>
+            <button class="conferences__button" type="button" [disabled]="pickerBusy() || page() <= 1" (click)="search(page() - 1)">Назад</button>
             <span>{{ page() }} из {{ pageCount() }}</span>
-            <button class="conferences__button" type="button" [disabled]="busy() || page() >= pageCount()" (click)="search(page() + 1)">Вперёд</button>
+            <button class="conferences__button" type="button" [disabled]="pickerBusy() || page() >= pageCount()" (click)="search(page() + 1)">Вперёд</button>
           </nav>
           <label class="conferences__picker-page-size">Записей на странице
-            <select [ngModel]="pageSize" (ngModelChange)="pageSize = $event; search(1)" [disabled]="busy()">
+            <select [ngModel]="pageSize" (ngModelChange)="pageSize = $event; search(1)" [disabled]="pickerBusy()">
               <option [ngValue]="10">10</option>
               <option [ngValue]="25">25</option>
               <option [ngValue]="50">50</option>

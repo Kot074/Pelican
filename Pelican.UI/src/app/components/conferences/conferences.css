@@ -147,6 +147,7 @@
   outline-offset: 2px;
 }
 
+.conferences__client-search input:focus,
 .conferences__paper-search input:focus,
 .conferences__paper-form input:not([type="checkbox"]):focus {
   outline: none;
@@ -318,8 +319,7 @@
 .conferences__client-search {
   margin-block: .375rem;
 }
-.conferences__client-search label, .conferences__paper-search input { flex: 1; }
-.conferences__client-search label { min-width: 10rem; }
+.conferences__client-search input, .conferences__paper-search input { flex: 1; }
 
 .conferences__row, .conferences__sort-button { cursor: pointer; }
 .conferences__row:hover, .conferences__row:focus-within { background: #edf5ff; }

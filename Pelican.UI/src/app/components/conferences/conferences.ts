@@ -1,10 +1,10 @@
 import {DatePipe} from '@angular/common';
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {Component, computed, DestroyRef, inject, signal} from '@angular/core';
-import {toSignal} from '@angular/core/rxjs-interop';
+import {takeUntilDestroyed, toSignal} from '@angular/core/rxjs-interop';
 import {FormsModule} from '@angular/forms';
 import {ActivatedRoute, RouterLink} from '@angular/router';
-import {debounceTime, firstValueFrom, map, Subject} from 'rxjs';
+import {catchError, debounceTime, EMPTY, firstValueFrom, map, of, Subject, switchMap, timer} from 'rxjs';
 import {ConfirmService} from '../../services/confirm.service';
 import {LoginService} from '../../services/login.service';
 import {ToastService} from '../../services/toast.service';
@@ -17,6 +17,7 @@ import {ConferenceCreateDialog} from '../common/conference-create-dialog/confere
 
 interface Conference { id: string; name: string; archived: boolean; eventDate: string | null; }
 type Client = Consumer & {id: string};
+interface ClientPage { items: Client[]; page: number; pageCount: number; }
 interface Details {
   title: string; section: string | null; pages: number; phone: string;
   coauthors: string[]; costs: Record<string, number>; noPrintedCopy: boolean;
@@ -192,6 +193,8 @@ export class Conferences {
   protected pageSize = 10;
   private pickerBackdropPressed = false;
   private activeQuery = '';
+  protected readonly pickerBusy = signal(false);
+  private readonly clientSearch = new Subject<{query: string; page: number; delay: number} | null>();
   protected conferenceName = '';
   protected conferenceEventDate = '';
   protected editingConference: Conference | null = null;
@@ -207,6 +210,29 @@ export class Conferences {
   ] as const;
 
   constructor() {
+    this.clientSearch.pipe(
+      switchMap(search => {
+        if (!search) return EMPTY;
+        const start = search.delay ? timer(search.delay) : of(0);
+        return start.pipe(
+          switchMap(() => this.http.get<ClientPage>(this.clientEndpoint + '/page', {
+            params: {search: search.query, page: search.page, pageSize: this.pageSize},
+          })),
+          catchError(error => {
+            this.reportOperationError(error);
+            return of(null);
+          }),
+        );
+      }),
+      takeUntilDestroyed(),
+    ).subscribe(response => {
+      this.pickerBusy.set(false);
+      if (!response) return;
+      this.page.set(response.page);
+      this.pageCount.set(response.pageCount);
+      this.matches.set(response.items);
+    });
+
     const id = this.conferenceId;
     if (id) {
       const timer = setInterval(() => this.paymentCheckTime.set(Date.now()), HOUR_MS);
@@ -378,7 +404,7 @@ export class Conferences {
     this.page.set(1);
     this.pageCount.set(1);
     dialog.showModal();
-    void this.search();
+    this.search(1, '');
   }
 
   protected pickerPointerDown(event: PointerEvent, dialog: HTMLDialogElement): void {
@@ -386,7 +412,7 @@ export class Conferences {
   }
 
   protected pickerBackdropClick(event: MouseEvent, dialog: HTMLDialogElement): void {
-    if (this.pickerBackdropPressed && this.isPickerBackdrop(event, dialog) && !this.busy()) dialog.close();
+    if (this.pickerBackdropPressed && this.isPickerBackdrop(event, dialog)) dialog.close();
     this.pickerBackdropPressed = false;
   }
 
@@ -396,16 +422,22 @@ export class Conferences {
       (event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom);
   }
 
-  protected search(page?: number): Promise<void> {
-    return this.run(async () => {
-      const query = page === undefined ? this.query.trim() : this.activeQuery;
-      const response = await firstValueFrom(this.http.get<{items: Client[]; page: number; pageCount: number}>(
-        this.clientEndpoint + '/page', {params: {search: query, page: page ?? 1, pageSize: this.pageSize}}));
-      this.activeQuery = query;
-      this.page.set(response.page);
-      this.pageCount.set(response.pageCount);
-      this.matches.set(response.items);
-    });
+  protected search(page = 1, query = this.activeQuery, delay = 0): void {
+    this.pickerBusy.set(true);
+    this.operationFailed.set(false);
+    this.activeQuery = query;
+    this.clientSearch.next({query, page, delay});
+  }
+
+  protected updateClientQuery(query: string): void {
+    this.query = query;
+    this.search(1, query.trim(), 500);
+  }
+
+  protected onClientPickerClosed(dialog: HTMLDialogElement): void {
+    if (dialog.open) return;
+    this.clientSearch.next(null);
+    this.pickerBusy.set(false);
   }
 
   protected choose(dialog: HTMLDialogElement, client: Client, draft: Draft): void {
@@ -433,7 +465,7 @@ export class Conferences {
     if (draft.coauthors.includes(client.id)) {
       this.names.update(names => ({...names, [client.id]: name}));
     }
-    void this.search(this.page());
+    this.search(this.page());
   }
 
   protected fullName(client: Client): string {
@@ -485,6 +517,12 @@ export class Conferences {
     });
   }
 
+  private reportOperationError(error: unknown): void {
+    this.operationFailed.set(true);
+    this.toast.error(error instanceof HttpErrorResponse && typeof error.error === 'string' && error.error
+      ? error.error : 'Не удалось выполнить операцию. Проверьте данные и повторите попытку.');
+  }
+
   private async run(action: () => Promise<void>, indicator: 'default' | 'payment' = 'default'): Promise<void> {
     if (this.busy()) return;
     this.operationFailed.set(false);
@@ -493,9 +531,7 @@ export class Conferences {
     try {
       await action();
     } catch (error) {
-      this.operationFailed.set(true);
-      this.toast.error(error instanceof HttpErrorResponse && typeof error.error === 'string' && error.error
-        ? error.error : 'Не удалось выполнить операцию. Проверьте данные и повторите попытку.');
+      this.reportOperationError(error);
     } finally {
       this.paymentPending.set(false);
       this.busy.set(false);

@@ -802,6 +802,38 @@ describe('Conferences', () => {
     expect(dialog.querySelector(participant)?.textContent).toBe('Петров Иван');
   });
 
+  it('debounces client search, cancels stale requests and reloads the first page when cleared', async () => {
+    const {fixture, dialog} = await openEditor();
+    const picker = dialog.querySelector<HTMLDialogElement>('.conferences__client-picker')!;
+    const pageUrl = clientEndpoint + '/page';
+    mockDialog(picker);
+    buttonIn(dialog, 'Выбрать автора').click();
+    clientPage([client]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    vi.useFakeTimers();
+    typeValue(picker, 'query', 'И');
+    vi.advanceTimersByTime(300);
+    typeValue(picker, 'query', 'Иван');
+    vi.advanceTimersByTime(499);
+    http.expectNone(request => request.url === pageUrl);
+    vi.advanceTimersByTime(1);
+    const stale = http.expectOne(request => request.url === pageUrl &&
+      request.params.get('search') === 'Иван' && request.params.get('page') === '1');
+
+    typeValue(picker, 'query', '');
+    expect(stale.cancelled).toBe(true);
+    vi.advanceTimersByTime(500);
+    clientPage([client]);
+
+    typeValue(picker, 'query', 'Петров');
+    picker.close();
+    picker.dispatchEvent(new Event('close'));
+    vi.advanceTimersByTime(500);
+    http.expectNone(request => request.url === pageUrl);
+  });
+
   it('edits a selected client without replacing a participant or clearing the search', async () => {
     const {fixture, dialog} = await openEditor();
     const picker = dialog.querySelector<HTMLDialogElement>('.conferences__client-picker')!;
@@ -818,8 +850,10 @@ describe('Conferences', () => {
     clientPage([client]);
     await fixture.whenStable();
     fixture.detectChanges();
+    vi.useFakeTimers();
     const query = typeValue(picker, 'query', 'Иван');
-    buttonIn(picker, 'Найти').click();
+    vi.advanceTimersByTime(500);
+    vi.useRealTimers();
     clientPage([client], 'Иван');
     await fixture.whenStable();
     fixture.detectChanges();
