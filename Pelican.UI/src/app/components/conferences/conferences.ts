@@ -201,9 +201,9 @@ export class Conferences {
   protected readonly fields = [
     ['payment2', 'Страница'], ['certificate', 'Справка'],
     ['diploma', 'Диплом'], ['shipping', 'Пересылка'], ['program', 'Программа'],
-    ['digital', 'Электронная версия'], ['contest', 'Участие в конкурсах'],
+    ['digital', 'Электронная версия'], ['contest', 'Участие в конкурсе'],
     ['coauthorParticipation', 'Участие соавторов'],
-    ['medal', 'Медаль'], ['agreement', 'Аннотация/договор'], ['sms', 'СМС'],
+    ['medal', 'Медаль'], ['agreement', 'Аннотация/Договор/Диск'], ['sms', 'СМС'],
   ] as const;
 
   constructor() {

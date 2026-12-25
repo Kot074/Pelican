@@ -95,7 +95,7 @@
              [disabled]="!item" ngModel (ngModelChange)="paperSearchInput.next($event)">
       @if (item && canWrite() && !item.archived) {
         <button class="conferences__button conferences__button--primary" type="button"
-                [disabled]="busy()" (click)="edit(editor)">Добавить</button>
+                [disabled]="busy()" (click)="edit(editor)">Прием</button>
       }
     </div>
     <div class="conferences__table">
