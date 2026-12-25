@@ -49,7 +49,7 @@ interface Draft extends Omit<Details, 'costs'> {
   imports: [FormsModule, RouterLink, ToastContainer, PaperReceiptPreview, CertificatePrint, RefundEditor, ConferenceCreateDialog, ConsumerEditor],
   providers: [DatePipe],
   templateUrl: './conferences.html',
-  styleUrls: ['./conferences.css', './conference-dialog-actions.css', './conference-list.css'],
+  styleUrls: ['./conferences.css', './conference-dialog-actions.css', './conference-list.css', './conference-client-search.css'],
 })
 export class Conferences {
   private readonly route = inject(ActivatedRoute);

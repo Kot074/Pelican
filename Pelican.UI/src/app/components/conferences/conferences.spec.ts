@@ -812,10 +812,16 @@ describe('Conferences', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
+    const searchField = picker.querySelector('.conferences__client-search-field')!;
+    const spinner = '[role="status"][aria-label="Поиск клиентов"]';
+    expect(searchField.querySelector(spinner)).toBeNull();
+
     vi.useFakeTimers();
     typeValue(picker, 'query', 'И');
     vi.advanceTimersByTime(300);
     typeValue(picker, 'query', 'Иван');
+    fixture.detectChanges();
+    expect(searchField.querySelector(spinner)).not.toBeNull();
     vi.advanceTimersByTime(499);
     http.expectNone(request => request.url === pageUrl);
     vi.advanceTimersByTime(1);
@@ -826,6 +832,8 @@ describe('Conferences', () => {
     expect(stale.cancelled).toBe(true);
     vi.advanceTimersByTime(500);
     clientPage([client]);
+    fixture.detectChanges();
+    expect(searchField.querySelector(spinner)).toBeNull();
 
     typeValue(picker, 'query', 'Петров');
     picker.close();

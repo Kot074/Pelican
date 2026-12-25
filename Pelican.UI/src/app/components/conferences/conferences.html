@@ -304,12 +304,16 @@
                     (click)="clientPicker.close()">×</button>
           </div>
           <div class="conferences__actions conferences__client-search">
-            <input type="search" autofocus name="query" placeholder="Поиск клиента" aria-label="Поиск клиента"
-                   [ngModel]="query" (ngModelChange)="updateClientQuery($event)">
+            <div class="conferences__client-search-field" [class.conferences__client-search-field--busy]="pickerBusy()">
+              <input type="search" autofocus name="query" placeholder="Поиск клиента" aria-label="Поиск клиента"
+                     [ngModel]="query" (ngModelChange)="updateClientQuery($event)">
+              @if (pickerBusy()) {
+                <span class="conferences__spinner conferences__client-search-spinner" role="status" aria-label="Поиск клиентов"></span>
+              }
+            </div>
             <button class="conferences__button conferences__button--primary" type="button" [disabled]="pickerBusy()"
                     (click)="consumerEditor.open()">Добавить клиента</button>
           </div>
-          @if (pickerBusy()) { <span class="conferences__spinner" role="status" aria-label="Поиск клиентов"></span> }
         </header>
         <div class="conferences__table">
           <table aria-labelledby="conference-client-title" [attr.aria-busy]="pickerBusy()">

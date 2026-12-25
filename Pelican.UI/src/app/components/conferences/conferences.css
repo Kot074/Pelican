@@ -316,10 +316,7 @@
 }
 
 .conferences__author-name { margin: 0 0 .5rem; }
-.conferences__client-search {
-  margin-block: .375rem;
-}
-.conferences__client-search input, .conferences__paper-search input { flex: 1; }
+.conferences__paper-search input { flex: 1; }
 
 .conferences__row, .conferences__sort-button { cursor: pointer; }
 .conferences__row:hover, .conferences__row:focus-within { background: #edf5ff; }

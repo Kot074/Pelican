@@ -1,0 +1,27 @@
+.conferences__client-search {
+  margin-block: .375rem;
+}
+.conferences__client-search-field {
+  position: relative;
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.conferences__client-search-field input {
+  box-sizing: border-box;
+  width: 100%;
+}
+
+.conferences__client-search-field--busy input { padding-inline-end: 2.75rem; }
+.conferences__client-search-field--busy input::-webkit-search-cancel-button { display: none; }
+
+.conferences__client-search-spinner {
+  position: absolute;
+  inset-inline-end: 1rem;
+  inset-block-start: 50%;
+  translate: 0 -50%;
+  box-sizing: border-box;
+  width: 1.125rem;
+  height: 1.125rem;
+  pointer-events: none;
+}
