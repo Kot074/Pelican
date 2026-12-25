@@ -19,7 +19,7 @@ interface Conference { id: string; name: string; archived: boolean; eventDate: s
 type Client = Consumer & {id: string};
 interface ClientPage { items: Client[]; page: number; pageCount: number; }
 interface Details {
-  title: string; section: string | null; pages: number; phone: string;
+  title: string; section: string | null; pages: number; phone: string; email?: string | null;
   coauthors: string[]; costs: Record<string, number>; noPrintedCopy: boolean;
 }
 interface Paper {
@@ -38,7 +38,8 @@ const LATIN_TO_CYRILLIC: Record<string, string> = {
   m: 'м', o: 'о', p: 'р', t: 'т', x: 'х', y: 'у',
 };
 
-interface Draft extends Omit<Details, 'costs'> {
+interface Draft extends Omit<Details, 'costs' | 'email'> {
+  email: string;
   id?: string; incomingNumber: string; authorId: string; authorName: string;
   processorName: string; receivedAt: string; paidAt: string | null;
   costs: Record<string, number | null>; suggestedIncomingNumber?: string;
@@ -345,11 +346,12 @@ export class Conferences {
     const incomingNumber = paper?.incomingNumber ?? this.nextIncomingNumber();
     this.draft.set(paper ? {
       ...paper.details, ...paper,
+      email: paper.details.email ?? '',
       coauthors: [...paper.details.coauthors], costs,
       receivedAt: this.localDate(new Date(paper.receivedAt)),
     } : {
       incomingNumber, suggestedIncomingNumber: incomingNumber,
-      title: '', section: '', pages: 1, phone: '', coauthors: [], costs, noPrintedCopy: false,
+      title: '', section: '', pages: 1, phone: '', email: '', coauthors: [], costs, noPrintedCopy: false,
       authorId: '', authorName: '', processorName: this.processor(),
       receivedAt: this.localDate(new Date()), paidAt: null,
     });
@@ -446,6 +448,7 @@ export class Conferences {
       draft.authorId = client.id;
       draft.authorName = this.fullName(client);
       draft.phone = client.phones[client.primaryPhoneIndex ?? 0] ?? '';
+      draft.email = client.email ?? '';
       draft.coauthors = draft.coauthors.filter(id => id !== client.id);
     } else if (draft.authorId !== client.id && !draft.coauthors.includes(client.id)) {
       draft.coauthors.push(client.id);
@@ -503,7 +506,7 @@ export class Conferences {
       const body = {
         incomingNumber: incomingNumber === draft.suggestedIncomingNumber ? null : incomingNumber,
         authorId: draft.authorId, coauthors: draft.coauthors,
-        title: draft.title, section: draft.section, pages: draft.pages, phone: draft.phone,
+        title: draft.title, section: draft.section, pages: draft.pages, phone: draft.phone, email: draft.email.trim(),
         receivedAt: draft.receivedAt ? new Date(draft.receivedAt).toISOString() : null,
         costs: Object.fromEntries(Object.entries(draft.costs).filter(([, value]) => value !== null)),
         noPrintedCopy: draft.noPrintedCopy,

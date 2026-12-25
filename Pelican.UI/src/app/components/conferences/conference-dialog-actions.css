@@ -85,6 +85,29 @@
   border-top-color: white;
 }
 
+.conferences__paper-heading,
+.conferences__paper-heading-main {
+  flex-wrap: wrap;
+  align-items: center;
+}
+
+.conferences__paper-heading-main {
+  display: flex;
+  gap: .5rem 1rem;
+}
+
+.conferences label.conferences__incoming-number {
+  display: flex;
+  align-items: center;
+  font-size: 1.2rem;
+  font-weight: 700;
+}
+
+.conferences__incoming-number input {
+  width: 7ch;
+  padding: .35rem .5rem;
+}
+
 .conferences__paper-heading:has(.conferences__paper-statuses) {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
@@ -92,9 +115,7 @@
 }
 
 @media (max-width: 480px) {
-  .conferences__paper-heading:has(.conferences__paper-statuses) .conferences__paper-heading-meta {
-    grid-column: 1 / -1;
-  }
+  .conferences__paper-heading:has(.conferences__paper-statuses) { display: flex; }
 }
 
 .conferences__paper-statuses {

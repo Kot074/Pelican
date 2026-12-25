@@ -802,6 +802,44 @@ describe('Conferences', () => {
     expect(dialog.querySelector(participant)?.textContent).toBe('Петров Иван');
   });
 
+  it.each(['paper@example.test', ''])('saves and reopens the paper contact email %j', async email => {
+    const {fixture, dialog} = await openEditor();
+    mockDialog(dialog);
+    const picker = dialog.querySelector<HTMLDialogElement>('.conferences__client-picker')!;
+    mockDialog(picker);
+    buttonIn(dialog, 'Выбрать автора').click();
+    clientPage([client]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+    buttonIn(picker, 'Выбрать Петров Иван').click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+
+    const author = dialog.querySelector('.conferences__paper-participants .conferences__panel')!;
+    expect(author.querySelector<HTMLInputElement>('input[name="email"]')?.value).toBe(client.email);
+    typeValue(author, 'email', email);
+    typeValue(dialog, 'title', 'Мой доклад');
+    fixture.detectChanges();
+    expect(buttonIn(dialog, 'Сохранить доклад').disabled).toBe(false);
+    dialog.querySelector('#conference-paper-form')!.dispatchEvent(new Event('submit', {bubbles: true, cancelable: true}));
+
+    const request = http.expectOne({method: 'POST', url: endpoint + '/conference/papers'});
+    expect(request.request.body.email).toBe(email);
+    request.flush({
+      id: 'paper', incomingNumber: '1', authorId: client.id, authorName: 'Петров Иван',
+      receivedAt: request.request.body.receivedAt, paidAt: null, details: request.request.body,
+      pricing: {pageCost: 0, total: 0},
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    const host: HTMLElement = fixture.nativeElement;
+    host.querySelector<HTMLElement>('table[aria-label="Доклады конференции"] tbody tr')!.click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(dialog.querySelector<HTMLInputElement>('.conferences__paper-participants input[name="email"]')?.value).toBe(email);
+  });
+
   it('debounces client search, cancels stale requests and reloads the first page when cleared', async () => {
     const {fixture, dialog} = await openEditor();
     const picker = dialog.querySelector<HTMLDialogElement>('.conferences__client-picker')!;

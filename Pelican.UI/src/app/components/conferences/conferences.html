@@ -147,7 +147,14 @@
       @let missingTitle = !form.title.trim();
       @let saveBlocked = busy() || item.archived || paperForm.invalid || missingNumber || missingTitle || !form.authorId;
       <header class="conferences__picker-title conferences__paper-heading">
-        <h2 id="conference-paper-title">{{ form.id ? 'Доклад' : 'Новый доклад' }}</h2>
+        <div class="conferences__paper-heading-main">
+          <h2 id="conference-paper-title">{{ form.id ? 'Доклад' : 'Новый доклад' }}</h2>
+          <label class="conferences__incoming-number">Вх. номер
+            <input name="incomingNumber" form="conference-paper-form" [(ngModel)]="form.incomingNumber"
+                   [ngModelOptions]="{standalone: true}" [disabled]="busy() || !canWrite() || item.archived"
+                   [class.conferences__missing]="missingNumber" maxlength="150" required>
+          </label>
+        </div>
         @if (item.archived || form.paidAt) {
           <div class="conferences__paper-statuses">
             @if (item.archived) {
@@ -218,12 +225,11 @@
         <fieldset class="conferences__group conferences__paper-registration" [disabled]="busy() || !canWrite() || item.archived">
           <legend>Регистрация и доклад</legend>
           <div class="conferences__registration-row conferences__registration-row--title">
-            <label>Вх. номер <input class="conferences__compact-input" name="incomingNumber" [(ngModel)]="form.incomingNumber" [class.conferences__missing]="missingNumber" maxlength="150" required></label>
+            <label>Секция <input name="section" [(ngModel)]="form.section" maxlength="255"></label>
             <label>Название <input name="title" [(ngModel)]="form.title" [class.conferences__missing]="missingTitle" maxlength="500" required></label>
           </div>
           <div class="conferences__registration-row conferences__registration-row--details">
             <label>Кол-во стр. <input class="conferences__compact-input" type="number" name="pages" [(ngModel)]="form.pages" [class.conferences__missing]="form.pages == null" min="1" step="1" required></label>
-            <label>Секция <input name="section" [(ngModel)]="form.section" maxlength="255"></label>
             <label>Дата получения <input type="datetime-local" step="1" name="date" [(ngModel)]="form.receivedAt"></label>
           </div>
         </fieldset>
@@ -243,6 +249,7 @@
               </div>
               <p class="conferences__author-name">{{ form.authorName || 'Не выбран' }}</p>
               <label>Номер телефона <input type="tel" name="phone" [(ngModel)]="form.phone" maxlength="64"></label>
+              <label>Email <input type="email" name="email" [(ngModel)]="form.email" email maxlength="255"></label>
             </div>
             <div class="conferences__panel">
               <div class="conferences__group-heading">
@@ -289,7 +296,7 @@
           <dl class="conferences__totals">
             <dt>Стоимость страниц</dt><dd>{{ formatMoney(totals.pageCost) }}</dd>
           </dl>
-          <dl class="conferences__totals">
+          <dl class="conferences__totals conferences__totals--grand">
             <dt>Общая сумма</dt><dd>{{ formatMoney(totals.total) }}</dd>
           </dl>
         </div>

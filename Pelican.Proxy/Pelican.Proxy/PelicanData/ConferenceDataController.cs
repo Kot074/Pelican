@@ -275,6 +275,9 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
     {
         if (!CanWrite) return StatusCode(403);
         var incomingNumber = input.IncomingNumber?.Trim();
+        var email = input.Email?.Trim();
+        if (email is { Length: > 0 } && !new EmailAddressAttribute().IsValid(email))
+            return BadRequest("Укажите корректный Email автора.");
         if ((paperId.HasValue && string.IsNullOrEmpty(incomingNumber)) || string.IsNullOrWhiteSpace(input.Title)
             || !ConferenceRules.HasValidParticipants(input.AuthorId, input.Coauthors)
             || input.Costs.Values.Any(value => value is < 0 or > 1_000_000_000)
@@ -298,7 +301,8 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         if (cards.Count != participants.Length) return BadRequest("Участник отсутствует в справочнике.");
 
         var author = cards.Single(card => card.Id == input.AuthorId);
-        if (paper.AuthorId != input.AuthorId)
+        var authorChanged = paper.AuthorId != input.AuthorId;
+        if (authorChanged)
         {
             paper.AuthorId = input.AuthorId;
             paper.AuthorName = string.Join(" ", new[] { author.LastName, author.FirstName, author.Patronymic }
@@ -325,8 +329,11 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         paper.IncomingNumber = incomingNumber;
         paper.ReceivedAt = ConferenceRules.ReceivedAt(input.ReceivedAt, paperId.HasValue ? paper.ReceivedAt : null, DateTime.UtcNow);
         var phone = input.Phone ?? author.Phones.OrderBy(item => item.Id).ElementAtOrDefault(author.PrimaryPhoneIndex)?.Number ?? "";
+        email ??= !paperId.HasValue || authorChanged
+            ? author.Email
+            : JsonSerializer.Deserialize<PaperDetails>(paper.Details, JsonOptions)?.Email;
         paper.Details = JsonSerializer.Serialize(new PaperDetails(input.Title.Trim(), input.Section, input.Pages, phone,
-            input.Coauthors, input.Costs, input.NoPrintedCopy), JsonOptions);
+            input.Coauthors, input.Costs, input.NoPrintedCopy, email), JsonOptions);
         var refunds = database.Set<ConferenceRefund>().Where(refund => refund.PaperId == paper.Id);
         var hasPartialRefund = paperId.HasValue && await refunds.AnyAsync(ct);
         var refundTotal = hasPartialRefund ? await refunds.SumAsync(refund => refund.Amount, ct) ?? 0m : 0m;
@@ -398,9 +405,9 @@ public sealed record PaperInput(
     [StringLength(150)] string? IncomingNumber, Guid AuthorId, [Required, MaxLength(1000)] Guid[] Coauthors,
     [Required, StringLength(500)] string Title, [StringLength(255)] string? Section, [Range(1, int.MaxValue)] int Pages,
     [StringLength(64)] string? Phone, DateTimeOffset? ReceivedAt,
-    [Required] Dictionary<string, decimal> Costs, bool NoPrintedCopy);
+    [Required] Dictionary<string, decimal> Costs, bool NoPrintedCopy, [StringLength(255)] string? Email = null);
 public sealed record PaperDetails(string Title, string? Section, int Pages, string Phone, Guid[] Coauthors,
-    Dictionary<string, decimal> Costs, bool NoPrintedCopy);
+    Dictionary<string, decimal> Costs, bool NoPrintedCopy, string? Email = null);
 
 public static class ConferencePricing
 {

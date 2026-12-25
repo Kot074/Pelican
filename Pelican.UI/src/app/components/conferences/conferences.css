@@ -149,6 +149,7 @@
 
 .conferences__client-search input:focus,
 .conferences__paper-search input:focus,
+.conferences__incoming-number input:focus,
 .conferences__paper-form input:not([type="checkbox"]):focus {
   outline: none;
   border-color: var(--accent);
@@ -181,6 +182,7 @@
 }
 
 .conferences__totals dd { margin: 0; text-align: right; }
+.conferences__totals--grand { align-items: baseline; font-size: 1.25rem; }
 
 .conferences__spinner {
   display: inline-block;
@@ -204,9 +206,9 @@
   gap: .75rem;
 }
 
-.conferences__registration-row--title { grid-template-columns: max-content minmax(0, 1fr); }
+.conferences__registration-row--title { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
 .conferences__registration-row--details {
-  grid-template-columns: max-content minmax(0, 1fr) minmax(12rem, max-content);
+  grid-template-columns: max-content minmax(12rem, max-content);
   margin-top: .75rem;
 }
 
@@ -219,7 +221,7 @@
 .conferences input[type="number"].conferences__compact-input { width: 8ch; }
 
 @media (max-width: 580px) {
-  .conferences__registration-row--details { grid-template-columns: max-content minmax(0, 1fr); }
+  .conferences__registration-row--details { grid-template-columns: max-content minmax(0, max-content); }
 }
 
 @media (max-width: 420px) {
