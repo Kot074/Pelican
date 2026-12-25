@@ -5,16 +5,14 @@
   padding: clamp(.75rem, 2vw, 1.25rem);
 }
 
-@media (min-width: 480px) {
-  .conferences__paper-costs .conferences__cost-fields {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
+.conferences__paper-costs .conferences__cost-fields {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13.5rem), 1fr));
 }
 
 @media (min-width: 960px) {
   .conferences__paper-form {
     display: grid;
-    grid-template-columns: minmax(0, 2fr) minmax(17rem, 1fr);
+    grid-template-columns: minmax(0, 2fr) minmax(29.5rem, 1fr);
     grid-template-rows: auto 1fr auto;
     grid-template-areas:
       "registration costs"
