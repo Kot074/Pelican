@@ -51,8 +51,11 @@
        [attr.aria-labelledby]="hasTabs() ? 'receipt-tab-' + activeTab() : null">
   @if (filePreview(); as preview) {
     <div class="templates__attachment-preview">
-      <p>{{ activeAttachment()?.name }}</p>
-      <a [href]="preview.url" [download]="activeAttachment()?.name">Скачать файл</a>
+      <div class="templates__attachment-heading">
+        <p>{{ activeAttachment()?.name }}</p>
+        <a class="templates__insert templates__attachment-download"
+           [href]="preview.url" [download]="activeAttachment()?.name">Скачать файл</a>
+      </div>
       @if (preview.type.startsWith('image/')) {
         <img [src]="preview.url" [alt]="activeAttachment()?.name" (error)="$any($event.target).hidden = true">
       } @else if (pdfPreview(); as pdf) {
@@ -281,20 +284,20 @@
   </form>
 </dialog>
 
-<dialog #attachmentDialog class="templates__dialog templates__dialog--settings" aria-labelledby="template-attachment-title"
+<dialog #attachmentDialog class="templates__dialog templates__dialog--settings templates__dialog--attachment" aria-labelledby="template-attachment-title"
         (cancel)="readingAttachment() && $event.preventDefault()">
   <h2 id="template-attachment-title">Добавить вложение</h2>
   <form class="templates__settings" (submit)="$event.preventDefault(); createPdfAttachment(attachmentDialog, attachmentName.value)">
-    <label class="templates__settings-field">Имя PDF
+    <label class="templates__settings-field">Имя файла
       <input #attachmentName class="templates__insert" maxlength="255" [disabled]="readingAttachment()">
     </label>
     @if (attachmentNameError()) {
       <p class="templates__error" role="alert">{{ attachmentNameError() }}</p>
     }
-    <div class="templates__settings-actions">
+    <div class="templates__settings-actions templates__attachment-buttons">
       <button class="templates__save" type="submit" [disabled]="readingAttachment()">Создать шаблон PDF</button>
       <button class="templates__insert templates__attachment-file" type="button" [disabled]="readingAttachment()"
-              [attr.aria-busy]="readingAttachment()" (click)="chooseAttachmentFile(attachmentDialog)">
+              [attr.aria-busy]="readingAttachment()" (click)="chooseAttachmentFile(attachmentDialog, attachmentName.value)">
         <span [class.templates__attachment-label--busy]="readingAttachment()">Выбрать файл</span>
         @if (readingAttachment()) { <span class="templates__spinner" aria-hidden="true"></span> }
       </button>

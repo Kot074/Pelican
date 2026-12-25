@@ -80,7 +80,7 @@ describe('PaperReceiptPreview recovery', () => {
       ...preview,
       attachments: [
         {name: 'Справка.pdf', operations: [{insert: 'Сформированный документ'}]},
-        {name: 'Таблица.xlsx', data: 'AAE='},
+        {name: 'Диаграмма', originalName: 'chart.png', data: 'AAE='},
       ],
     });
     await loading;
@@ -98,7 +98,8 @@ describe('PaperReceiptPreview recovery', () => {
 
     fileTab.click();
     fixture.detectChanges();
-    expect(panel.querySelector('a')?.download).toBe('Таблица.xlsx');
+    expect(panel.querySelector('a')?.download).toBe('Диаграмма');
+    expect(panel.querySelector('img')?.alt).toBe('Диаграмма');
 
     documentTab.click();
     fixture.detectChanges();

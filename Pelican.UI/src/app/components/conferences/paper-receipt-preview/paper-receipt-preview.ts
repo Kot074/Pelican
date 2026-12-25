@@ -184,7 +184,7 @@ export class PaperReceiptPreview {
 
     const attachment = this.selectedAttachment();
     if (typeof attachment?.data === 'string') {
-      this.filePreview.set(createEmailAttachmentPreview(attachment.name, attachment.data));
+      this.filePreview.set(createEmailAttachmentPreview(attachment.originalName ?? attachment.name, attachment.data));
       return;
     }
 

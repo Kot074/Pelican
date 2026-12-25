@@ -36,8 +36,11 @@
          [hidden]="!!filePreview() || !!plainPreview() || attachmentText() !== null"></div>
     @if (filePreview(); as file) {
       <div class="paper-receipt__file">
-        <p>{{ selectedAttachment()?.name }}</p>
-        <a [href]="file.url" [download]="selectedAttachment()?.name">Скачать файл</a>
+        <div class="paper-receipt__file-heading">
+          <p>{{ selectedAttachment()?.name }}</p>
+          <a class="paper-receipt__close paper-receipt__download"
+             [href]="file.url" [download]="selectedAttachment()?.name">Скачать файл</a>
+        </div>
         @if (file.type.startsWith('image/')) {
           <img [src]="file.url" [alt]="selectedAttachment()?.name" (error)="$any($event.target).hidden = true">
         } @else if (pdfPreview(); as pdf) {

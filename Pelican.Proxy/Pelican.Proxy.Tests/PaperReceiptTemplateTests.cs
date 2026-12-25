@@ -613,13 +613,14 @@ public sealed class PaperReceiptTemplateTests
         var files = new EmailTemplateAttachment[]
         {
             new("Памятка.pdf", pdfOperations),
-            new("Данные.bin", Data: [0, 1, 255]),
+            new("Приложение", Data: [0, 1, 255], OriginalName: "Данные.png"),
         };
         Assert.IsType<NoContentResult>(await editor.Save(new(Attachments: files, LegacyDocumentRemoved: true), ct));
         var withFiles = Assert.IsType<PaperReceiptTemplateDocument>(
             Assert.IsType<OkObjectResult>(await editor.Get(ct)).Value);
         Assert.Equal(files.Select(file => file.Name), withFiles.Attachments!.Select(file => file.Name));
         Assert.Equal(files[1].Data, withFiles.Attachments![1].Data);
+        Assert.Equal("Данные.png", withFiles.Attachments[1].OriginalName);
         Assert.IsType<ConflictObjectResult>(await editor.Send(conference.Id, paper.Id, send, smtp, renderer, ct));
         var filesPreview = Assert.IsType<PaperReceiptTemplateDocument>(
             Assert.IsType<OkObjectResult>(await editor.Generate(conference.Id, paper.Id, ct)).Value);
@@ -633,7 +634,8 @@ public sealed class PaperReceiptTemplateTests
         Assert.Equal(3, mixedFiles.Count);
         Assert.Equal("Памятка.pdf", Assert.IsType<MimePart>(mixedFiles[1]).FileName);
         var localFile = Assert.IsType<MimePart>(mixedFiles[2]);
-        Assert.Equal("Данные.bin", localFile.FileName);
+        Assert.Equal("Приложение", localFile.FileName);
+        Assert.Equal("image/png", localFile.ContentType.MimeType);
         using var localBytes = new MemoryStream();
         Assert.IsAssignableFrom<IMimeContent>(localFile.Content).DecodeTo(localBytes);
         Assert.Equal(files[1].Data, localBytes.ToArray());

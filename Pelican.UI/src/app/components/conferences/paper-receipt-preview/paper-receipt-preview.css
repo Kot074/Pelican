@@ -84,7 +84,15 @@ form { display: flex; flex-wrap: wrap; justify-content: end; gap: .5rem; margin-
   overflow-wrap: anywhere;
 }
 
-.paper-receipt__file p { margin: 0 0 .25rem; }
+.paper-receipt__file-heading {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  margin-block-end: .5rem;
+}
+
+.paper-receipt__file-heading p { margin: 0; min-inline-size: 0; }
+.paper-receipt__download { flex: 0 0 auto; text-decoration: none; }
 .paper-receipt__file img {
   display: block;
   max-inline-size: 100%;

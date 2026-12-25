@@ -3,7 +3,7 @@ using MimeKit;
 
 namespace Pelican.Proxy.PelicanData;
 
-public sealed record EmailTemplateAttachment(string Name, JsonElement? Operations = null, byte[]? Data = null);
+public sealed record EmailTemplateAttachment(string Name, JsonElement? Operations = null, byte[]? Data = null, string? OriginalName = null);
 
 internal sealed record EmailTemplateContent(JsonElement Operations, IReadOnlyList<EmailTemplateAttachment> Attachments,
     [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
@@ -45,7 +45,7 @@ internal sealed record EmailTemplateContent(JsonElement Operations, IReadOnlyLis
             if (attachment.Operations is { } operations)
                 files.Add((attachment.Name, await pdf.CreateAsync(operations, ct), new ContentType("application", "pdf")));
             else
-                files.Add((attachment.Name, attachment.Data!, ContentType.Parse(MimeTypes.GetMimeType(attachment.Name))));
+                files.Add((attachment.Name, attachment.Data!, ContentType.Parse(MimeTypes.GetMimeType(attachment.OriginalName ?? attachment.Name))));
         }
 
         return PaperReceiptEmail.CreateBody(Operations, legacyPdf, files);

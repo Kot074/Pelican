@@ -18,6 +18,7 @@ export interface EmailTemplateAttachment {
   name: string;
   operations?: Op[];
   data?: string;
+  originalName?: string;
 }
 
 export interface PaperReceiptDocument {

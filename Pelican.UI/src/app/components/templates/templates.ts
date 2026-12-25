@@ -38,11 +38,9 @@ type ClipboardAction = 'copy' | 'cut' | 'paste';
 type EditorDropdown = 'table';
 type TemplateTab = 'letter' | 'document' | `attachment-${number}`;
 const attachmentsSizeLimit = 20 * 1024 * 1024;
-interface AttachmentTab {
+interface AttachmentTab extends Omit<EmailTemplateAttachment, 'operations'> {
   id: `attachment-${number}`;
-  name: string;
   draft?: TemplateDraft;
-  data?: string;
 }
 
 type TemplateKind = 'paper-receipt' | 'payment-notification' | 'certificate' | 'agreement';
@@ -224,6 +222,7 @@ export class Templates {
       this.attachments.set((attachments ?? []).map(attachment => ({
         id: `attachment-${++this.attachmentId}`,
         name: attachment.name,
+        originalName: attachment.originalName ?? undefined,
         data: attachment.data ?? undefined,
         draft: attachment.operations ? {operations: attachment.operations} : undefined,
       })));
@@ -279,7 +278,7 @@ export class Templates {
   protected createPdfAttachment(dialog: HTMLDialogElement, name: string): void {
     const label = name.trim();
     const filename = /\.pdf$/i.test(label) ? label : `${label}.pdf`;
-    if (!label || filename.length > 255 || /[/\\\u0000-\u001f\u007f]/.test(filename)) {
+    if (!label || !this.isAttachmentNameValid(filename)) {
       this.attachmentNameError.set('Введите допустимое имя файла.');
       return;
     }
@@ -287,18 +286,26 @@ export class Templates {
     dialog.close();
   }
 
-  protected chooseAttachmentFile(dialog: HTMLDialogElement): void {
+  private isAttachmentNameValid(name: string): boolean {
+    return Boolean(name && name.length <= 255 && name !== '.' && name !== '..' && !/[/\\\p{Cc}]/u.test(name));
+  }
+
+  protected chooseAttachmentFile(dialog: HTMLDialogElement, name: string): void {
     const input = document.createElement('input');
     input.type = 'file';
     input.onchange = () => {
       const file = input.files?.[0];
-      if (file && dialog.open) void this.readAttachment(file, dialog);
+      if (file && dialog.open) void this.readAttachment(file, dialog, name.trim() || file.name);
     };
     input.click();
   }
 
-  private async readAttachment(file: File, dialog: HTMLDialogElement): Promise<void> {
+  private async readAttachment(file: File, dialog: HTMLDialogElement, name: string): Promise<void> {
     this.attachmentNameError.set('');
+    if (!this.isAttachmentNameValid(name) || !this.isAttachmentNameValid(file.name)) {
+      this.attachmentNameError.set('Введите допустимое имя файла.');
+      return;
+    }
     if (Math.ceil(file.size / 3) * 4 > attachmentsSizeLimit) {
       this.attachmentNameError.set('Файл превышает допустимый размер вложения.');
       return;
@@ -311,7 +318,7 @@ export class Templates {
         reader.onerror = () => reject(reader.error);
         reader.readAsDataURL(file);
       })).split(',')[1];
-      this.addAttachment({id: `attachment-${++this.attachmentId}`, name: file.name, data});
+      this.addAttachment({id: `attachment-${++this.attachmentId}`, name, data, originalName: name === file.name ? undefined : file.name});
       dialog.close();
     } catch {
       this.attachmentNameError.set('Не удалось прочитать файл.');
@@ -342,7 +349,7 @@ export class Templates {
   private openFilePreview(): void {
     const file = this.activeAttachment();
     if (file?.data === undefined) return;
-    this.filePreview.set(createEmailAttachmentPreview(file.name, file.data));
+    this.filePreview.set(createEmailAttachmentPreview(file.originalName ?? file.name, file.data));
   }
 
   protected clearFilePreview(): void {
@@ -1362,8 +1369,8 @@ export class Templates {
       payload.legacyDocumentRemoved = true;
     }
     if (this.attachmentsChanged || this.attachments().some(tab => tab.draft?.changed)) {
-      const attachments = this.attachments().map(({name, data, draft}) =>
-        ({name, data, operations: draft?.operations}));
+      const attachments = this.attachments().map(({name, data, originalName, draft}) =>
+        ({name, data, originalName, operations: draft?.operations}));
       if (attachments.some(attachment => attachment.operations &&
         !attachment.operations.some(op => typeof op.insert === 'string' ? op.insert.trim() : op.insert &&
           ('image' in op.insert || 'paperField' in op.insert)))) {

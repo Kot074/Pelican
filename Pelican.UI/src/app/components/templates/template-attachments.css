@@ -79,3 +79,22 @@
 
 .templates__attachment-label--busy { opacity: 0; }
 .templates__attachment-file .templates__spinner { position: absolute; }
+
+.templates__dialog--attachment { width: min(32rem, calc(100% - 2rem)); }
+
+.templates__attachment-buttons {
+  flex-wrap: nowrap;
+  align-items: stretch;
+}
+
+.templates__attachment-buttons button { min-inline-size: 0; overflow-wrap: anywhere; }
+
+.templates__attachment-heading {
+  display: flex;
+  align-items: center;
+  gap: .75rem;
+  inline-size: 100%;
+}
+
+.templates__attachment-heading p { min-inline-size: 0; }
+.templates__attachment-download { flex: 0 0 auto; text-decoration: none; }

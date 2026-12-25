@@ -353,17 +353,21 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
 
     private static bool IsValidAttachment(EmailTemplateAttachment? attachment)
     {
-        if (attachment is null || string.IsNullOrWhiteSpace(attachment.Name) || attachment.Name.Length > 255 ||
-            attachment.Name is "." or ".." || attachment.Name.Any(ch => char.IsControl(ch) || ch is '/' or '\\'))
+        if (attachment is null || !IsValidAttachmentName(attachment.Name) ||
+            (attachment.OriginalName is { } originalName && !IsValidAttachmentName(originalName)))
             return false;
 
         return attachment.Operations is { } operations
-            ? attachment.Data is null && attachment.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) &&
+            ? attachment.Data is null && attachment.OriginalName is null && attachment.Name.EndsWith(".pdf", StringComparison.OrdinalIgnoreCase) &&
                 IsValidTemplate(operations, true) && (PaperReceiptEmail.HasContent(operations) ||
                     operations.EnumerateArray().Any(op => op.GetProperty("insert") is { ValueKind: JsonValueKind.Object } insert &&
                         insert.TryGetProperty("paperField", out _)))
             : attachment.Data is not null;
     }
+
+    private static bool IsValidAttachmentName(string name) =>
+        !string.IsNullOrWhiteSpace(name) && name.Length <= 255 && name is not ("." or "..") &&
+        !name.Any(ch => char.IsControl(ch) || ch is '/' or '\\');
 
     private sealed record PreparedReceipt(Guid AuthorId, EmailTemplateContent Email, JsonElement Document, string Revision);
 }
