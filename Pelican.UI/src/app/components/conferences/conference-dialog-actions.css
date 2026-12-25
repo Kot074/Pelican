@@ -99,13 +99,13 @@
 .conferences label.conferences__incoming-number {
   display: flex;
   align-items: center;
-  font-size: 1.2rem;
-  font-weight: 700;
 }
 
 .conferences__incoming-number input {
   width: 7ch;
   padding: .35rem .5rem;
+  font-size: 1.5rem;
+  font-weight: 700;
 }
 
 .conferences__paper-heading:has(.conferences__paper-statuses) {

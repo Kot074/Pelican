@@ -224,11 +224,9 @@
             (ngSubmit)="!saveBlocked && save(editor, form, item)">
         <fieldset class="conferences__group conferences__paper-registration" [disabled]="busy() || !canWrite() || item.archived">
           <legend>Регистрация и доклад</legend>
-          <div class="conferences__registration-row conferences__registration-row--title">
-            <label>Секция <input name="section" [(ngModel)]="form.section" maxlength="255"></label>
-            <label>Название <input name="title" [(ngModel)]="form.title" [class.conferences__missing]="missingTitle" maxlength="500" required></label>
-          </div>
-          <div class="conferences__registration-row conferences__registration-row--details">
+          <label>Название <input name="title" [(ngModel)]="form.title" [class.conferences__missing]="missingTitle" maxlength="500" required></label>
+          <div class="conferences__registration-details">
+            <label>Секция <input class="conferences__compact-input" name="section" [(ngModel)]="form.section" maxlength="255"></label>
             <label>Кол-во стр. <input class="conferences__compact-input" type="number" name="pages" [(ngModel)]="form.pages" [class.conferences__missing]="form.pages == null" min="1" step="1" required></label>
             <label>Дата получения <input type="datetime-local" step="1" name="date" [(ngModel)]="form.receivedAt"></label>
           </div>

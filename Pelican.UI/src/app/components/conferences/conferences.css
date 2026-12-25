@@ -182,7 +182,8 @@
 }
 
 .conferences__totals dd { margin: 0; text-align: right; }
-.conferences__totals--grand { align-items: baseline; font-size: 1.25rem; }
+.conferences__totals--grand { align-items: baseline; }
+.conferences__totals--grand dd { font-size: 1.5rem; }
 
 .conferences__spinner {
   display: inline-block;
@@ -200,33 +201,29 @@
   .conferences__spinner { animation: none; }
 }
 
-.conferences__registration-row {
+.conferences__registration-details {
   display: grid;
+  grid-template-columns: max-content max-content minmax(12rem, max-content);
   align-items: end;
   gap: .75rem;
-}
-
-.conferences__registration-row--title { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
-.conferences__registration-row--details {
-  grid-template-columns: max-content minmax(12rem, max-content);
   margin-top: .75rem;
 }
 
 .conferences .conferences__compact-input {
   box-sizing: border-box;
-  width: 7ch;
+  width: 8ch;
   padding-inline: .5rem;
 }
 
-.conferences input[type="number"].conferences__compact-input { width: 8ch; }
-
-@media (max-width: 580px) {
-  .conferences__registration-row--details { grid-template-columns: max-content minmax(0, max-content); }
-}
-
 @media (max-width: 420px) {
-  .conferences__registration-row--title, .conferences__registration-row--details {
-    grid-template-columns: minmax(0, 1fr);
+  .conferences__registration-details {
+    grid-template-columns: max-content minmax(0, 1fr);
+  }
+
+  .conferences__registration-details label:last-child {
+    grid-column: 1 / -1;
+    width: fit-content;
+    max-width: 100%;
   }
 }
 
