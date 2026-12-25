@@ -805,6 +805,11 @@ describe('Conferences', () => {
   it.each(['paper@example.test', ''])('saves and reopens the paper contact email %j', async email => {
     const {fixture, dialog} = await openEditor();
     mockDialog(dialog);
+    const printedCopyCheckbox = () => dialog.querySelector<HTMLInputElement>('input[name="noPrintedCopy"]')!;
+    expect(printedCopyCheckbox().checked).toBe(true);
+    const author = dialog.querySelector('.conferences__paper-participants .conferences__panel')!;
+    expect(author.querySelector('input[name="phone"]')).toBeNull();
+    expect(author.querySelector('input[name="email"]')).toBeNull();
     const picker = dialog.querySelector<HTMLDialogElement>('.conferences__client-picker')!;
     mockDialog(picker);
     buttonIn(dialog, 'Выбрать автора').click();
@@ -815,8 +820,9 @@ describe('Conferences', () => {
     fixture.detectChanges();
     await fixture.whenStable();
 
-    const author = dialog.querySelector('.conferences__paper-participants .conferences__panel')!;
+    expect(author.querySelector<HTMLInputElement>('input[name="phone"]')?.value).toBe(client.phones[0]);
     expect(author.querySelector<HTMLInputElement>('input[name="email"]')?.value).toBe(client.email);
+    printedCopyCheckbox().click();
     typeValue(author, 'email', email);
     typeValue(dialog, 'title', 'Мой доклад');
     fixture.detectChanges();
@@ -825,6 +831,7 @@ describe('Conferences', () => {
 
     const request = http.expectOne({method: 'POST', url: endpoint + '/conference/papers'});
     expect(request.request.body.email).toBe(email);
+    expect(request.request.body.noPrintedCopy).toBe(false);
     request.flush({
       id: 'paper', incomingNumber: '1', authorId: client.id, authorName: 'Петров Иван',
       receivedAt: request.request.body.receivedAt, paidAt: null, details: request.request.body,
@@ -838,6 +845,7 @@ describe('Conferences', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(dialog.querySelector<HTMLInputElement>('.conferences__paper-participants input[name="email"]')?.value).toBe(email);
+    expect(printedCopyCheckbox().checked).toBe(false);
   });
 
   it('debounces client search, cancels stale requests and reloads the first page when cleared', async () => {

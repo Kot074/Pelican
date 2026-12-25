@@ -351,7 +351,7 @@ export class Conferences {
       receivedAt: this.localDate(new Date(paper.receivedAt)),
     } : {
       incomingNumber, suggestedIncomingNumber: incomingNumber,
-      title: '', section: '', pages: 1, phone: '', email: '', coauthors: [], costs, noPrintedCopy: false,
+      title: '', section: '', pages: 1, phone: '', email: '', coauthors: [], costs, noPrintedCopy: true,
       authorId: '', authorName: '', processorName: this.processor(),
       receivedAt: this.localDate(new Date()), paidAt: null,
     });

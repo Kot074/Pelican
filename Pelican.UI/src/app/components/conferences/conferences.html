@@ -246,8 +246,10 @@
                 }
               </div>
               <p class="conferences__author-name">{{ form.authorName || 'Не выбран' }}</p>
-              <label>Номер телефона <input type="tel" name="phone" [(ngModel)]="form.phone" maxlength="64"></label>
-              <label>Email <input type="email" name="email" [(ngModel)]="form.email" email maxlength="255"></label>
+              @if (form.authorId) {
+                <label>Номер телефона <input type="tel" name="phone" [(ngModel)]="form.phone" maxlength="64"></label>
+                <label>Email <input type="email" name="email" [(ngModel)]="form.email" email maxlength="255"></label>
+              }
             </div>
             <div class="conferences__panel">
               <div class="conferences__group-heading">
