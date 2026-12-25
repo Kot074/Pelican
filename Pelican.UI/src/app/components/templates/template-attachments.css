@@ -82,12 +82,41 @@
 
 .templates__dialog--attachment { width: min(32rem, calc(100% - 2rem)); }
 
+.templates__attachment-dialog-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+.templates__attachment-dialog-heading h2 { margin: 0; }
+
+.templates__attachment-dialog-close {
+  flex: 0 0 auto;
+  inline-size: 2rem;
+  block-size: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: .35rem;
+  background: #fff;
+  color: inherit;
+  font: inherit;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
 .templates__attachment-buttons {
   flex-wrap: nowrap;
   align-items: stretch;
 }
 
 .templates__attachment-buttons button { min-inline-size: 0; overflow-wrap: anywhere; }
+
+.templates__attachment-buttons button:enabled,
+.templates__attachment-dialog-close:enabled { cursor: pointer; }
+
+.templates__attachment-buttons button:enabled:hover,
+.templates__attachment-dialog-close:enabled:hover { background-color: #edf2f7; }
 
 .templates__attachment-heading {
   display: flex;
@@ -97,4 +126,4 @@
 }
 
 .templates__attachment-heading p { min-inline-size: 0; }
-.templates__attachment-download { flex: 0 0 auto; text-decoration: none; }
+.templates__attachment-download { flex: 0 0 auto; margin-inline-start: auto; text-decoration: none; }

@@ -92,7 +92,7 @@ form { display: flex; flex-wrap: wrap; justify-content: end; gap: .5rem; margin-
 }
 
 .paper-receipt__file-heading p { margin: 0; min-inline-size: 0; }
-.paper-receipt__download { flex: 0 0 auto; text-decoration: none; }
+.paper-receipt__download { flex: 0 0 auto; margin-inline-start: auto; text-decoration: none; }
 .paper-receipt__file img {
   display: block;
   max-inline-size: 100%;

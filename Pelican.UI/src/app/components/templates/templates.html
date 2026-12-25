@@ -286,22 +286,25 @@
 
 <dialog #attachmentDialog class="templates__dialog templates__dialog--settings templates__dialog--attachment" aria-labelledby="template-attachment-title"
         (cancel)="readingAttachment() && $event.preventDefault()">
-  <h2 id="template-attachment-title">Добавить вложение</h2>
+  <div class="templates__attachment-dialog-heading">
+    <h2 id="template-attachment-title">Добавить вложение</h2>
+    <button class="templates__attachment-dialog-close" type="button" aria-label="Закрыть окно" title="Закрыть окно"
+            [disabled]="readingAttachment()" (click)="attachmentDialog.close()">×</button>
+  </div>
   <form class="templates__settings" (submit)="$event.preventDefault(); createPdfAttachment(attachmentDialog, attachmentName.value)">
     <label class="templates__settings-field">Имя файла
-      <input #attachmentName class="templates__insert" maxlength="255" [disabled]="readingAttachment()">
+      <input #attachmentName class="templates__insert" maxlength="255" autofocus [disabled]="readingAttachment()">
     </label>
     @if (attachmentNameError()) {
       <p class="templates__error" role="alert">{{ attachmentNameError() }}</p>
     }
     <div class="templates__settings-actions templates__attachment-buttons">
-      <button class="templates__save" type="submit" [disabled]="readingAttachment()">Создать шаблон PDF</button>
+      <button class="templates__insert" type="submit" [disabled]="readingAttachment()">Создать шаблон</button>
       <button class="templates__insert templates__attachment-file" type="button" [disabled]="readingAttachment()"
               [attr.aria-busy]="readingAttachment()" (click)="chooseAttachmentFile(attachmentDialog, attachmentName.value)">
         <span [class.templates__attachment-label--busy]="readingAttachment()">Выбрать файл</span>
         @if (readingAttachment()) { <span class="templates__spinner" aria-hidden="true"></span> }
       </button>
-      <button class="templates__close" type="button" [disabled]="readingAttachment()" (click)="attachmentDialog.close()">Отмена</button>
     </div>
   </form>
 </dialog>
