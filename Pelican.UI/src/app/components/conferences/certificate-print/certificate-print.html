@@ -25,9 +25,13 @@
     <label class="certificate-print__checkbox"><input name="indexed" type="checkbox"> Индексация в РИНЦ</label>
     @if (error()) { <p role="alert">{{ error() }}</p> }
     <div class="certificate-print__actions">
-      <button type="submit" [disabled]="busy()" [attr.aria-busy]="busy()" aria-label="Открыть PDF">
-        <span [class.certificate-print__pending]="busy()">Открыть PDF</span>
-        @if (busy()) { <span class="certificate-print__spinner" aria-hidden="true"></span> }
+      <button type="submit" [disabled]="busy()" [attr.aria-busy]="busy() && !wordPending()" aria-label="Открыть PDF">
+        <span [class.certificate-print__pending]="busy() && !wordPending()">Открыть PDF</span>
+        @if (busy() && !wordPending()) { <span class="certificate-print__spinner" aria-hidden="true"></span> }
+      </button>
+      <button type="submit" value="docx" [disabled]="busy()" [attr.aria-busy]="wordPending()" aria-label="Скачать Word">
+        <span [class.certificate-print__pending]="wordPending()">Скачать Word</span>
+        @if (wordPending()) { <span class="certificate-print__spinner" aria-hidden="true"></span> }
       </button>
       <button type="button" [disabled]="busy()" (click)="close()">Отмена</button>
     </div>

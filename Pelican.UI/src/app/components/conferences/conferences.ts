@@ -1,3 +1,4 @@
+import {downloadDocument} from './download-document';
 import {DatePipe} from '@angular/common';
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
 import {Component, computed, DestroyRef, inject, signal} from '@angular/core';
@@ -65,6 +66,7 @@ export class Conferences {
   }
 
   protected readonly agreementPending = signal(false);
+  protected readonly agreementWordPending = signal(false);
   protected agreementSource?: {conferenceId: string; paperId: string};
 
   protected showAgreementForm(dialog: HTMLDialogElement, conferenceId: string, paperId: string): void {
@@ -88,22 +90,28 @@ export class Conferences {
     }
 
     const {conferenceId, paperId} = this.agreementSource;
-    const tab = window.open('about:blank', '_blank');
-    if (!tab) {
+    const word = event.submitter?.getAttribute('value') === 'docx';
+    const tab = word ? null : window.open('about:blank', '_blank');
+    if (!word && !tab) {
       this.toast.error('Браузер заблокировал вкладку. Разрешите всплывающие окна и повторите попытку.');
       return;
     }
 
-    tab.opener = null;
+    if (tab) tab.opener = null;
+    this.agreementWordPending.set(word);
     this.agreementPending.set(true);
     let url: string | undefined;
     try {
-      const pdf = await firstValueFrom(this.http.post(
-        `${this.endpoint}/${conferenceId}/papers/${paperId}/agreement/pdf`,
+      const document = await firstValueFrom(this.http.post(
+        `${this.endpoint}/${conferenceId}/papers/${paperId}/agreement/${word ? 'docx' : 'pdf'}`,
         {conferenceNumber, copies, releaseMonth, releaseYear}, {responseType: 'blob'}));
+      if (!tab) {
+        downloadDocument(document, 'Договор.docx');
+        return;
+      }
       if (tab.closed) return;
 
-      const pdfUrl = URL.createObjectURL(pdf);
+      const pdfUrl = URL.createObjectURL(document);
       url = pdfUrl;
       tab.location.replace(pdfUrl);
       dialog.close();
@@ -114,8 +122,8 @@ export class Conferences {
       }, 2000);
     } catch (error) {
       if (url) URL.revokeObjectURL(url);
-      if (!tab.closed) tab.close();
-      let message = 'Не удалось сформировать PDF договора.';
+      if (tab && !tab.closed) tab.close();
+      let message = word ? 'Не удалось сформировать документ Word.' : 'Не удалось сформировать PDF договора.';
       if (error instanceof HttpErrorResponse && error.error instanceof Blob) {
         try {
           const body = JSON.parse(await error.error.text());
@@ -127,6 +135,7 @@ export class Conferences {
       this.toast.error(message);
     } finally {
       this.agreementPending.set(false);
+      this.agreementWordPending.set(false);
     }
   }
   private readonly user = inject(LoginService).whoAmI();

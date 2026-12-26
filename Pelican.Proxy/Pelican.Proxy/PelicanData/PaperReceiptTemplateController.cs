@@ -197,16 +197,19 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
             : UnprocessableEntity(new { message = "Документ справки пуст." });
     }
 
-    [HttpPost("{id:guid}/papers/{paperId:guid}/certificate/pdf")]
+    [HttpPost("{id:guid}/papers/{paperId:guid}/certificate/{format:regex(^pdf$|^docx$)}")]
     [RequestSizeLimit(4096)]
     public async Task<IActionResult> GenerateCertificatePdf(Guid id, Guid paperId, CertificateRequest request,
-        [FromServices] IPaperReceiptPdf pdf, CancellationToken cancellationToken)
+        [FromServices] IPaperReceiptPdf pdf, CancellationToken cancellationToken, string format = "pdf")
     {
         if (!CertificateContent.IsValid(request)) return BadRequest("Проверьте параметры справки.");
         var document = await PrepareCertificate(id, paperId, request, cancellationToken);
         if (document is null) return NotFound();
         if (!PaperReceiptEmail.HasContent(document.Value))
             return UnprocessableEntity(new { message = "Документ справки пуст." });
+
+        if (string.Equals(format, "docx", StringComparison.OrdinalIgnoreCase))
+            return DownloadWord(document.Value, PaperPdfLayout.Certificate, "Справка.docx", cancellationToken);
 
         try
         {
@@ -218,10 +221,10 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         }
     }
 
-    [HttpPost("{id:guid}/papers/{paperId:guid}/agreement/pdf")]
+    [HttpPost("{id:guid}/papers/{paperId:guid}/agreement/{format:regex(^pdf$|^docx$)}")]
     [RequestSizeLimit(4096)]
     public async Task<IActionResult> GenerateAgreementPdf(Guid id, Guid paperId, AgreementRequest request,
-        [FromServices] IPaperReceiptPdf pdf, CancellationToken cancellationToken)
+        [FromServices] IPaperReceiptPdf pdf, CancellationToken cancellationToken, string format = "pdf")
     {
         if (!AgreementContent.IsValid(request))
             return BadRequest(new { message = "Проверьте параметры договора." });
@@ -239,6 +242,9 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         if (!PaperReceiptEmail.HasContent(document))
             return UnprocessableEntity(new { message = "Документ договора пуст." });
 
+        if (string.Equals(format, "docx", StringComparison.OrdinalIgnoreCase))
+            return DownloadWord(document, PaperPdfLayout.Agreement, "Договор.docx", cancellationToken);
+
         try
         {
             return File(await pdf.CreateAsync(document, cancellationToken, PaperPdfLayout.Agreement), "application/pdf", "Договор.pdf");
@@ -246,6 +252,19 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         catch (PaperReceiptPdfException)
         {
             return UnprocessableEntity(new { message = "Не удалось сформировать PDF договора." });
+        }
+    }
+
+    private IActionResult DownloadWord(JsonElement document, PaperPdfLayout layout, string name,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            return File(PaperReceiptWord.Create(document, layout, cancellationToken), PaperReceiptWord.ContentType, name);
+        }
+        catch (Exception error) when (error is not OperationCanceledException)
+        {
+            return UnprocessableEntity(new { message = "Не удалось сформировать документ Word." });
         }
     }
 

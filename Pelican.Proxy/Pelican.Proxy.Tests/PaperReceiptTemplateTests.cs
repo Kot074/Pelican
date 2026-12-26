@@ -1,3 +1,4 @@
+using System.IO.Compression;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Http;
@@ -13,6 +14,27 @@ namespace Pelican.Proxy.Tests;
 
 public sealed class PaperReceiptTemplateTests
 {
+    [Theory]
+    [InlineData(PaperPdfLayout.Certificate)]
+    [InlineData(PaperPdfLayout.Agreement)]
+    public void Exports_editable_word_document(PaperPdfLayout layout)
+    {
+        var operations = PaperReceiptContent.ReadTemplate($$$"""
+            [{"insert":"Editable text","attributes":{"bold":true}},{"insert":"\n"},{"insert":"Справка\n"},
+             {"insert":{"image":"{{{Pixel}}}"}},{"insert":"\n"}]
+            """);
+        var bytes = PaperReceiptWord.Create(operations, layout, CancellationToken.None);
+
+        using var package = new ZipArchive(new MemoryStream(bytes));
+        using var main = new StreamReader(package.GetEntry("word/document.xml")!.Open());
+        using var content = new StreamReader(package.GetEntry("word/content.rtf")!.Open());
+        Assert.Contains("w:altChunk", main.ReadToEnd());
+        var rtf = content.ReadToEnd();
+        Assert.StartsWith(@"{\rtf", rtf);
+        Assert.Contains("Editable text", rtf);
+        Assert.Contains(@"\u1057", rtf);
+    }
+
     [Fact]
     public async Task Saves_page_margins_with_the_document_and_applies_them_when_rendering()
     {

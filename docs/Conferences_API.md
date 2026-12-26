@@ -125,6 +125,12 @@ Proxy формирует PDF напрямую из операций Quill Delta 
 и операции документа в `documentOperations`. До первого сохранения документ пуст.
 PUT принимает `documentOperations` и возвращает 204 при успешном сохранении.
 
+Для скачивания редактируемого документа Microsoft Word используйте POST
+`/conferencesApi/conferences/{id}/papers/{paperId}/certificate/docx` или
+`/conferencesApi/conferences/{id}/papers/{paperId}/agreement/docx`.
+Тело запроса совпадает с соответствующим маршрутом PDF. При успехе API возвращает
+файл «Справка.docx» или «Договор.docx» с подставленными данными.
+
 Печать справки для сохранённого доклада использует POST
 `/conferencesApi/conferences/{id}/papers/{paperId}/certificate`. Тело запроса включает
 `gender` (пустое значение, `male` или `female`), `number`, `date` (ISO-дата),

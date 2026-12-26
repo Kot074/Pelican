@@ -91,8 +91,12 @@ conferences.MapPost("/{id:guid}/papers/{paperId:guid}/certificate", (HttpContext
     Forward(context, clients, $"/{id}/papers/{paperId}/certificate"));
 conferences.MapPost("/{id:guid}/papers/{paperId:guid}/certificate/pdf", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>
     Forward(context, clients, $"/{id}/papers/{paperId}/certificate/pdf", "ConferencePdfProxy"));
+conferences.MapPost("/{id:guid}/papers/{paperId:guid}/certificate/docx", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>
+    Forward(context, clients, $"/{id}/papers/{paperId}/certificate/docx", "ConferencePdfProxy"));
 conferences.MapPost("/{id:guid}/papers/{paperId:guid}/agreement/pdf", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>
     Forward(context, clients, $"/{id}/papers/{paperId}/agreement/pdf", "ConferencePdfProxy"));
+conferences.MapPost("/{id:guid}/papers/{paperId:guid}/agreement/docx", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>
+    Forward(context, clients, $"/{id}/papers/{paperId}/agreement/docx", "ConferencePdfProxy"));
 conferences.MapGet("/{id:guid}/papers/{paperId:guid}/receipt", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>
     Forward(context, clients, $"/{id}/papers/{paperId}/receipt"));
 conferences.MapGet("/{id:guid}/papers/{paperId:guid}/receipt/document", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>
