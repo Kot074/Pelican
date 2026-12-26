@@ -216,7 +216,7 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
             await database.Database.ExecuteSqlInterpolatedAsync(
                 $"DELETE FROM pelican_conferences_refunds WHERE PaperId = {paperId}", ct);
             await database.Database.ExecuteSqlInterpolatedAsync(
-                $"DELETE FROM pelican_payment_notifications WHERE PaperId = {paperId}", ct);
+                $"DELETE FROM pelican_payment_notifications WHERE PaperId = {paperId} AND RefundId = {Guid.Empty}", ct);
             await database.SaveChangesAsync(ct);
             await transaction.CommitAsync(ct);
             return Ok(new PaperPayment(null));

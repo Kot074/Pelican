@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Pelican.Proxy.Email;
 
 namespace Pelican.Proxy.PelicanData;
 
@@ -62,6 +63,10 @@ public sealed class ConferenceRefundController(PelicanDataDbContext database) : 
         if (await ExceedsPaperTotal(source.Paper, input.Amount, null, ct))
             return UnprocessableEntity(new { message = AmountExceeded });
 
+        var recipient = source.Author?.Email?.Trim();
+        if (string.IsNullOrEmpty(recipient) || !EmailSettings.IsMailbox(recipient))
+            return UnprocessableEntity(new { message = "В карточке автора нет корректного e-mail." });
+
         var names = source.Paper.AuthorName.Split(' ', 3, StringSplitOptions.RemoveEmptyEntries);
         var item = new ConferenceRefund
         {
@@ -77,7 +82,24 @@ public sealed class ConferenceRefundController(PelicanDataDbContext database) : 
         item.DeliveryDate = null;
         item.Status = null;
         item.Number = await AllocateNumberAsync(ct);
+        var template = await RefundNotificationContent.LoadAsync(database, ct);
+        var paperFields = await PaperReceiptFields.Resolve(database, source.Paper, conference.Name,
+            template.UsesField("coauthors"), ct);
+        var fields = RefundNotificationContent.Resolve(item, paperFields);
+        var email = template.MapOperations(operations => PaperReceiptContent.Render(operations, fields));
+        if (!PaperReceiptEmail.HasContent(email.Operations))
+            return UnprocessableEntity(new { message = "Письмо по шаблону уведомления о возврате пусто." });
+
         database.Add(item);
+        database.Add(new PaymentNotification
+        {
+            Id = Guid.NewGuid(),
+            PaperId = paperId,
+            RefundId = item.Id,
+            Recipient = recipient,
+            Operations = email.Write(),
+            AvailableAt = DateTime.UtcNow
+        });
         await database.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);
         return StatusCode(201, item);

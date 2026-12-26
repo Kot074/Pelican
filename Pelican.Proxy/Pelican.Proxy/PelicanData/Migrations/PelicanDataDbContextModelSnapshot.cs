@@ -115,11 +115,16 @@ namespace Pelican.Proxy.PelicanData.Migrations
                         .HasColumnType("varchar(254)")
                         .HasAnnotation("MySQL:Charset", "utf8mb4");
 
+                    b.Property<Guid>("RefundId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)")
+                        .HasDefaultValue(new Guid("00000000-0000-0000-0000-000000000000"));
+
                     b.HasKey("Id");
 
                     b.HasIndex("AvailableAt");
 
-                    b.HasIndex("PaperId")
+                    b.HasIndex("PaperId", "RefundId")
                         .IsUnique();
 
                     b.ToTable("pelican_payment_notifications", (string)null);

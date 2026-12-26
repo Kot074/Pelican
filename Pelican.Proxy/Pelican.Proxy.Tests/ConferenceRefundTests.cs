@@ -7,6 +7,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Pelican.Proxy.PelicanData;
+using Pelican.Proxy.Email;
 using Xunit;
 
 namespace Pelican.Proxy.Tests;
@@ -75,13 +76,14 @@ public sealed class ConferenceRefundTests
             INSERT INTO pelican_conferences_refund_counter (Id, LastNumber) VALUES (1, '12');
             """);
         var conference = new ConferenceEntity { Id = Guid.NewGuid() };
+        var author = new ConsumerEntity { Id = Guid.NewGuid(), Email = "author@example.com" };
         var paper = new ConferencePaper
         {
-            Id = Guid.NewGuid(), ConferenceId = conference.Id,
+            Id = Guid.NewGuid(), ConferenceId = conference.Id, AuthorId = author.Id,
             Details = JsonSerializer.Serialize(new PaperDetails("Доклад", null, 2, "", [],
                 new() { ["payment2"] = 45m, ["certificate"] = 10m }, false), JsonSerializerOptions.Web)
         };
-        database.AddRange(conference, paper,
+        database.AddRange(conference, author, paper,
             new ConferenceRefund { Id = Guid.NewGuid(), PaperId = paper.Id, Amount = 60m },
             new ConferenceRefund { Id = Guid.NewGuid(), PaperId = paper.Id },
             new ConferenceRefund { Id = Guid.NewGuid(), PaperId = Guid.NewGuid(), Amount = 100m });
@@ -108,10 +110,35 @@ public sealed class ConferenceRefundTests
         Assert.Equal(201, result.StatusCode);
         var saved = Assert.IsType<ConferenceRefund>(result.Value);
         Assert.Equal("13", saved.Number);
+        var notification = await database.Set<PaymentNotification>().SingleAsync();
+        Assert.Equal(paper.Id, notification.PaperId);
+        Assert.Equal(saved.Id, notification.RefundId);
+        Assert.Equal(author.Email, notification.Recipient);
+        var email = EmailTemplateContent.Read(notification.Operations);
+        var text = string.Concat(email.Operations.EnumerateArray().Select(op => op.GetProperty("insert").GetString()));
+        Assert.Contains("возврат № 13", text);
+        Assert.Contains(input.Reason, text);
         Assert.IsType<UnprocessableEntityObjectResult>(await controller.Update(saved.Id, input, default));
         Assert.Equal(40m, await database.Set<ConferenceRefund>().Where(refund => refund.Id == saved.Id)
             .Select(refund => refund.Amount).SingleAsync());
         Assert.IsType<NoContentResult>(await controller.Update(saved.Id, input with { Amount = 39m }, default));
+        Assert.Equal(1, await database.Set<PaymentNotification>().CountAsync());
+
+        database.Add(new PaperReceiptTemplate
+        {
+            Id = PaperReceiptTemplate.RefundNotificationId,
+            Operations = """[{"insert":"Возврат отправления от "},{"insert":{"paperField":"refundDispatchDate"}}]"""
+        });
+        await database.SaveChangesAsync();
+
+        var second = Assert.IsType<ObjectResult>(await controller.Create(conference.Id, paper.Id,
+            input with { Amount = 1m, DispatchDate = new DateOnly(2026, 12, 24) }, default));
+        Assert.Equal(201, second.StatusCode);
+        var secondId = Assert.IsType<ConferenceRefund>(second.Value).Id;
+        var secondNotification = await database.Set<PaymentNotification>().SingleAsync(item => item.RefundId == secondId);
+        var secondEmail = EmailTemplateContent.Read(secondNotification.Operations);
+        Assert.Equal("Возврат отправления от 24.12.2026",
+            string.Concat(secondEmail.Operations.EnumerateArray().Select(op => op.GetProperty("insert").GetString())));
     }
 
     [Fact]

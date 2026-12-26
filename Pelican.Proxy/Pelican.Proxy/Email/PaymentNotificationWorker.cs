@@ -25,7 +25,7 @@ internal sealed class PaymentNotificationWorker(
             }
             catch (Exception error) when (!stoppingToken.IsCancellationRequested)
             {
-                logger.LogError("Payment notification processing failed ({ErrorType}).", error.GetType().Name);
+                logger.LogError("Conference notification processing failed ({ErrorType}).", error.GetType().Name);
             }
 
             await Task.Delay(PollInterval, stoppingToken);
@@ -54,21 +54,22 @@ internal sealed class PaymentNotificationWorker(
         {
             var email = EmailTemplateContent.Read(notification.Operations);
             var body = await email.CreateBodyAsync(pdf, null, ct);
-            await sender.SendAsync(notification.Recipient, "Уведомление об оплате", body, ct);
+            var subject = notification.RefundId == Guid.Empty ? "Уведомление об оплате" : "Уведомление о возврате";
+            await sender.SendAsync(notification.Recipient, subject, body, ct);
         }
         catch (PaperReceiptPdfException)
         {
-            logger.LogWarning("Payment notification {NotificationId} could not render a PDF attachment.", notification.Id);
+            logger.LogWarning("Conference notification {NotificationId} could not render a PDF attachment.", notification.Id);
             return true;
         }
         catch (EmailDeliveryUncertainException)
         {
-            logger.LogWarning("Payment notification {NotificationId} requires delivery reconciliation.", notification.Id);
+            logger.LogWarning("Conference notification {NotificationId} requires delivery reconciliation.", notification.Id);
             return true;
         }
         catch (EmailDeliveryException error) when (!error.Retryable)
         {
-            logger.LogWarning("Payment notification {NotificationId} was permanently rejected.", notification.Id);
+            logger.LogWarning("Conference notification {NotificationId} was permanently rejected.", notification.Id);
             return true;
         }
         catch (EmailDeliveryException)
@@ -78,9 +79,9 @@ internal sealed class PaymentNotificationWorker(
                 .Where(item => item.Id == notification.Id && item.Attempts == attempt)
                 .ExecuteUpdateAsync(update => update.SetProperty(item => item.AvailableAt, retryAt), ct);
             if (attempt == MaxAttempts)
-                logger.LogError("Payment notification {NotificationId} failed after {Attempts} attempts.", notification.Id, attempt);
+                logger.LogError("Conference notification {NotificationId} failed after {Attempts} attempts.", notification.Id, attempt);
             else
-                logger.LogWarning("Payment notification {NotificationId} attempt {Attempt} failed; delivery will be retried.",
+                logger.LogWarning("Conference notification {NotificationId} attempt {Attempt} failed; delivery will be retried.",
                     notification.Id, attempt);
             return true;
         }

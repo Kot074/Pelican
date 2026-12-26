@@ -43,7 +43,7 @@ interface AttachmentTab extends Omit<EmailTemplateAttachment, 'operations'> {
   draft?: TemplateDraft;
 }
 
-type TemplateKind = 'paper-receipt' | 'payment-notification' | 'certificate' | 'agreement';
+type TemplateKind = 'paper-receipt' | 'payment-notification' | 'refund-notification' | 'certificate' | 'agreement';
 
 interface TemplateDraft {
   operations: Op[];
@@ -92,7 +92,7 @@ export class Templates {
   private readonly tableSizeDialog = viewChild.required<ElementRef<HTMLDialogElement>>('tableSizeDialog');
   private readonly tableSizeInput = viewChild.required<ElementRef<HTMLInputElement>>('tableSizeInput');
   protected readonly templateKind = signal<TemplateKind>('paper-receipt');
-  protected readonly hasTabs = computed(() => this.templateKind() === 'paper-receipt' || this.templateKind() === 'payment-notification');
+  protected readonly hasTabs = computed(() => this.templateKind() === 'paper-receipt' || this.templateKind() === 'payment-notification' || this.templateKind() === 'refund-notification');
   protected readonly legacyDocument = signal(false);
   protected readonly attachments = signal<AttachmentTab[]>([]);
   protected readonly attachmentNameError = signal('');
@@ -112,6 +112,7 @@ export class Templates {
   protected readonly templateTitle = computed(() => ({
     'paper-receipt': 'Шаблоны уведомления о приеме доклада',
     'payment-notification': 'Шаблон уведомления об оплате',
+    'refund-notification': 'Шаблон уведомления о возврате',
     'certificate': 'Шаблон справки',
     'agreement': 'Шаблон договора',
   })[this.templateKind()]);

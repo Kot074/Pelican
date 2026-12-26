@@ -61,7 +61,7 @@
                         [attr.aria-label]="'Редактировать возврат ' + record.number">{{ record.number }}</button></td>
             <td>{{ record.fullName }}</td>
             <td>{{ record.kind }}</td><td>{{ record.conference }}</td>
-            <td>{{ record.registrationDate | date:'dd.MM.yyyy':'UTC' }}</td>
+            <td>{{ record.dispatchDate | date:'dd.MM.yyyy':'UTC' }}</td>
             <td>{{ record.refundDate | date:'dd.MM.yyyy':'UTC' }}</td>
             <td>{{ record.deliveryDate | date:'dd.MM.yyyy':'UTC' }}</td>
             <td>{{ record.amount === null ? '' : money.format(record.amount) }}</td><td>{{ record.otherReason || record.reason }}</td>

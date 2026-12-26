@@ -10,7 +10,7 @@ internal static class PaperReceiptContent
     private const int MaxImageBytes = 512 * 1024;
 
     internal static bool IsSupportedOperation(JsonElement operation, IReadOnlySet<string>? sharedKeys = null,
-        bool certificate = false, bool agreement = false) =>
+        bool certificate = false, bool agreement = false, bool refund = false) =>
         operation.ValueKind == JsonValueKind.Object &&
         operation.TryGetProperty("insert", out var insert) &&
         operation.EnumerateObject().All(property =>
@@ -18,9 +18,9 @@ internal static class PaperReceiptContent
             (property.NameEquals("attributes") && property.Value.ValueKind == JsonValueKind.Object
                 && property.Value.EnumerateObject().All(attribute => attribute.NameEquals(Visibility)
                     ? IsVisibilityTarget(insert) && TemplateCheck.Read(attribute.Value) is { Length: >= 1 and <= 12 } checks &&
-                        checks.All(check => check is not null && check.IsValid(field => IsKnownField(field, sharedKeys, certificate, agreement)))
+                        checks.All(check => check is not null && check.IsValid(field => IsKnownField(field, sharedKeys, certificate, agreement, refund)))
                     : IsSupportedAttribute(attribute, insert, property.Value)))) &&
-        (insert.ValueKind == JsonValueKind.String || IsSupportedEmbed(insert, sharedKeys, certificate, agreement));
+        (insert.ValueKind == JsonValueKind.String || IsSupportedEmbed(insert, sharedKeys, certificate, agreement, refund));
 
     internal static bool IsPageBreakOperation(JsonElement operation) =>
         operation.ValueKind == JsonValueKind.Object && operation.EnumerateObject().Count() == 1 &&
@@ -249,18 +249,19 @@ internal static class PaperReceiptContent
         IsLineEnding(insert)
         && attributes.TryGetProperty("table", out var table) && table.ValueKind == JsonValueKind.String;
 
-    private static bool IsSupportedEmbed(JsonElement insert, IReadOnlySet<string>? sharedKeys, bool certificate, bool agreement)
+    private static bool IsSupportedEmbed(JsonElement insert, IReadOnlySet<string>? sharedKeys, bool certificate, bool agreement, bool refund)
     {
         if (insert.ValueKind != JsonValueKind.Object || insert.EnumerateObject().Count() != 1) return false;
         if (IsLineBreak(insert)) return true;
-        if (GetField(insert) is { } field) return IsKnownField(field, sharedKeys, certificate, agreement);
+        if (GetField(insert) is { } field) return IsKnownField(field, sharedKeys, certificate, agreement, refund);
         return insert.TryGetProperty("image", out var image) && image.ValueKind == JsonValueKind.String
             && IsSupportedImage(image.GetString()!);
     }
 
-    private static bool IsKnownField(string field, IReadOnlySet<string>? sharedKeys, bool certificate, bool agreement) =>
+    private static bool IsKnownField(string field, IReadOnlySet<string>? sharedKeys, bool certificate, bool agreement, bool refund) =>
         PaperReceiptFields.Contains(field) || (certificate && CertificateContent.Fields.Any(item => item.Key == field)) ||
         (agreement && AgreementContent.Fields.Any(item => item.Key == field)) ||
+        (refund && RefundNotificationContent.Fields.Any(item => item.Key == field)) ||
         (sharedKeys?.Contains(field) ?? (Guid.TryParseExact(field, "N", out _) ||
             (field.Length == 4 && field.All(char.IsAsciiDigit))));
 

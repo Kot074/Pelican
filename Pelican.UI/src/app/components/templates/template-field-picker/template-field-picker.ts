@@ -5,6 +5,7 @@ const groups = [
   {key: 'paper', label: 'Доклад'},
   {key: 'author', label: 'Автор'},
   {key: 'payment', label: 'Оплата'},
+  {key: 'refund', label: 'Возврат'},
   {key: 'shared', label: 'Общие'},
 ] as const;
 

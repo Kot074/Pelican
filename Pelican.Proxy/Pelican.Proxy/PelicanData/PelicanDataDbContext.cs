@@ -26,7 +26,8 @@ public sealed class PelicanDataDbContext(DbContextOptions<PelicanDataDbContext> 
             entity.Property(item => item.Recipient).HasMaxLength(254).ForMySQLHasCharset("utf8mb4");
             entity.Property(item => item.Operations).HasColumnType("longtext").ForMySQLHasCharset("utf8mb4");
             entity.HasIndex(item => item.AvailableAt);
-            entity.HasIndex(item => item.PaperId).IsUnique();
+            entity.Property(item => item.RefundId).HasDefaultValue(Guid.Empty);
+            entity.HasIndex(item => new { item.PaperId, item.RefundId }).IsUnique();
             entity.HasOne<ConferencePaper>().WithMany().HasForeignKey(item => item.PaperId);
         });
 
