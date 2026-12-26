@@ -277,6 +277,11 @@ namespace Pelican.Proxy.PelicanData.Migrations
                     b.Property<DateTime>("RegistrationDate")
                         .HasColumnType("date");
 
+                    b.Property<string>("Status")
+                        .HasMaxLength(50)
+                        .HasColumnType("varchar(50)")
+                        .HasAnnotation("MySQL:Charset", "utf8mb4");
+
                     b.HasKey("Id");
 
                     b.HasIndex("PaperId");

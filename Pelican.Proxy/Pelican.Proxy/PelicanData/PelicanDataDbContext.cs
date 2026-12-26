@@ -92,6 +92,7 @@ public sealed class PelicanDataDbContext(DbContextOptions<PelicanDataDbContext> 
             entity.Property(item => item.DispatchDate).HasColumnType("date");
             entity.Property(item => item.RefundDate).HasColumnType("date");
             entity.Property(item => item.DeliveryDate).HasColumnType("date");
+            entity.Property(item => item.Status).HasMaxLength(50);
             entity.Property(item => item.Amount).HasPrecision(12, 2);
             entity.HasIndex(item => item.PaperId);
             entity.HasIndex(item => item.RegistrationDate);

@@ -75,6 +75,7 @@ public sealed class ConferenceRefundController(PelicanDataDbContext database) : 
         };
         Apply(item, input);
         item.DeliveryDate = null;
+        item.Status = null;
         item.Number = await AllocateNumberAsync(ct);
         database.Add(item);
         await database.SaveChangesAsync(ct);
@@ -166,7 +167,8 @@ public sealed class ConferenceRefundController(PelicanDataDbContext database) : 
         && (input.Amount is null || decimal.Round(input.Amount.Value, 2) == input.Amount)
         && (input.DispatchDate is null || input.DispatchDate.Value.Year >= 1000)
         && (input.RefundDate is null || input.RefundDate.Value.Year >= 1000)
-        && (input.DeliveryDate is null || input.DeliveryDate.Value.Year >= 1000);
+        && (input.DeliveryDate is null || input.DeliveryDate.Value.Year >= 1000)
+        && (input.Status is null or "" or "Отправлено" or "Списано по истечению срока" or "Уничтожено по заявлению");
 
     private static void Apply(ConferenceRefund item, ConferenceRefundInput input)
     {
@@ -178,5 +180,6 @@ public sealed class ConferenceRefundController(PelicanDataDbContext database) : 
         item.Reason = input.Reason;
         item.OtherReason = input.Reason == "Другое" ? input.OtherReason?.Trim() : null;
         item.Npi = input.Npi?.Trim();
+        item.Status = string.IsNullOrEmpty(input.Status) ? null : input.Status;
     }
 }

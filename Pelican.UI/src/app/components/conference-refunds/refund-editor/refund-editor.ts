@@ -25,6 +25,7 @@ export class RefundEditor {
   private numberRequest?: Subscription;
   protected readonly kinds = ['Диплом', 'Сборник', 'Справка'];
   protected readonly reasons = ['Истек срок хранения', 'Адресат по указанному адресу не проживает', 'Другое'];
+  protected readonly statuses = ['Отправлено', 'Списано по истечению срока', 'Уничтожено по заявлению'];
   protected readonly pending = signal(false);
   protected editing = false;
   protected readonly number = signal('');
@@ -77,6 +78,7 @@ export class RefundEditor {
       dispatchDate: this.form.dispatchDate || null,
       refundDate: this.form.refundDate || null,
       deliveryDate: this.form.deliveryDate || null,
+      status: this.form.status || null,
       npi: this.form.npi.trim() || null,
     };
     try {
@@ -116,6 +118,7 @@ export class RefundEditor {
       amount: record?.amount ?? null,
       reason: record?.reason ?? '',
       otherReason: record?.otherReason ?? '',
+      status: record?.status ?? '',
       npi: record?.npi ?? '',
     };
   }

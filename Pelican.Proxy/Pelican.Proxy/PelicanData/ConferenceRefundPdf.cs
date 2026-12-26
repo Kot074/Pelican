@@ -24,9 +24,9 @@ internal static class ConferenceRefundPdf
 
         var table = section.AddTable();
         table.Borders.Width = Unit.FromPoint(0.35);
-        string[] columns = ["Номер", "Фамилия", "Имя", "Отчество", "Характер возврата", "Конференция",
-            "Дата регистрации", "Дата возврата", "Дата доставки", "Сумма возврата", "Причина возврата", "Статус", "НПИ"];
-        int[] widths = [17, 20, 17, 20, 24, 31, 19, 17, 17, 18, 38, 17, 18];
+        string[] columns = ["Номер", "ФИО", "Характер возврата", "Конференция",
+            "Дата регистрации", "Дата возврата", "Дата досыла", "Сумма возврата", "Причина возврата", "Статус", "НПИ"];
+        int[] widths = [17, 37, 24, 31, 19, 17, 17, 18, 38, 37, 18];
         foreach (var width in widths) table.AddColumn(Unit.FromMillimeter(width));
         var heading = table.AddRow();
         heading.HeadingFormat = true;
@@ -37,9 +37,9 @@ internal static class ConferenceRefundPdf
         foreach (var item in rows)
         {
             ct.ThrowIfCancellationRequested();
-            string?[] values = [item.Number, item.LastName, item.FirstName, item.Patronymic, item.Kind, item.Conference,
+            string?[] values = [item.Number, item.FullName, item.Kind, item.Conference,
                 Date(item.RegistrationDate), Date(item.RefundDate), Date(item.DeliveryDate),
-                item.Amount?.ToString("F2", CultureInfo.GetCultureInfo("ru-RU")), item.OtherReason ?? item.Reason, "", item.Npi];
+                item.Amount?.ToString("F2", CultureInfo.GetCultureInfo("ru-RU")), item.OtherReason ?? item.Reason, item.Status, item.Npi];
             var row = table.AddRow();
             for (var index = 0; index < values.Length; index++) row.Cells[index].AddParagraph(values[index] ?? "");
         }

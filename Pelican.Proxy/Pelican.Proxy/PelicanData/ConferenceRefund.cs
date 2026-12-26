@@ -20,6 +20,13 @@ public sealed class ConferenceRefund
     public string Reason { get; set; } = "";
     public string? OtherReason { get; set; }
     public string? Npi { get; set; }
+    public string? Status { get; set; }
+
+    public string FullName => string.Join(" ", new[] { LastName.Trim(), Initial(FirstName), Initial(Patronymic) }
+        .Where(part => !string.IsNullOrEmpty(part)));
+
+    private static string? Initial(string? name) =>
+        string.IsNullOrWhiteSpace(name) ? null : $"{name.TrimStart()[0]}.";
 }
 
 public sealed record ConferenceRefundInput(
@@ -30,7 +37,8 @@ public sealed record ConferenceRefundInput(
     [Required] string Reason,
     [StringLength(500)] string? OtherReason,
     DateOnly? DeliveryDate,
-    [StringLength(150)] string? Npi);
+    [StringLength(150)] string? Npi,
+    string? Status = null);
 
 public sealed record ConferenceRefundFilter(
     string? Search, DateOnly? RegistrationFrom, DateOnly? RegistrationTo,

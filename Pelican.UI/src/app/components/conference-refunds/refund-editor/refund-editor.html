@@ -34,7 +34,15 @@
         <label>Другая причина <textarea name="otherReason" [(ngModel)]="form.otherReason" required maxlength="500"></textarea></label>
       }
       @if (editing) {
-        <label>Дата доставки <input type="date" name="deliveryDate" [(ngModel)]="form.deliveryDate"></label>
+        <label>Дата досыла <input type="date" name="deliveryDate" [(ngModel)]="form.deliveryDate"></label>
+        <label>Статус
+          <select name="status" [(ngModel)]="form.status">
+            <option value="">Без статуса</option>
+            @for (status of statuses; track status) {
+              <option [value]="status">{{ status }}</option>
+            }
+          </select>
+        </label>
       }
       <label>НПИ <input type="text" name="npi" [(ngModel)]="form.npi" maxlength="150"></label>
     </fieldset>

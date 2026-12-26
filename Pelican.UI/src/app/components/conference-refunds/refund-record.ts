@@ -3,6 +3,8 @@ export const refundsUrl = '/conferencesApi/conferences/refunds';
 export interface RefundRecord {
   id: string;
   number: string;
+  fullName: string;
+  status: string | null;
   lastName: string;
   firstName: string;
   patronymic: string | null;

@@ -35,8 +35,8 @@ export class ConferenceRefunds {
   protected readonly loadFailed = signal(false);
   protected readonly rangeError = 'Дата «с» должна быть раньше даты «по» или совпадать с ней.';
   protected filters = {...emptyFilters};
-  protected readonly headers = ['Номер', 'Фамилия', 'Имя', 'Отчество', 'Характер возврата', 'Конференция',
-    'Дата регистрации', 'Дата возврата', 'Дата доставки', 'Сумма возврата', 'Причина возврата', 'Статус', 'НПИ'];
+  protected readonly headers = ['Номер', 'ФИО', 'Характер возврата', 'Конференция',
+    'Дата регистрации', 'Дата возврата', 'Дата досыла', 'Сумма возврата', 'Причина возврата', 'Статус', 'НПИ'];
 
   constructor() {
     this.requests.pipe(
