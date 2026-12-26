@@ -30,6 +30,11 @@ const bannersChildren: Routes = [
 ]
 
 const mainChildren: Routes = [
+  {
+    path: 'conference-reports',
+    canActivate: [adminGuard],
+    loadComponent: () => import('./components/conference-reports/conference-reports').then(module => module.ConferenceReports),
+  },
   {path: 'conference-refunds', canActivate: [adminGuard], loadComponent: () => import('./components/conference-refunds/conference-refunds').then(m => m.ConferenceRefunds)},
   {path: 'conferences/:conferenceId', loadComponent: () => import('./components/conferences/conferences').then(m => m.Conferences)},
   {path: 'conferences', loadComponent: () => import('./components/conferences/conferences').then(m => m.Conferences)},
