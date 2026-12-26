@@ -9,6 +9,7 @@ import {ToastService} from '../../services/toast.service';
 interface SmtpSettings {
   host: string | null;
   sender: string | null;
+  senderDisplayName: string | null;
   hasPassword: boolean;
 }
 
@@ -30,6 +31,7 @@ export class EmailSettings {
   protected readonly form = this.formBuilder.group({
     host: ['', [Validators.required, Validators.maxLength(253)]],
     sender: ['', [Validators.required, Validators.email]],
+    senderDisplayName: ['', Validators.maxLength(254)],
     password: ['', Validators.maxLength(1024)],
   });
   protected readonly recipient = this.formBuilder.control('', [
@@ -53,7 +55,7 @@ export class EmailSettings {
   protected save(): void {
     if (this.busy() || !this.settings()) return;
     if (this.form.invalid) {
-      this.toast.error('Проверьте SMTP-сервер и адрес отправителя.');
+      this.toast.error('Проверьте поля настроек Email.');
       return;
     }
 
@@ -63,6 +65,7 @@ export class EmailSettings {
       ...values,
       host: values.host.trim(),
       sender: values.sender.trim(),
+      senderDisplayName: values.senderDisplayName.trim(),
     })
       .pipe(takeUntilDestroyed(this.destroyRef), finalize(() => this.busy.set(null)))
       .subscribe({
@@ -114,6 +117,7 @@ export class EmailSettings {
     this.form.reset({
       host: settings.host ?? '',
       sender: settings.sender ?? '',
+      senderDisplayName: settings.senderDisplayName ?? '',
       password: '',
     });
   }

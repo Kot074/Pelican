@@ -14,6 +14,10 @@
           <input type="email" formControlName="sender" maxlength="254" required>
         </label>
         <label class="email-settings__field">
+          Имя отправителя
+          <input formControlName="senderDisplayName" maxlength="254">
+        </label>
+        <label class="email-settings__field">
           Пароль
           <input type="password" formControlName="password" autocomplete="new-password" maxlength="1024"
                  [placeholder]="saved.hasPassword ? 'Пароль сохранён' : ''">

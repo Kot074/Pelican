@@ -13,6 +13,7 @@ public sealed class EmailSettings
     public int Port { get; set; } = DefaultPort;
     public bool ImplicitTls { get; set; }
     public string? Sender { get; set; }
+    public string? SenderDisplayName { get; set; }
     public string? Username { get; set; }
     public string? EncryptedPassword { get; set; }
 
@@ -37,10 +38,13 @@ public sealed class EmailSettingsUpdate
     [Required, StringLength(254)]
     public string Sender { get; init; } = "";
 
+    [StringLength(254)]
+    public string? SenderDisplayName { get; init; }
+
     [StringLength(1024)]
     public string? Password { get; init; }
 }
 
-public sealed record EmailSettingsView(string? Host, string? Sender, bool HasPassword);
+public sealed record EmailSettingsView(string? Host, string? Sender, string? SenderDisplayName, bool HasPassword);
 
 public sealed record EmailTestRequest([Required, StringLength(254)] string Recipient);

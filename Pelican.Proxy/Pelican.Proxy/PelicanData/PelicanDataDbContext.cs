@@ -48,6 +48,7 @@ public sealed class PelicanDataDbContext(DbContextOptions<PelicanDataDbContext> 
             entity.Property(settings => settings.Port).IsConcurrencyToken();
             entity.Property(settings => settings.ImplicitTls).IsConcurrencyToken();
             entity.Property(settings => settings.Sender).HasMaxLength(254).ForMySQLHasCharset("utf8mb4");
+            entity.Property(settings => settings.SenderDisplayName).HasMaxLength(254).ForMySQLHasCharset("utf8mb4");
             entity.Property(settings => settings.Username).HasMaxLength(254).ForMySQLHasCharset("utf8mb4").IsConcurrencyToken();
             entity.Property(settings => settings.EncryptedPassword).HasColumnType("text").IsConcurrencyToken();
             entity.HasData(new EmailSettings());

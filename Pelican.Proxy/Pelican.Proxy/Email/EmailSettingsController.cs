@@ -31,6 +31,10 @@ public sealed class EmailSettingsController(
 
         var host = request.Host.Trim();
         var senderAddress = request.Sender.Trim();
+        if (request.SenderDisplayName?.Any(char.IsControl) == true)
+            return BadRequest(new { message = "Имя отправителя не должно содержать управляющие символы." });
+
+        var displayName = request.SenderDisplayName?.Trim();
         if (Uri.CheckHostName(host) == UriHostNameType.Unknown || !EmailSettings.IsMailbox(senderAddress))
             return BadRequest(new { message = "Проверьте SMTP-сервер и адрес отправителя." });
         var settings = await ReadSettings(cancellationToken);
@@ -56,6 +60,7 @@ public sealed class EmailSettingsController(
         settings.ImplicitTls = false;
         settings.Sender = senderAddress;
         settings.Username = senderAddress;
+        settings.SenderDisplayName = string.IsNullOrEmpty(displayName) ? null : displayName;
 
         try
         {
@@ -101,5 +106,5 @@ public sealed class EmailSettingsController(
         database.Set<EmailSettings>().SingleAsync(item => item.Id == EmailSettings.SharedId, cancellationToken);
 
     private static EmailSettingsView ToView(EmailSettings settings) =>
-        new(settings.Host, settings.Sender, settings.CanKeepPassword(settings.Host, settings.Sender));
+        new(settings.Host, settings.Sender, settings.SenderDisplayName, settings.CanKeepPassword(settings.Host, settings.Sender));
 }

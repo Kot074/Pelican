@@ -38,7 +38,7 @@ public sealed class EmailSender(PelicanDataDbContext database, EmailPasswordProt
         }
 
         var message = new MimeMessage { Subject = subject, Body = body };
-        message.From.Add(MailboxAddress.Parse(settings.Sender));
+        message.From.Add(new MailboxAddress(settings.SenderDisplayName ?? string.Empty, settings.Sender));
         message.To.Add(MailboxAddress.Parse(recipient));
 
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
