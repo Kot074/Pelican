@@ -95,9 +95,9 @@
              [disabled]="!item" ngModel (ngModelChange)="paperSearchInput.next($event)">
       @if (item) {
         <button class="conferences__button conferences__button--pending" type="button"
-                aria-label="Выгрузить email" [attr.aria-busy]="emailExportPending()"
+                aria-label="Рассылка Email" [attr.aria-busy]="emailExportPending()"
                 [disabled]="emailExportPending()" (click)="exportParticipantEmails(item)">
-          <span class="conferences__pending-label">Выгрузить email</span>
+          <span class="conferences__pending-label">Рассылка Email</span>
           @if (emailExportPending()) {
             <span class="conferences__spinner conferences__spinner--button" aria-hidden="true"></span>
           }

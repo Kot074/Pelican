@@ -325,7 +325,7 @@ describe('Conferences', () => {
     const {fixture, host} = await openPapers(papers);
     vi.useFakeTimers();
     const searchActions = host.querySelectorAll('.conferences__paper-search button');
-    expect(Array.from(searchActions, button => button.textContent.trim())).toEqual(['Выгрузить email', 'Прием']);
+    expect(Array.from(searchActions, button => button.textContent.trim())).toEqual(['Рассылка Email', 'Прием']);
 
     typePaperQuery(host, 'биология');
     vi.advanceTimersByTime(300);
