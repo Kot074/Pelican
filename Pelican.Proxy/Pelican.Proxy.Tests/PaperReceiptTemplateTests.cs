@@ -1,6 +1,7 @@
 using System.IO.Compression;
 using System.Security.Claims;
 using System.Text.Json;
+using System.Xml.Linq;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Data.Sqlite;
@@ -36,6 +37,35 @@ public sealed class PaperReceiptTemplateTests
         Assert.True(verdana.Success, rtf);
         Assert.Matches($@"\\f{verdana.Groups[1].Value}\b[^{{}}]*\\fs36\b[^{{}}]* Editable text", rtf);
         Assert.Contains(@"\u1057", rtf);
+    }
+
+    [Theory]
+    [InlineData(PaperPdfLayout.Certificate, false, 567, 567, 567, 1134)]
+    [InlineData(PaperPdfLayout.Agreement, false, 907, 907, 907, 907)]
+    [InlineData(PaperPdfLayout.Certificate, true, 680, 1361, 1701, 1984)]
+    [InlineData(PaperPdfLayout.Agreement, true, 680, 1361, 1701, 1984)]
+    public void Exports_word_page_size_and_margins(PaperPdfLayout layout, bool custom,
+        int top, int right, int bottom, int left)
+    {
+        var template = PaperReceiptContent.ReadTemplate(custom
+            ? """[{"insert":{"pageMargins":{"top":12,"right":24,"bottom":30,"left":35}}},{"insert":"Text\n"}]"""
+            : """[{"insert":"Text\n"}]""");
+        var operations = PaperReceiptContent.Render(template, new Dictionary<string, string>());
+        var bytes = PaperReceiptWord.Create(operations, layout, CancellationToken.None);
+
+        using var package = new ZipArchive(new MemoryStream(bytes));
+        using var main = package.GetEntry("word/document.xml")!.Open();
+        var root = XDocument.Load(main).Root!;
+        var w = root.Name.Namespace;
+        var section = Assert.Single(root.Element(w + "body")!.Elements(w + "sectPr"));
+        var size = Assert.Single(section.Elements(w + "pgSz"));
+        var margins = Assert.Single(section.Elements(w + "pgMar"));
+        Assert.Equal(11906, (int?)size.Attribute(w + "w"));
+        Assert.Equal(16838, (int?)size.Attribute(w + "h"));
+        Assert.Equal(top, (int?)margins.Attribute(w + "top"));
+        Assert.Equal(right, (int?)margins.Attribute(w + "right"));
+        Assert.Equal(bottom, (int?)margins.Attribute(w + "bottom"));
+        Assert.Equal(left, (int?)margins.Attribute(w + "left"));
     }
 
     [Fact]
