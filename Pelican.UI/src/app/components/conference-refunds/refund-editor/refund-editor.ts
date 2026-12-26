@@ -77,6 +77,7 @@ export class RefundEditor {
       dispatchDate: this.form.dispatchDate || null,
       refundDate: this.form.refundDate || null,
       deliveryDate: this.form.deliveryDate || null,
+      npi: this.form.npi.trim() || null,
     };
     try {
       await firstValueFrom(this.http.request(this.editing ? 'PUT' : 'POST', this.endpoint, {body}));

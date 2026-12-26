@@ -35,8 +35,8 @@
       }
       @if (editing) {
         <label>Дата доставки <input type="date" name="deliveryDate" [(ngModel)]="form.deliveryDate"></label>
-        <label>НПИ <input name="npi" [(ngModel)]="form.npi" maxlength="150"></label>
       }
+      <label>НПИ <input type="text" name="npi" [(ngModel)]="form.npi" maxlength="150"></label>
     </fieldset>
     <div class="refund-editor__actions">
       <button class="conference-controls__button" type="button" (click)="close()" [disabled]="pending()">Отмена</button>

@@ -75,7 +75,6 @@ public sealed class ConferenceRefundController(PelicanDataDbContext database) : 
         };
         Apply(item, input);
         item.DeliveryDate = null;
-        item.Npi = null;
         item.Number = await AllocateNumberAsync(ct);
         database.Add(item);
         await database.SaveChangesAsync(ct);
