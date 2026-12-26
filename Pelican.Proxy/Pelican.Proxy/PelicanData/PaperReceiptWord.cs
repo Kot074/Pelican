@@ -35,7 +35,11 @@ internal static class PaperReceiptWord
             Write(package, "word/document.xml", """
                 <w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"
                             xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-                  <w:body><w:altChunk r:id="content"/></w:body>
+                  <w:body>
+                    <w:altChunk r:id="content">
+                      <w:altChunkPr><w:matchSrc w:val="true"/></w:altChunkPr>
+                    </w:altChunk>
+                  </w:body>
                 </w:document>
                 """);
             Write(package, "word/_rels/document.xml.rels", """

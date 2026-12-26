@@ -20,7 +20,7 @@ public sealed class PaperReceiptTemplateTests
     public void Exports_editable_word_document(PaperPdfLayout layout)
     {
         var operations = PaperReceiptContent.ReadTemplate($$$"""
-            [{"insert":"Editable text","attributes":{"bold":true}},{"insert":"\n"},{"insert":"Справка\n"},
+            [{"insert":"Editable text","attributes":{"bold":true,"font":"verdana","size":"18pt"}},{"insert":"\n"},{"insert":"Справка\n"},
              {"insert":{"image":"{{{Pixel}}}"}},{"insert":"\n"}]
             """);
         var bytes = PaperReceiptWord.Create(operations, layout, CancellationToken.None);
@@ -28,10 +28,13 @@ public sealed class PaperReceiptTemplateTests
         using var package = new ZipArchive(new MemoryStream(bytes));
         using var main = new StreamReader(package.GetEntry("word/document.xml")!.Open());
         using var content = new StreamReader(package.GetEntry("word/content.rtf")!.Open());
-        Assert.Contains("w:altChunk", main.ReadToEnd());
+        Assert.Contains("""<w:matchSrc w:val="true"/>""", main.ReadToEnd());
         var rtf = content.ReadToEnd();
         Assert.StartsWith(@"{\rtf", rtf);
-        Assert.Contains("Editable text", rtf);
+        Assert.Contains("Times New Roman;", rtf);
+        var verdana = System.Text.RegularExpressions.Regex.Match(rtf, @"\\f(\d+)[^{}]* Verdana;");
+        Assert.True(verdana.Success, rtf);
+        Assert.Matches($@"\\f{verdana.Groups[1].Value}\b[^{{}}]*\\fs36\b[^{{}}]* Editable text", rtf);
         Assert.Contains(@"\u1057", rtf);
     }
 
