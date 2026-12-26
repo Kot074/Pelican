@@ -67,6 +67,8 @@ conferences.MapGet("/templates/payment-notification", (HttpContext context, IHtt
     Forward(context, clients, "/templates/payment-notification"));
 conferences.MapPut("/templates/payment-notification", (HttpContext context, IHttpClientFactory clients) =>
     Forward(context, clients, "/templates/payment-notification"));
+conferences.MapMethods("/templates/refund-notification", ["GET", "PUT"], (HttpContext context, IHttpClientFactory clients) =>
+    Forward(context, clients, "/templates/refund-notification"));
 conferences.MapMethods("/template-fields", ["GET", "POST"], (HttpContext context, IHttpClientFactory clients) =>
     Forward(context, clients, "/template-fields"));
 conferences.MapMethods("/template-fields/{id:guid}", ["PUT", "DELETE"], (HttpContext context, IHttpClientFactory clients, Guid id) =>

@@ -17,6 +17,8 @@
 | POST | `/conferencesApi/conferences/{id}/papers/{paperId}/agreement/pdf` | Сформировать PDF договора по сохранённому шаблону |
 | GET | `/conferencesApi/conferences/templates/payment-notification` | Получение шаблона письма об оплате |
 | PUT | `/conferencesApi/conferences/templates/payment-notification` | Сохранение шаблона письма об оплате |
+| GET | `/conferencesApi/conferences/templates/refund-notification` | Получение шаблона уведомления о возврате. Только для роли Admin |
+| PUT | `/conferencesApi/conferences/templates/refund-notification` | Сохранение шаблона уведомления о возврате. Только для роли Admin |
 | GET | `/conferencesApi/conferences?archived=false` | Список по статусу |
 | GET | `/conferencesApi/conferences/{id}` | Название, статус и дата конференции. При действующей связи `eventDate` берётся из даты начала афиши. |
 | POST | `/conferencesApi/conferences` | Создание активной конференции с полями `name` и `eventDate` (необязательная календарная дата в формате `YYYY-MM-DD`). Дата возвращается при чтении конференции. Необязательный UUID `bannerId` связывает конференцию с афишей. Повторный запрос с тем же UUID возвращает связанную конференцию (HTTP 200). |
