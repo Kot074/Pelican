@@ -147,6 +147,7 @@ export class Conferences {
   protected readonly paymentPending = signal(false);
   protected readonly cancelPaymentLabel = 'Отмена платежа';
   protected readonly operationFailed = signal(false);
+  protected readonly emailExportPending = signal(false);
   protected readonly archived = signal(false);
   protected readonly conferences = signal<Conference[]>([]);
   protected readonly conferenceSearchInput = new Subject<string>();
@@ -530,6 +531,21 @@ export class Conferences {
       dialog.close();
       this.toast.success(draft.id ? 'Доклад обновлён' : 'Доклад сохранён');
     });
+  }
+
+  protected async exportParticipantEmails(conference: Conference): Promise<void> {
+    if (this.emailExportPending()) return;
+    this.emailExportPending.set(true);
+    try {
+      const file = await firstValueFrom(this.http.get(
+        `${this.endpoint}/${conference.id}/participant-emails`, {responseType: 'blob'},
+      ));
+      downloadDocument(file, 'conference-emails.txt');
+    } catch {
+      this.toast.error('Не удалось выгрузить email участников. Повторите попытку.');
+    } finally {
+      this.emailExportPending.set(false);
+    }
   }
 
   private reportOperationError(error: unknown): void {

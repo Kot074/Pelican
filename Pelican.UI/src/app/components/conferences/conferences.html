@@ -93,6 +93,16 @@
     <div class="conferences__actions conferences__paper-search">
       <input type="search" placeholder="Поиск докладов" aria-label="Поиск докладов"
              [disabled]="!item" ngModel (ngModelChange)="paperSearchInput.next($event)">
+      @if (item) {
+        <button class="conferences__button conferences__button--pending" type="button"
+                aria-label="Выгрузить email" [attr.aria-busy]="emailExportPending()"
+                [disabled]="emailExportPending()" (click)="exportParticipantEmails(item)">
+          <span class="conferences__pending-label">Выгрузить email</span>
+          @if (emailExportPending()) {
+            <span class="conferences__spinner conferences__spinner--button" aria-hidden="true"></span>
+          }
+        </button>
+      }
       @if (item && canWrite() && !item.archived) {
         <button class="conferences__button conferences__button--primary" type="button"
                 [disabled]="busy()" (click)="edit(editor)">Прием</button>

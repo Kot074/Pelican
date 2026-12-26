@@ -3,6 +3,7 @@ using System.Data;
 using System.Globalization;
 using System.Linq.Expressions;
 using System.Numerics;
+using System.Text;
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -165,6 +166,51 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         if (!await database.Set<ConferenceEntity>().AnyAsync(item => item.Id == id, ct)) return NotFound();
         var papers = await PapersWithRefundTotal(database, id).ToListAsync(ct);
         return Ok(papers.Select(item => ToResponse(item.Paper, item.RefundTotal.HasValue, item.RefundTotal ?? 0m)));
+    }
+
+    [HttpGet("{id:guid}/participant-emails")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> ParticipantEmails(Guid id, CancellationToken ct)
+    {
+        if (!await database.Set<ConferenceEntity>().AnyAsync(item => item.Id == id, ct)) return NotFound();
+
+        var papers = await database.Set<ConferencePaper>().AsNoTracking()
+            .Where(paper => paper.ConferenceId == id)
+            .Select(paper => new { paper.AuthorId, paper.Details })
+            .ToListAsync(ct);
+
+        var emails = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var clientIds = new HashSet<Guid>();
+        var emailFormat = new EmailAddressAttribute();
+
+        foreach (var paper in papers)
+        {
+            var details = JsonSerializer.Deserialize<PaperDetails>(paper.Details, JsonOptions);
+            if (details?.Coauthors is { } coauthors) clientIds.UnionWith(coauthors);
+
+            var email = details?.Email?.Trim();
+            if (email is { Length: > 0 } && emailFormat.IsValid(email))
+                emails.Add(email);
+            else
+                clientIds.Add(paper.AuthorId);
+        }
+
+        foreach (var batch in clientIds.Chunk(500))
+        {
+            var clientEmails = await database.Set<ConsumerEntity>().AsNoTracking()
+                .Where(client => batch.Contains(client.Id))
+                .Select(client => client.Email)
+                .ToListAsync(ct);
+            foreach (var address in clientEmails)
+            {
+                var email = address?.Trim();
+                if (email is { Length: > 0 } && emailFormat.IsValid(email))
+                    emails.Add(email);
+            }
+        }
+
+        var content = string.Join('\n', emails.Order(StringComparer.OrdinalIgnoreCase));
+        return File(Encoding.UTF8.GetBytes(content), "text/plain; charset=utf-8", "conference-emails.txt");
     }
 
     internal static IQueryable<PaperWithRefundTotal> PapersWithRefundTotal(PelicanDataDbContext database, Guid id) =>

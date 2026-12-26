@@ -87,6 +87,11 @@ conferences.MapPut("/{id:guid}/status", (HttpContext context, IHttpClientFactory
     Forward(context, clients, $"/{id}/status"));
 conferences.MapGet("/{id:guid}/papers", (HttpContext context, IHttpClientFactory clients, Guid id) =>
     Forward(context, clients, $"/{id}/papers"));
+conferences.MapGet("/{id:guid}/participant-emails", (HttpContext context, IHttpClientFactory clients, Guid id) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    return Forward(context, clients, $"/{id}/participant-emails");
+});
 conferences.MapPost("/{id:guid}/papers/{paperId:guid}/certificate", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>
     Forward(context, clients, $"/{id}/papers/{paperId}/certificate"));
 conferences.MapPost("/{id:guid}/papers/{paperId:guid}/certificate/pdf", (HttpContext context, IHttpClientFactory clients, Guid id, Guid paperId) =>

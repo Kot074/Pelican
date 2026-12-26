@@ -27,6 +27,7 @@
 | DELETE | `/conferencesApi/conferences/{id}` | Удаление конференции и всех её докладов |
 | PUT | `/conferencesApi/conferences/{id}/status` | Установка статуса из поля `archived` |
 | GET | `/conferencesApi/conferences/{id}/papers` | Доклады конференции |
+| GET | `/conferencesApi/conferences/{id}/participant-emails` | Скачать `conference-emails.txt` в UTF-8. В файле по одному адресу автора или соавтора на строку, без дубликатов. Для автора используется адрес из доклада с резервным адресом из карточки клиента. Для соавторов используются адреса из карточек. При отсутствии адресов файл пуст. Если конференция не найдена, возвращается HTTP 404. |
 | GET | `/conferencesApi/conferences/{id}/papers/{paperId}/receipt` | Предпросмотр сопроводительного письма и документа с данными сохранённого доклада |
 | GET | `/conferencesApi/conferences/{id}/papers/{paperId}/receipt/document` | Формирование операций для PDF |
 | POST | `/conferencesApi/conferences/{id}/papers/{paperId}/receipt/send` | Отправка подтверждения на e-mail из карточки автора. Только для роли Admin |
