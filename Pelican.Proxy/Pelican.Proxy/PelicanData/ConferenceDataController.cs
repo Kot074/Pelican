@@ -213,6 +213,40 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         return File(Encoding.UTF8.GetBytes(content), "text/plain; charset=utf-8", "conference-emails.txt");
     }
 
+    [HttpGet("{id:guid}/mailing-labels")]
+    [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
+    public async Task<IActionResult> MailingLabels(Guid id, CancellationToken ct)
+    {
+        if (!await database.Set<ConferenceEntity>().AnyAsync(item => item.Id == id, ct)) return NotFound();
+
+        var papers = await database.Set<ConferencePaper>().AsNoTracking()
+            .Where(paper => paper.ConferenceId == id)
+            .Select(paper => new { paper.AuthorId, paper.Details })
+            .ToListAsync(ct);
+        var participantIds = new HashSet<Guid>();
+        foreach (var paper in papers)
+        {
+            participantIds.Add(paper.AuthorId);
+            var details = JsonSerializer.Deserialize<PaperDetails>(paper.Details, JsonOptions);
+            if (details?.Coauthors is { } coauthors) participantIds.UnionWith(coauthors);
+        }
+
+        var labels = new List<ConferenceMailingLabel>();
+        foreach (var batch in participantIds.Chunk(500))
+        {
+            var consumers = await database.Set<ConsumerEntity>().AsNoTracking()
+                .Where(client => batch.Contains(client.Id)).ToListAsync(ct);
+            labels.AddRange(consumers.Select(ConferenceMailingLabel.FromConsumer).OfType<ConferenceMailingLabel>());
+        }
+
+        if (labels.Count == 0) return NoContent();
+
+        var ordered = labels.OrderBy(label => label.Recipient, StringComparer.Create(new CultureInfo("ru-RU"), true))
+            .ThenBy(label => label.Address, StringComparer.Ordinal).ThenBy(label => label.PostalCode, StringComparer.Ordinal)
+            .ToArray();
+        return File(ConferenceMailingLabels.Create(ordered, ct), PaperReceiptWord.ContentType, "Почтовые наклейки.docx");
+    }
+
     internal static IQueryable<PaperWithRefundTotal> PapersWithRefundTotal(PelicanDataDbContext database, Guid id) =>
         database.Set<ConferencePaper>().AsNoTracking()
             .Where(item => item.ConferenceId == id).OrderByDescending(item => item.ReceivedAt)

@@ -147,6 +147,7 @@ export class Conferences {
   protected readonly paymentPending = signal(false);
   protected readonly cancelPaymentLabel = 'Отмена платежа';
   protected readonly operationFailed = signal(false);
+  protected readonly mailingLabelsPending = signal(false);
   protected readonly emailExportPending = signal(false);
   protected readonly archived = signal(false);
   protected readonly conferences = signal<Conference[]>([]);
@@ -531,6 +532,25 @@ export class Conferences {
       dialog.close();
       this.toast.success(draft.id ? 'Доклад обновлён' : 'Доклад сохранён');
     });
+  }
+
+  protected async downloadMailingLabels(conference: Conference): Promise<void> {
+    if (this.mailingLabelsPending()) return;
+    this.mailingLabelsPending.set(true);
+    try {
+      const file = await firstValueFrom(this.http.get(
+        `${this.endpoint}/${conference.id}/mailing-labels`, {responseType: 'blob'},
+      ));
+      if (!file?.size) {
+        this.toast.error('У участников конференции нет почтовых адресов.');
+        return;
+      }
+      downloadDocument(file, 'Почтовые наклейки.docx');
+    } catch {
+      this.toast.error('Не удалось сформировать почтовые наклейки. Повторите попытку.');
+    } finally {
+      this.mailingLabelsPending.set(false);
+    }
   }
 
   protected async exportParticipantEmails(conference: Conference): Promise<void> {
