@@ -85,16 +85,8 @@ export class ConsumerEditor {
       primaryPhoneIndex: card?.primaryPhoneIndex ?? 0,
     };
 
-    const initials = [draft.firstName, draft.patronymic]
-      .map(name => name?.trim().charAt(0).toUpperCase())
-      .filter(Boolean)
-      .map(initial => initial + '.')
-      .join('');
-    const previousRecipient = [draft.lastName?.trim(), initials].filter(Boolean).join(' ');
     const recipient = draft.recipient?.trim();
-    const fullName = fullRecipient(draft);
-    this.recipientEdited = !!recipient && recipient !== previousRecipient && recipient !== fullName;
-    if (!this.recipientEdited) draft.recipient = fullName;
+    this.recipientEdited = !!recipient && recipient !== fullRecipient(draft);
 
     const phoneValues = Object.fromEntries(draft.phones.map((phone, index) => ['phone' + index, phone]));
     this.resetting = true;

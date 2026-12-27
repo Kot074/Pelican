@@ -943,7 +943,7 @@ describe('Conferences', () => {
     fixture.detectChanges();
     await fixture.whenStable();
     expect(editor.querySelector<HTMLInputElement>('input[name="email"]')?.value).toBe(client.email);
-    expect(editor.querySelector<HTMLInputElement>('input[name="recipient"]')?.value).toBe('Петров Иван');
+    expect(editor.querySelector<HTMLInputElement>('input[name="recipient"]')?.value).toBe('Петров И.');
     buttonIn(editor, 'Закрыть редактор').click();
     expect(editor.open).toBe(false);
     expect(picker.open).toBe(true);
