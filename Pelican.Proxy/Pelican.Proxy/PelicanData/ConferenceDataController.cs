@@ -234,8 +234,8 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         var labels = new List<ConferenceMailingLabel>();
         foreach (var batch in participantIds.Chunk(500))
         {
-            var consumers = await database.Set<ConsumerEntity>().AsNoTracking()
-                .Where(client => batch.Contains(client.Id)).ToListAsync(ct);
+            var consumers = await ConferenceRules.SelectParticipants(database.Set<ConsumerEntity>(), batch)
+                .AsNoTracking().ToListAsync(ct);
             labels.AddRange(consumers.Select(ConferenceMailingLabel.FromConsumer).OfType<ConferenceMailingLabel>());
         }
 

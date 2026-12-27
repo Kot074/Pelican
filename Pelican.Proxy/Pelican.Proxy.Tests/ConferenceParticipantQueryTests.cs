@@ -10,6 +10,7 @@ public sealed class ConferenceParticipantQueryTests
     [InlineData(1)]
     [InlineData(2)]
     [InlineData(4)]
+    [InlineData(500)]
     public void ParticipantQuerySupportsMySqlWithoutJsonTable(int participantCount)
     {
         var options = new DbContextOptionsBuilder<PelicanDataDbContext>()
