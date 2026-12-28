@@ -26,4 +26,22 @@ public sealed class ConferenceParticipantQueryTests
         foreach (var participant in participants)
             Assert.Contains(participant.ToString(), sql, StringComparison.OrdinalIgnoreCase);
     }
+
+    [Fact]
+    public void ParticipantEmailQuerySupportsMySqlWithoutJsonTable()
+    {
+        var options = new DbContextOptionsBuilder<PelicanDataDbContext>()
+            .UseMySQL("Server=localhost;Database=query_test;User=query_test;Password=unused")
+            .Options;
+        using var database = new PelicanDataDbContext(options);
+        var participants = new[] { Guid.NewGuid(), Guid.NewGuid() };
+
+        var sql = ConferenceRules.SelectParticipants(database.Set<ConsumerEntity>(), participants)
+            .AsNoTracking().Select(card => card.Email).ToQueryString();
+
+        Assert.DoesNotContain("JSON_TABLE", sql, StringComparison.OrdinalIgnoreCase);
+        foreach (var participant in participants)
+            Assert.Contains(participant.ToString(), sql, StringComparison.OrdinalIgnoreCase);
+    }
+
 }
