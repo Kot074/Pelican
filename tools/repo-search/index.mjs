@@ -117,6 +117,17 @@ export async function updateIndex(db, sources, embed, progress = () => {}) {
   }
 }
 
+export function indexIsCurrent(db, sources) {
+  const hasMetadata = db.prepare("SELECT 1 FROM sqlite_schema WHERE name = 'metadata' AND type = 'table'").get();
+  if (!hasMetadata || db.prepare('SELECT version FROM metadata').get()?.version !== indexVersion) return false;
+  const indexed = new Map(db.prepare('SELECT path, hash FROM files').all().map(row => [row.path, row.hash]));
+  for (const { path, hash } of sources) {
+    if (indexed.get(path) !== hash) return false;
+    indexed.delete(path);
+  }
+  return indexed.size === 0;
+}
+
 export function indexRows(db, path) {
   return db.prepare(
     "SELECT path, start, end, label, text, vector FROM chunks WHERE ? = '' OR path = ? OR substr(path, 1, length(?) + 1) = ? || '/'",

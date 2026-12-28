@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { chunks, maxChunkChars } from './chunks.mjs';
-import { indexRows, indexVersion, repositorySources, updateIndex } from './index.mjs';
+import { indexIsCurrent, indexRows, indexVersion, repositorySources, updateIndex } from './index.mjs';
 import { searchResults } from './ranking.mjs';
 
 test('divides Markdown at headings outside fenced code and preserves CRLF line ranges', () => {
@@ -136,6 +136,10 @@ test('rebuilds incompatible SQLite indexes, reuses unchanged rows and applies pa
       + 'CREATE TABLE files (path TEXT PRIMARY KEY, hash TEXT); CREATE TABLE chunks (text TEXT)');
     assert.deepEqual(await updateIndex(db, [a, b], embed), { indexed: 2, unchanged: 0, removed: 0, chunks: 2 });
     assert.equal(db.prepare('SELECT version FROM metadata').get().version, indexVersion);
+    assert.equal(indexIsCurrent(db, [a, b]), true);
+    assert.equal(indexIsCurrent(db, [a]), false);
+    assert.equal(indexIsCurrent(db, [a, c]), false);
+    assert.equal(indexIsCurrent(db, [{ ...a, hash: 'changed' }, b]), false);
     assert.deepEqual([...indexRows(db, 'src')].map(row => row.path), [a.path]);
     assert.deepEqual([...indexRows(db, a.path)].map(row => row.path), [a.path]);
     assert.deepEqual([...indexRows(db, 'src/missing')], []);

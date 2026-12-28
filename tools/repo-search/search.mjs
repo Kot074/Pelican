@@ -1,10 +1,9 @@
-import { pipeline, env } from '@huggingface/transformers';
 import { DatabaseSync } from 'node:sqlite';
 import { existsSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { dimensions, dtype, indexRows, indexVersion, model, repositorySources, revision, updateIndex } from './index.mjs';
+import { dimensions, dtype, indexIsCurrent, indexRows, indexVersion, model, repositorySources, revision, updateIndex } from './index.mjs';
 import { searchResults } from './ranking.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
@@ -12,6 +11,7 @@ const cache = join(root, '.search-cache');
 const indexFile = join(cache, 'index.sqlite');
 
 async function loadModel(download = false) {
+  const { pipeline, env } = await import('@huggingface/transformers');
   env.cacheDir = join(cache, 'models');
   env.allowLocalModels = !download;
   env.localModelPath = env.cacheDir;
@@ -45,7 +45,7 @@ async function update() {
       extractor ??= await loadModel();
       return embeddings(extractor, inputs);
     }, indexed => console.error('Обновлено файлов: ' + indexed));
-    console.log(JSON.stringify(statistics));
+    return statistics;
   } finally {
     db.close();
     await extractor?.dispose();
@@ -61,8 +61,25 @@ function cosine(blob, query) {
   return score;
 }
 
+async function ensureIndex() {
+  if (existsSync(indexFile)) {
+    const db = new DatabaseSync(indexFile, { readOnly: true });
+    try {
+      db.exec('PRAGMA busy_timeout = 5000; BEGIN');
+      if (indexIsCurrent(db, repositorySources(root))) return;
+    } finally {
+      db.close();
+    }
+  }
+  try {
+    await update();
+  } catch (error) {
+    throw new Error('Не удалось обновить поисковый индекс: ' + error.message, { cause: error });
+  }
+}
+
 async function search(query, limit, path) {
-  if (!existsSync(indexFile)) throw new Error('Локальный индекс отсутствует. Выполните команду index.');
+  await ensureIndex();
   const db = new DatabaseSync(indexFile, { readOnly: true });
   let extractor;
   try {
@@ -98,7 +115,10 @@ async function main() {
       break;
     }
     case 'index':
-      await update();
+      console.log(JSON.stringify(await update()));
+      break;
+    case 'ensure':
+      await ensureIndex();
       break;
     case 'search': {
       const query = words.join(' ').trim();
@@ -115,7 +135,7 @@ async function main() {
       break;
     }
     default:
-      throw new Error('Команды: setup, index, search "запрос" [--limit 1-20] [--path папка].');
+      throw new Error('Команды: setup, index, ensure, search "запрос" [--limit 1-20] [--path папка].');
   }
 }
 

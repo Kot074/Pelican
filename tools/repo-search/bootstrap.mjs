@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
+import { closeSync, cpSync, existsSync, mkdirSync, openSync, readFileSync, unlinkSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { backup, DatabaseSync } from 'node:sqlite';
 
@@ -45,42 +45,55 @@ function findSeed() {
 }
 
 if (existsSync(entry)) {
-  if (!existsSync(join(root, transformers))) {
-    if (existsSync(join(source, transformers))
-        && readFileSync(join(source, lock)).equals(readFileSync(join(root, lock)))) {
-      cpSync(join(source, dependencies), join(root, dependencies), {
-        recursive: true,
-        verbatimSymlinks: true,
-      });
-    } else {
-      execFileSync('npm', ['ci'], {
-        cwd: join(root, tool),
-        shell: process.platform === 'win32',
-        stdio: 'inherit',
-      });
-    }
-  }
-
   mkdirSync(join(root, cache), { recursive: true });
-  if (!existsSync(join(root, models))) {
-    if (existsSync(join(source, models))) {
-      cpSync(join(source, models), join(root, models), { recursive: true });
-    } else {
-      runSearch('setup');
-    }
+  const lockPath = join(root, cache, 'bootstrap.lock');
+  let handle;
+  try {
+    handle = openSync(lockPath, 'wx');
+  } catch (error) {
+    if (error.code !== 'EEXIST') throw error;
+    throw new Error('Bootstrap этого рабочего дерева уже выполняется или оставил блокировку в .search-cache/bootstrap.lock.');
   }
-
-  if (!existsSync(join(root, index))) {
-    const seedPath = findSeed();
-    if (seedPath) {
-      const seed = new DatabaseSync(seedPath, { readOnly: true });
-      try {
-        await backup(seed, join(root, index));
-      } finally {
-        seed.close();
+  try {
+    if (!existsSync(join(root, transformers))) {
+      if (existsSync(join(source, transformers))
+          && readFileSync(join(source, lock)).equals(readFileSync(join(root, lock)))) {
+        cpSync(join(source, dependencies), join(root, dependencies), {
+          recursive: true,
+          verbatimSymlinks: true,
+        });
+      } else {
+        execFileSync('npm', ['ci'], {
+          cwd: join(root, tool),
+          shell: process.platform === 'win32',
+          stdio: 'inherit',
+        });
       }
     }
-  }
 
-  runSearch('index');
+    if (!existsSync(join(root, models))) {
+      if (existsSync(join(source, models))) {
+        cpSync(join(source, models), join(root, models), { recursive: true });
+      } else {
+        runSearch('setup');
+      }
+    }
+
+    if (!existsSync(join(root, index))) {
+      const seedPath = findSeed();
+      if (seedPath) {
+        const seed = new DatabaseSync(seedPath, { readOnly: true });
+        try {
+          await backup(seed, join(root, index));
+        } finally {
+          seed.close();
+        }
+      }
+    }
+
+    runSearch('index');
+  } finally {
+    closeSync(handle);
+    unlinkSync(lockPath);
+  }
 }
