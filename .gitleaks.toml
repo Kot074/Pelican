@@ -1,0 +1,13 @@
+[extend]
+useDefault = true
+
+[[rules]]
+id = "pelican-config-credential"
+description = "Literal credential in a Pelican configuration file"
+path = '''(?i)(?:^|/)(?:[^/]*compose[^/]*\.ya?ml|dockhost/[^/]+\.ya?ml|appsettings[^/]*\.json)$'''
+regex = '''(?i)(?:^|[\s"';])(?:[a-z0-9_]*password|pwd|[a-z0-9_]*__secret|[a-z0-9_]*__key|secret)["']?\s*[:=]\s*["']?([a-z0-9!@#%&*+./:_-][^\s"'$;#,}]*)'''
+secretGroup = 1
+
+[[rules.allowlists]]
+regexTarget = "secret"
+regexes = ['''(?i)^null$''']

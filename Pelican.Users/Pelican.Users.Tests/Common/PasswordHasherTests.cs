@@ -8,15 +8,15 @@ public class PasswordHasherTests
     [Fact]
     public void Hash_ReturnsConsistentHash_ForSameInput()
     {
-        var hash1 = PasswordHasher.Hash("123456");
-        var hash2 = PasswordHasher.Hash("123456");
+        var hash1 = PasswordHasher.Hash("synthetic-hasher-input");
+        var hash2 = PasswordHasher.Hash("synthetic-hasher-input");
         Assert.Equal(hash1, hash2);
     }
 
     [Fact]
     public void Hash_ReturnsDifferentHash_ForDifferentInput()
     {
-        var hash1 = PasswordHasher.Hash("123456");
+        var hash1 = PasswordHasher.Hash("synthetic-hasher-input");
         var hash2 = PasswordHasher.Hash("abcdef");
         Assert.NotEqual(hash1, hash2);
     }

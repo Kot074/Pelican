@@ -1,4 +1,3 @@
-version: '3.8'
 services:
   pelican.users:
     build: .
@@ -6,7 +5,7 @@ services:
       - "7400:8080"
     environment:
       - ASPNETCORE_ENVIRONMENT=Development
-      - ConnectionStrings__DefaultConnection=Host=db;Port=5432;Database=pelican_users;Username=postgres;Password=postgres
+      - ConnectionStrings__DefaultConnection=${TEST_CONNECTIONSTRINGS__DEFAULTCONNECTION:?Set TEST_CONNECTIONSTRINGS__DEFAULTCONNECTION in the external test env file}
     depends_on:
       db:
         condition: service_healthy
@@ -16,7 +15,7 @@ services:
     environment:
       POSTGRES_DB: pelican_users
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
+      POSTGRES_PASSWORD: ${TEST_POSTGRES_PASSWORD:?Set TEST_POSTGRES_PASSWORD in the external test env file}
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:

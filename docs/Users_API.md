@@ -730,16 +730,9 @@ Passwords are hashed using SHA256 (without salt). This is suitable for developme
 
 ---
 
-## Default Admin Account
+## Administrator Account
 
-After first run, the system creates a default admin user:
-
-- **Phone:** `1234567890` (normalized)
-- **Password:** `123456`
-- **Role:** Admin
-- **Name:** System Admin
-
-**⚠️ Important:** Change these credentials immediately after first login!
+Configure the initial administrator through the deployment environment as described in [Initial administrator bootstrap](#initial-administrator-bootstrap).
 
 ---
 
@@ -787,8 +780,8 @@ Use this specification with:
 curl -X POST http://localhost:7400/api/Login \
   -H "Content-Type: application/json" \
   -d '{
-    "phone": "1234567890",
-    "password": "123456"
+    "phone": "<ADMIN_PHONE>",
+    "password": "<ADMIN_PASSWORD>"
   }'
 ```
 

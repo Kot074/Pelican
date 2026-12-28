@@ -23,3 +23,17 @@
 **/*.cer
 **/*.jks
 **/*.keystore
+**/*-secrets.env
+**/*.secrets.env
+**/*.dump
+**/*.dmp
+**/*.sqlite
+**/*.sqlite3
+**/*.db
+**/deploy-logs
+**/.search-cache
+**/.test-login.ps1
+**/.test_login.py
+**/_test_login.py
+**/test_login.py
+**/compose-test-*.txt

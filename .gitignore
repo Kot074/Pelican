@@ -22,6 +22,7 @@ deploy-logs/
 *.gcno
 *.profraw
 *.dmp
+*.dump
 
 # ==============================
 # .NET / C#
@@ -130,8 +131,17 @@ compose-test-*.txt
 # Environment
 # ==============================
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+!.env.sample
+*-secrets.env
+*.secrets.env
+*.pfx
+*.p12
+*.pem
+*.key
+appsettings.[Ll]ocal.json
+appsettings.*.[Ll]ocal.json
 
 # ==============================
 # Dev / Test artifacts
@@ -168,3 +178,4 @@ ui*-build.log
 
 # Local repository search index and model
 /.search-cache/
+/.codex-worktrees/

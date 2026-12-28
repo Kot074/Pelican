@@ -10,7 +10,7 @@ public sealed class PelicanDataDbContextFactory : IDesignTimeDbContextFactory<Pe
     {
         var options = new DbContextOptionsBuilder<PelicanDataDbContext>()
             .UseMySQL(Environment.GetEnvironmentVariable("ConnectionStrings__MySQL")
-                ?? "Server=localhost;Database=pelican_design_time;User=root;Password=design-time-only")
+                ?? "Server=localhost;Database=pelican_design_time;User=root")
             .Options;
         return new PelicanDataDbContext(options);
     }

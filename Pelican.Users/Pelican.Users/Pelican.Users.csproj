@@ -20,7 +20,6 @@
 
     <ItemGroup>
       <Compile Remove="Data\ApplicationDbContext.cs" />
-      <Compile Remove="Data\SeedService.cs" />
       <Compile Remove="Migrations\**\*.cs" />
       <Compile Remove="Models\RefreshToken.cs" />
       <Compile Remove="**\Migrations\**\*.cs" />
