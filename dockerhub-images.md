@@ -10,7 +10,7 @@
 | VectorMySQLProxy | `kot074/pelican-vector-mysql-proxy` | `0.2.4` |
 | VectorFTPProxy | `kot074/pelican-vector-ftp-proxy` | `0.0.1` |
 | UI | `kot074/pelican-ui` | `0.4.1` |
-| Pelican All-in-One (production на Dockhost) | `kot074/pelican-all-in-one` | `0.54.2` |
+| Pelican All-in-One (production на Dockhost) | `kot074/pelican-all-in-one` | `0.54.3` |
 
 Для перечисленных сервисов также проверялся тег `latest`; это историческая проверка на 2026-10-19. Образ EventEditor будет добавлен в реестр только после подтверждённой публикации в Docker Hub; локальная/test сборка не является подтверждением Docker Hub.
 
@@ -62,3 +62,5 @@ if (-not $? -or -not $env:PELICAN_CONTAINER_VERSION) {
 Опубликованный тег `0.1.2` сохраняется. Тестовая публикация использует текущую версию рабочей ветки. Версию для production согласуют после ручной приёмки и фиксируют до слияния в `develop`. Подтверждения сборки, публикации тегов и применения Dockhost-манифеста описаны в `skills/dockerhub-publish-skill.md` и `skills/dockhost-publish-skill.md`.
 
 Теги `kot074/pelican-all-in-one:0.54.2` и `kot074/pelican-all-in-one:latest` опубликованы из коммита `e844deb` и проверены через Docker CLI 2026-12-28. Оба указывают на OCI index digest `sha256:9b02d875d367d9e9367e0b87f68dcaa3031bc1f0f23545edd08f1284610f94a6`. Манифест `linux/amd64` имеет digest `sha256:027131d2db8004fe641ba255daae8271a4be0ad5146206c70cdd689db1e69be5`.
+
+Теги `kot074/pelican-all-in-one:0.54.3` и `kot074/pelican-all-in-one:latest` опубликованы из коммита `e26baa4` и проверены через Docker CLI 2026-12-28. Оба указывают на OCI index digest `sha256:bfcc96ca7285713bf570d4fedc95e26e7cde3c7c486f5fd4adc2bf70b9f0f911`. Манифест `linux/amd64` имеет digest `sha256:3868e0e278d4a7c71000a01d712f0a8129ac5136e8ca1d3435bc67d3fb226188`.
