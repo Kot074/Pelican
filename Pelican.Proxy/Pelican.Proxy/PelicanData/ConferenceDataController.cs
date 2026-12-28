@@ -197,8 +197,7 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
 
         foreach (var batch in clientIds.Chunk(500))
         {
-            var clientEmails = await database.Set<ConsumerEntity>().AsNoTracking()
-                .Where(client => batch.Contains(client.Id))
+            var clientEmails = await ConferenceRules.SelectParticipants(database.Set<ConsumerEntity>(), batch).AsNoTracking()
                 .Select(client => client.Email)
                 .ToListAsync(ct);
             foreach (var address in clientEmails)

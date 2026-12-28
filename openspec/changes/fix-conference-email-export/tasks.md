@@ -1,0 +1,3 @@
+- [x] Use the shared participant query to look up client email addresses.
+- [x] Verify MySQL query generation for the email projection with a unit test.
+- [ ] Verify service startup after test deployment.
