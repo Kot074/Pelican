@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace Pelican.Proxy.PelicanData;
 
@@ -10,6 +11,8 @@ public sealed class ConferenceRefund
     public string FirstName { get; set; } = "";
     public string? Patronymic { get; set; }
     public string Conference { get; set; } = "";
+    [NotMapped]
+    public string SourceKind { get; set; } = ConferenceRefundFilter.OtherSource;
     public DateTime RegistrationDate { get; set; }
     public string Number { get; set; } = "";
     public string Kind { get; set; } = "";
@@ -42,9 +45,12 @@ public sealed record ConferenceRefundInput(
 
 public sealed record ConferenceRefundFilter(
     string? Search, DateOnly? RegistrationFrom, DateOnly? RegistrationTo,
-    DateOnly? RefundFrom, DateOnly? RefundTo)
+    DateOnly? RefundFrom, DateOnly? RefundTo, string? SourceKind = null)
 {
-    internal bool IsValid => ValidRange(RegistrationFrom, RegistrationTo) && ValidRange(RefundFrom, RefundTo);
+    internal const string OtherSource = "other";
+
+    internal bool IsValid => ValidRange(RegistrationFrom, RegistrationTo) && ValidRange(RefundFrom, RefundTo)
+        && (SourceKind is null or OtherSource || ConferenceKinds.IsSupported(SourceKind));
 
     private static bool ValidRange(DateOnly? from, DateOnly? to) => from is null || to is null || from <= to;
 

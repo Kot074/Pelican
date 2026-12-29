@@ -166,6 +166,49 @@ public sealed class ConferenceRefundTests
     }
 
     [Fact]
+    public async Task RegistryClassifiesAndFiltersRefundsByLinkedSource()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        await using var database = new PelicanDataDbContext(
+            new DbContextOptionsBuilder<PelicanDataDbContext>().UseSqlite(connection).Options);
+        await database.Database.EnsureCreatedAsync();
+
+        var conference = new ConferenceEntity { Id = Guid.NewGuid(), Name = "Общее название" };
+        var edition = new ConferenceEntity
+        {
+            Id = Guid.NewGuid(), Name = conference.Name, Kind = ConferenceKinds.ElectronicEdition
+        };
+        var conferencePaper = new ConferencePaper { Id = Guid.NewGuid(), ConferenceId = conference.Id };
+        var editionPaper = new ConferencePaper { Id = Guid.NewGuid(), ConferenceId = edition.Id };
+        database.AddRange(conference, edition, conferencePaper, editionPaper);
+        var date = new DateOnly(2026, 12, 2);
+        var paperIds = new[] { conferencePaper.Id, editionPaper.Id, Guid.NewGuid(), editionPaper.Id };
+        database.AddRange(paperIds.Select((paperId, index) => new ConferenceRefund
+        {
+            Id = Guid.NewGuid(),
+            Number = (index + 1).ToString(),
+            PaperId = paperId,
+            Conference = conference.Name,
+            RegistrationDate = date.AddDays(index == 3 ? 1 : 0).ToDateTime(TimeOnly.MinValue)
+        }));
+        await database.SaveChangesAsync();
+
+        var controller = new ConferenceRefundController(database);
+        var filter = new ConferenceRefundFilter("название", date, date, null, null);
+        var rows = await controller.ReadRegistryAsync(filter, default);
+        Assert.Equal(new[] { "other", ConferenceKinds.ElectronicEdition, ConferenceKinds.Conference },
+            rows.Select(row => row.SourceKind));
+        foreach (var row in rows)
+        {
+            var filtered = await controller.ReadRegistryAsync(filter with { SourceKind = row.SourceKind }, default);
+            Assert.Equal(row.Id, Assert.Single(filtered).Id);
+        }
+
+        Assert.False((filter with { SourceKind = "unknown" }).IsValid);
+    }
+
+    [Fact]
     public void FilterCombinesNameTermsAndInclusiveDateBounds()
     {
         var date = new DateOnly(2026, 12, 2);
@@ -197,8 +240,10 @@ public sealed class ConferenceRefundTests
             .UseMySQL("Server=localhost;Database=query_test;User=query_test;Password=unused").Options;
         using var database = new PelicanDataDbContext(options);
         var date = new DateOnly(2026, 12, 2);
-        var sql = new ConferenceRefundFilter("Иванов", date, date, date, date)
-            .Apply(database.Set<ConferenceRefund>()).ToQueryString();
+        var filter = new ConferenceRefundFilter("Иванов", date, date, date, date, ConferenceKinds.ElectronicEdition);
+        var sql = new ConferenceRefundController(database).ReadRegistryQuery(filter).ToQueryString();
+
+        Assert.Contains("LEFT JOIN", sql);
 
         Assert.Contains("pelican_conferences_refunds", sql);
         Assert.Contains("RegistrationDate", sql);

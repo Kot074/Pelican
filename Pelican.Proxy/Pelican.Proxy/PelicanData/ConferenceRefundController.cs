@@ -34,13 +34,41 @@ public sealed class ConferenceRefundController(PelicanDataDbContext database) : 
 
     internal async Task<ConferenceRefund[]> ReadRegistryAsync(ConferenceRefundFilter filter, CancellationToken ct)
     {
-        var rows = await filter.Apply(database.Set<ConferenceRefund>().AsNoTracking()).ToListAsync(ct);
-        return rows
+        var sources = await ReadRegistryQuery(filter).ToListAsync(ct);
+        foreach (var source in sources)
+            source.Refund.SourceKind = source.SourceKind;
+
+        return sources.Select(source => source.Refund)
             .OrderByDescending(item => BigInteger.TryParse(item.Number, NumberStyles.None,
                 CultureInfo.InvariantCulture, out var number) ? number : (BigInteger?)null)
             .ThenByDescending(item => item.RegistrationDate)
             .ThenBy(item => item.Id)
             .ToArray();
+    }
+
+    internal IQueryable<RefundSource> ReadRegistryQuery(ConferenceRefundFilter filter)
+    {
+        var query =
+            from refund in filter.Apply(database.Set<ConferenceRefund>().AsNoTracking())
+            join paper in database.Set<ConferencePaper>() on refund.PaperId equals paper.Id into papers
+            from paper in papers.DefaultIfEmpty()
+            join source in database.Set<ConferenceEntity>() on paper.ConferenceId equals source.Id into sources
+            from source in sources.DefaultIfEmpty()
+            select new RefundSource
+            {
+                Refund = refund,
+                SourceKind = source.Kind == ConferenceKinds.Conference || source.Kind == ConferenceKinds.ElectronicEdition
+                    ? source.Kind
+                    : ConferenceRefundFilter.OtherSource
+            };
+
+        return filter.SourceKind is { } kind ? query.Where(source => source.SourceKind == kind) : query;
+    }
+
+    internal sealed class RefundSource
+    {
+        public required ConferenceRefund Refund { get; init; }
+        public required string SourceKind { get; init; }
     }
 
     [HttpPost("{conferenceId:guid}/papers/{paperId:guid}/refunds")]
@@ -76,6 +104,7 @@ public sealed class ConferenceRefundController(PelicanDataDbContext database) : 
             FirstName = source.Author?.FirstName ?? names.ElementAtOrDefault(1) ?? "",
             Patronymic = source.Author is null ? names.ElementAtOrDefault(2) : source.Author.Patronymic,
             Conference = conference.Name,
+            SourceKind = conference.Kind,
             RegistrationDate = source.Paper.ReceivedAt.Date
         };
         Apply(item, input);

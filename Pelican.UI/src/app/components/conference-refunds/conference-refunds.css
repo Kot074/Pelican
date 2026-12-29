@@ -30,7 +30,9 @@
   border-radius: 0 0 8px 8px;
 }
 .refunds__filters[hidden] { display: none; }
-.refunds__search { grid-column: 1 / -1; }
+.refunds__search, .refunds__dates { grid-column: 1 / -1; }
+.refunds__source-filter { min-width: 0; justify-self: start; }
+.refunds__source-kind { display: block; color: #475569; font-size: .875rem; }
 .refunds__dates { display: flex; min-width: 0; flex-wrap: wrap; gap: .75rem; }
 .refunds__reset { grid-column: 2; place-self: end; }
 .refunds__date-range { display: flex; align-items: center; gap: .5rem; max-width: 100%; overflow-x: auto; }
@@ -40,7 +42,7 @@
   align-items: center;
   gap: .25rem;
 }
-.refunds__filters :is(input, .refunds__reset) { height: 2.75rem; }
+.refunds__filters :is(input, select, .refunds__reset) { height: 2.75rem; }
 .refunds__filters input[type="date"] { width: 8.25rem; padding-inline: .5rem; }
 .refunds__filters input[aria-invalid="true"] { border-color: #c62828; background: #fff5f5; }
 .refunds__filters input[aria-invalid="true"]:focus { box-shadow: inset 0 0 0 1px #c62828; }
@@ -69,9 +71,6 @@
 .refunds__table tbody tr:has(button) { cursor: pointer; }
 .refunds__table tbody tr:has(button):hover { background: #f3f7fc; }
 
-@media (max-width: 48rem) {
-  .refunds__dates { grid-column: 1 / -1; }
-}
 @media (max-width: 30rem) {
   .refunds__date-range { flex-basis: 100%; }
   .refunds__date-range > span { font-size: .875rem; }

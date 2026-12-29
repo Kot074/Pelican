@@ -42,6 +42,13 @@ internal static class ConferenceRefundPdf
                 item.Amount?.ToString("F2", CultureInfo.GetCultureInfo("ru-RU")), item.OtherReason ?? item.Reason, item.Status, item.Npi];
             var row = table.AddRow();
             for (var index = 0; index < values.Length; index++) row.Cells[index].AddParagraph(values[index] ?? "");
+            var sourceKind = item.SourceKind switch
+            {
+                ConferenceKinds.Conference => "Конференция",
+                ConferenceKinds.ElectronicEdition => "Эл. издание",
+                _ => "Прочее"
+            };
+            row.Cells[3].AddParagraph(sourceKind).Format.Font.Italic = true;
         }
 
         var renderer = new PdfDocumentRenderer { Document = document };

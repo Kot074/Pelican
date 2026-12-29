@@ -7,9 +7,11 @@ import {catchError, EMPTY, finalize, firstValueFrom, of, Subject, switchMap, tap
 import {ConfirmService} from '../../services/confirm.service';
 import {ToastService} from '../../services/toast.service';
 import {RefundEditor} from './refund-editor/refund-editor';
-import {RefundRecord, refundsUrl} from './refund-record';
+import {RefundRecord, refundSourceLabels, refundsUrl} from './refund-record';
 
-const emptyFilters = {search: '', registrationFrom: '', registrationTo: '', refundFrom: '', refundTo: ''};
+const emptyFilters = {
+  search: '', sourceKind: '', registrationFrom: '', registrationTo: '', refundFrom: '', refundTo: '',
+};
 type RefundFilter = keyof typeof emptyFilters;
 type LoadRequest = {params: HttpParams; delay: number};
 
@@ -35,6 +37,7 @@ export class ConferenceRefunds {
   protected readonly loadFailed = signal(false);
   protected readonly rangeError = 'Дата «с» должна быть раньше даты «по» или совпадать с ней.';
   protected filters = {...emptyFilters};
+  protected readonly sourceLabels = refundSourceLabels;
   protected readonly headers = ['Номер', 'ФИО', 'Характер возврата', 'Конференция',
     'Дата отправления', 'Дата возврата', 'Дата досыла', 'Сумма возврата', 'Причина возврата', 'Статус', 'НПИ'];
 
