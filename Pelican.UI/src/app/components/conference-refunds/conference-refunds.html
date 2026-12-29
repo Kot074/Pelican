@@ -37,7 +37,7 @@
           <label>по <input type="date" [ngModel]="filters.refundTo" (ngModelChange)="changeFilter('refundTo', $event)"
                            [attr.aria-invalid]="refundInvalid || null" [attr.title]="refundInvalid ? rangeError : null"></label>
         </div>
-        <label class="refunds__source-filter">Тип источника
+        <label class="refunds__source-filter">Тип
           <select [ngModel]="filters.sourceKind" (ngModelChange)="changeFilter('sourceKind', $event)">
             <option value="">Все типы</option>
             <option value="conference">Конференции</option>
@@ -45,15 +45,15 @@
             <option value="other">Прочее</option>
           </select>
         </label>
+        <button class="conference-controls__button conference-controls__button--pending refunds__reset" type="button"
+                aria-label="Сбросить фильтры"
+                [disabled]="!hasFilters" [attr.aria-busy]="resetting()" (click)="resetFilters()">
+          Сбросить
+          @if (resetting()) {
+            <span class="conference-controls__spinner" aria-hidden="true"></span>
+          }
+        </button>
       </div>
-      <button class="conference-controls__button conference-controls__button--pending refunds__reset" type="button"
-              aria-label="Сбросить фильтры"
-              [disabled]="!hasFilters" [attr.aria-busy]="resetting()" (click)="resetFilters()">
-        Сбросить
-        @if (resetting()) {
-          <span class="conference-controls__spinner" aria-hidden="true"></span>
-        }
-      </button>
     </div>
   </div>
   <div class="refunds__table-container" [attr.aria-busy]="loading()">
