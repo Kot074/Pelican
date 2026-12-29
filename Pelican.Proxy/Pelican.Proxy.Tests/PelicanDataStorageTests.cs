@@ -12,18 +12,24 @@ public sealed class PelicanDataStorageTests
 {
     [Theory]
     [InlineData("company", 0)]
-    [InlineData("456", 0)]
+    [InlineData("456", 1)]
     [InlineData("recipient", 0)]
     [InlineData("Ivanov Ivan Ivanovich", 1)]
     [InlineData("Ivan Ivanov", 1)]
     [InlineData("Ivanov Ivan", 1)]
     [InlineData("101000  Ivanovich TEST@EXAMPLE.COM", 1)]
-    [InlineData("Ivan 456", 0)]
+    [InlineData("Ivan 456", 1)]
+    [InlineData("MOSC", 1)]
+    [InlineData("Ivanov MOSC 456", 1)]
+    [InlineData("Ivan PEtrov", 1, "Petrov")]
+    [InlineData("Ivan", 2)]
+    [InlineData("Petrov 456", 0)]
+    [InlineData("   ", 2)]
     [InlineData("Ivan 999999", 0)]
     [InlineData("Ivanovich", 1)]
     [InlineData("101000", 1)]
     [InlineData("TEST@EXAMPLE.COM", 1)]
-    public async Task Consumer_search_matches_only_name_postal_code_and_email(string term, int count)
+    public async Task Consumer_search_matches_every_term_within_one_card(string term, int count, string? lastName = null)
     {
         await using var database = await CreateContextAsync();
         database.Context.Add(new ConsumerEntity
@@ -33,15 +39,33 @@ public sealed class PelicanDataStorageTests
             FirstName = "Ivan",
             Patronymic = "Ivanovich",
             PostalCode = "101000",
+            City = "Moscow",
             Email = "test@example.com",
             Workplace = "Company",
             Recipient = "Recipient",
             Phones = [new() { Number = "123" }, new() { Number = "456" }]
         });
+        database.Context.Add(new ConsumerEntity
+        {
+            Id = Guid.NewGuid(),
+            LastName = "Petrov",
+            FirstName = "Ivan",
+            Patronymic = "Petrovich"
+        });
         await database.Context.SaveChangesAsync();
         var controller = new ConsumerDataController(database.Context);
 
-        Assert.Equal(count, (await controller.List(term, CancellationToken.None)).Count);
+        var matches = await controller.List(term, CancellationToken.None);
+        Assert.Equal(count, matches.Count);
+        if (lastName is not null)
+        {
+            Assert.Equal(lastName, Assert.Single(matches).LastName);
+        }
+
+        var page = Assert.IsType<Microsoft.AspNetCore.Mvc.OkObjectResult>(await controller.Page(term));
+        var payload = System.Text.Json.JsonSerializer.SerializeToElement(page.Value);
+        Assert.Equal(count, payload.GetProperty("total").GetInt32());
+        Assert.Equal(count, payload.GetProperty("items").GetArrayLength());
         Assert.Empty(await controller.List("missing", CancellationToken.None));
     }
 

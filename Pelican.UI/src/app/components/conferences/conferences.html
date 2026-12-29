@@ -335,7 +335,7 @@
           </div>
           <div class="conferences__actions conferences__client-search">
             <div class="conferences__client-search-field" [class.conferences__client-search-field--busy]="pickerBusy()">
-              <input type="search" autofocus name="query" placeholder="Поиск клиента" aria-label="Поиск клиента"
+              <input type="search" autofocus name="query" placeholder="ФИО, город, индекс, email или телефон" aria-label="Поиск клиента"
                      [ngModel]="query" (ngModelChange)="updateClientQuery($event)">
               @if (pickerBusy()) {
                 <span class="conferences__spinner conferences__client-search-spinner" role="status" aria-label="Поиск клиентов"></span>

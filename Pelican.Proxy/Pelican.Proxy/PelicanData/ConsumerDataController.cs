@@ -48,7 +48,9 @@ public sealed class ConsumerDataController(PelicanDataDbContext database) : Cont
                 card.FirstName.ToLower().Contains(term) ||
                 (card.Patronymic != null && card.Patronymic.ToLower().Contains(term)) ||
                 (card.PostalCode != null && card.PostalCode.ToLower().Contains(term)) ||
-                card.Email.ToLower().Contains(term));
+                (card.City != null && card.City.ToLower().Contains(term)) ||
+                card.Email.ToLower().Contains(term) ||
+                card.Phones.Any(phone => phone.Number.ToLower().Contains(term)));
         }
 
         return query;
