@@ -1,11 +1,11 @@
 <dialog #dialog class="conference-controls conference-create" aria-labelledby="conference-create-title"
         [attr.aria-busy]="pending()" (cancel)="cancel($event)">
-  <h2 id="conference-create-title">Добавить конференцию</h2>
+  <h2 id="conference-create-title">Добавить {{ register().accusative }}</h2>
   <form class="conference-create__form" (ngSubmit)="save(dialog)">
     <label>Название
       <input name="conferenceName" [(ngModel)]="name" maxlength="255" required autofocus [disabled]="pending()">
     </label>
-    <label>Дата проведения
+    <label>{{ register().date }}
       <input name="eventDate" type="date" [(ngModel)]="eventDate" [disabled]="pending()">
     </label>
     <div class="conference-create__actions">

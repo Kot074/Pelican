@@ -2,17 +2,17 @@
   @let item = selected();
   <header class="conferences__header" [class.conferences__header--list]="!conferenceId">
     @if (conferenceId) {
-      <button class="conferences__button" type="button" routerLink="/conferences"
-              title="К списку конференций" aria-label="К списку конференций"
+      <button class="conferences__button" type="button" [routerLink]="register.path"
+              title="К списку {{ register.pluralGenitive }}" aria-label="К списку {{ register.pluralGenitive }}"
               [queryParams]="item?.archived ? {archived: true} : {}"><span aria-hidden="true">←</span></button>
       @if (item) {
         <h1>{{ item.name }}</h1>
       }
     } @else {
-      <h1>Конференции</h1>
+      <h1>{{ register.title }}</h1>
       <label class="conferences__list-switch">
         <span [class.conferences__status--selected]="!archived()">Активные</span>
-        <input #statusSwitch type="checkbox" role="switch" aria-label="Показывать архивные конференции"
+        <input #statusSwitch type="checkbox" role="switch" aria-label="Показывать архивные {{ register.plural }}"
                [checked]="archived()" [disabled]="busy()" (change)="switchConferenceList(statusSwitch)">
         <span [class.conferences__status--selected]="archived()">Архив</span>
       </label>
@@ -20,8 +20,8 @@
   </header>
   @if (!conferenceId) {
     <div class="conferences__actions conferences__list-controls">
-      <input class="conferences__list-search" type="search" placeholder="Поиск конференций"
-             aria-label="Поиск конференций" ngModel (ngModelChange)="conferenceSearchInput.next($event)">
+      <input class="conferences__list-search" type="search" placeholder="Поиск {{ register.pluralGenitive }}"
+             aria-label="Поиск {{ register.pluralGenitive }}" ngModel (ngModelChange)="conferenceSearchInput.next($event)">
       @if (canWrite()) {
         <button class="conferences__button conferences__button--primary" type="button" aria-haspopup="dialog"
                 [disabled]="busy()" (click)="conferenceCreator.open()">Добавить</button>
@@ -30,13 +30,13 @@
     <ul class="conferences__cards" [attr.aria-busy]="busy()">
       @if (busy()) {
         <li class="conferences__content-loading">
-          <span class="conferences__spinner" role="status" aria-label="Загрузка списка конференций"></span>
+          <span class="conferences__spinner" role="status" aria-label="Загрузка списка {{ register.pluralGenitive }}"></span>
         </li>
       }
       @for (item of visibleConferences(); track item.id) {
         <li class="conferences__card">
           <div class="conferences__card-heading">
-            <a class="conferences__title" [routerLink]="['/conferences', item.id]">{{ item.name }}</a>
+            <a class="conferences__title" [routerLink]="[register.path, item.id]">{{ item.name }}</a>
             @if (canWrite() && !item.archived) {
               <button class="conferences__button conferences__card-icon" type="button" aria-haspopup="dialog"
                       title="Редактировать" aria-label="Редактировать" [disabled]="busy()"
@@ -58,19 +58,19 @@
         </li>
       } @empty {
         @if (!busy() && !operationFailed()) {
-          <li class="conferences__empty">{{ conferences().length ? 'Конференции не найдены' : 'Конференций нет' }}</li>
+          <li class="conferences__empty">{{ conferences().length ? register.title + ' не найдены' : register.emptyList }}</li>
         }
       }
     </ul>
-    <app-conference-create-dialog #conferenceCreator></app-conference-create-dialog>
+    <app-conference-create-dialog #conferenceCreator [register]="register"></app-conference-create-dialog>
     <dialog #conferenceEditor class="conferences__dialog conferences__list-dialog"
             aria-labelledby="conference-edit-title" [attr.aria-busy]="busy()" (cancel)="cancelPaper($event)">
-      <h2 id="conference-edit-title">Редактировать конференцию</h2>
+      <h2 id="conference-edit-title">Редактировать {{ register.accusative }}</h2>
       <form (ngSubmit)="saveConference(conferenceEditor)">
-        <label>Название конференции
+        <label>Название {{ register.genitive }}
           <input name="conferenceName" [(ngModel)]="conferenceName" maxlength="255" required autofocus [disabled]="busy()">
         </label>
-        <label>Дата проведения
+        <label>{{ register.date }}
           <input name="eventDate" type="date" [(ngModel)]="conferenceEventDate" [disabled]="busy()">
         </label>
         <div class="conferences__actions">
@@ -91,7 +91,7 @@
 
   @if (item || (conferenceId && busy())) {
     <div class="conferences__actions conferences__paper-search">
-      <input type="search" placeholder="Поиск докладов" aria-label="Поиск докладов"
+      <input type="search" placeholder="Поиск {{ register.paperGenitive }}" aria-label="Поиск {{ register.paperGenitive }}"
              [disabled]="!item" ngModel (ngModelChange)="paperSearchInput.next($event)">
       @if (item) {
         <button class="conferences__button conferences__button--pending" type="button"
@@ -117,7 +117,7 @@
       }
     </div>
     <div class="conferences__table">
-      <table aria-label="Доклады конференции" [attr.aria-busy]="!item">
+      <table aria-label="{{ register.paperPlural }} {{ register.genitive }}" [attr.aria-busy]="!item">
         <thead>
           <tr>
             @let sort = paperSort();
@@ -153,10 +153,10 @@
           } @empty {
             @if (!item) {
               <tr><td class="conferences__content-loading" [attr.colspan]="paperColumns.length">
-                <span class="conferences__spinner" role="status" aria-label="Загрузка докладов"></span>
+                <span class="conferences__spinner" role="status" aria-label="Загрузка {{ register.paperGenitive }}"></span>
               </td></tr>
             } @else {
-              <tr><td class="conferences__empty" [attr.colspan]="paperColumns.length">{{ papers().length ? 'Доклады не найдены' : 'Докладов нет' }}</td></tr>
+              <tr><td class="conferences__empty" [attr.colspan]="paperColumns.length">{{ papers().length ? register.paperPlural + ' не найдены' : register.emptyPapers }}</td></tr>
             }
           }
         </tbody>
@@ -171,7 +171,7 @@
       @let saveBlocked = busy() || item.archived || paperForm.invalid || missingNumber || missingTitle || !form.authorId;
       <header class="conferences__picker-title conferences__paper-heading">
         <div class="conferences__paper-heading-main">
-          <h2 id="conference-paper-title">{{ form.id ? 'Доклад' : 'Новый доклад' }}</h2>
+          <h2 id="conference-paper-title">{{ form.id ? register.paperTitle : register.newPaper }}</h2>
           <label class="conferences__incoming-number">Вх. номер
             <input name="incomingNumber" form="conference-paper-form" [(ngModel)]="form.incomingNumber"
                    [ngModelOptions]="{standalone: true}" [disabled]="busy() || !canWrite() || item.archived"
@@ -193,7 +193,7 @@
           @if (canWrite() && !item.archived) {
             @if (form.id; as id) {
               <button class="conferences__picker-close conferences__picker-close--delete" type="button"
-                      title="Удалить доклад" aria-label="Удалить доклад" [disabled]="busy()" (click)="removePaper(editor, id, item)">
+                      title="Удалить {{ register.paperAccusative }}" aria-label="Удалить {{ register.paperAccusative }}" [disabled]="busy()" (click)="removePaper(editor, id, item)">
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
                      stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7" />
@@ -202,7 +202,7 @@
             }
             <span class="conferences__save">
               <button class="conferences__picker-close" type="submit" form="conference-paper-form"
-                      title="Сохранить доклад" aria-label="Сохранить доклад" [disabled]="saveBlocked">💾</button>
+                      title="Сохранить {{ register.paperAccusative }}" aria-label="Сохранить {{ register.paperAccusative }}" [disabled]="saveBlocked">💾</button>
             </span>
           }
           <button class="conferences__picker-close" type="button" title="Закрыть" aria-label="Закрыть"
@@ -246,7 +246,7 @@
       <form id="conference-paper-form" class="conferences__paper-form" #paperForm="ngForm"
             (ngSubmit)="!saveBlocked && save(editor, form, item)">
         <fieldset class="conferences__group conferences__paper-registration" [disabled]="busy() || !canWrite() || item.archived">
-          <legend>Регистрация и доклад</legend>
+          <legend>Регистрация и {{ register.paper }}</legend>
           <label>Название <input name="title" [(ngModel)]="form.title" [class.conferences__missing]="missingTitle" maxlength="500" required></label>
           <div class="conferences__registration-details">
             <label>Секция <input class="conferences__compact-input" name="section" [(ngModel)]="form.section" maxlength="255"></label>
@@ -407,7 +407,7 @@
           aria-labelledby="agreement-title" (cancel)="agreementPending() && $event.preventDefault()">
     <h2 id="agreement-title">Сформировать договор</h2>
     <form ngNoForm class="conferences__agreement-form" (submit)="openAgreement($event, agreementDialog)">
-      <label class="conferences__agreement-conference-number">Номер конференции
+      <label class="conferences__agreement-conference-number">Номер {{ register.genitive }}
         <input name="conferenceNumber" type="text" maxlength="100" required>
       </label>
       <label>Кол-во экземпляров

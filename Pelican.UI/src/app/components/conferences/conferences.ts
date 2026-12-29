@@ -14,6 +14,7 @@ import {CertificatePrint} from './certificate-print/certificate-print';
 import {PaperReceiptPreview} from './paper-receipt-preview/paper-receipt-preview';
 import {RefundEditor} from '../conference-refunds/refund-editor/refund-editor';
 import {Consumer, ConsumerEditor} from '../common/consumer-editor/consumer-editor';
+import {conferenceRegister} from '../common/conference-register';
 import {ConferenceCreateDialog} from '../common/conference-create-dialog/conference-create-dialog';
 
 interface Conference { id: string; name: string; archived: boolean; eventDate: string | null; }
@@ -55,6 +56,7 @@ interface Draft extends Omit<Details, 'costs' | 'email'> {
 })
 export class Conferences {
   private readonly route = inject(ActivatedRoute);
+  protected readonly register: typeof conferenceRegister = this.route.snapshot.data?.['register'] ?? conferenceRegister;
   protected readonly conferenceId = this.route.snapshot.paramMap.get('conferenceId');
   private readonly http = inject(HttpClient);
   private readonly datePipe = inject(DatePipe);
@@ -255,7 +257,7 @@ export class Conferences {
       void this.run(async () => {
         const path = `${this.endpoint}/${id}`;
         const [conference, papers] = await Promise.all([
-          firstValueFrom(this.http.get<Conference>(path)),
+          firstValueFrom(this.http.get<Conference>(path, {params: this.register.params})),
           firstValueFrom(this.http.get<Paper[]>(path + '/papers')),
         ]);
         this.papers.set(papers);
@@ -296,33 +298,33 @@ export class Conferences {
       await firstValueFrom(this.http.put(`${this.endpoint}/${editing.id}`, {
         name,
         ...(eventDate !== editing.eventDate ? {eventDate} : {}),
-      }));
+      }, {params: this.register.params}));
       this.conferences.update(items => items.map(item => item.id === editing.id ? {...item, name, eventDate} : item)
         .sort((left, right) => this.textOrder.compare(left.name, right.name)));
       dialog.close();
-      this.toast.success('Конференция обновлена');
+      this.toast.success(`${this.register.noun} ${this.register.updated}`);
     });
   }
 
   protected async deleteConference(item: Conference): Promise<void> {
     const confirmed = await this.confirmation.open(
-      `Удалить конференцию «${item.name}» и все её доклады? Восстановить их будет невозможно.`,
-      {title: 'Удаление конференции', confirmText: 'Удалить'},
+      `Удалить ${this.register.accusative} «${item.name}» и все ${this.register.possessive} ${this.register.paperPlural.toLowerCase()}? Восстановить их будет невозможно.`,
+      {title: `Удаление ${this.register.genitive}`, confirmText: 'Удалить'},
     );
     if (!confirmed) return;
 
     await this.run(async () => {
-      await firstValueFrom(this.http.delete(`${this.endpoint}/${item.id}`));
+      await firstValueFrom(this.http.delete(`${this.endpoint}/${item.id}`, {params: this.register.params}));
       this.conferences.update(items => items.filter(conference => conference.id !== item.id));
-      this.toast.success('Конференция удалена');
+      this.toast.success(`${this.register.noun} ${this.register.deleted}`);
     });
   }
 
   protected async changeStatus(item: Conference): Promise<void> {
     const confirmed = await this.confirmation.open(
       item.archived
-        ? `Вернуть конференцию «${item.name}» в активные?`
-        : `Перенести конференцию «${item.name}» в архив?`,
+        ? `Вернуть ${this.register.accusative} «${item.name}» в активные?`
+        : `Перенести ${this.register.accusative} «${item.name}» в архив?`,
       {
         title: item.archived ? 'Возврат в активные' : 'Перенос в архив',
         confirmText: item.archived ? 'Вернуть в активные' : 'В архив',
@@ -332,13 +334,13 @@ export class Conferences {
     if (!confirmed) return;
 
     await this.run(async () => {
-      await firstValueFrom(this.http.put(`${this.endpoint}/${item.id}/status`, {archived: !item.archived}));
+      await firstValueFrom(this.http.put(`${this.endpoint}/${item.id}/status`, {archived: !item.archived}, {params: this.register.params}));
       await this.loadList(item.archived);
     });
   }
 
   private async loadList(archived: boolean): Promise<void> {
-    this.conferences.set(await firstValueFrom(this.http.get<Conference[]>(this.endpoint, {params: {archived}})));
+    this.conferences.set(await firstValueFrom(this.http.get<Conference[]>(this.endpoint, {params: {...this.register.params, archived}})));
     this.archived.set(archived);
   }
 
@@ -393,7 +395,7 @@ export class Conferences {
 
   protected async changePayment(conferenceId: string, paperId: string, paid: boolean): Promise<void> {
     if (this.busy()) return;
-    if (!paid && !await this.confirmation.open('Вернуть оплату доклада? Все связанные возвраты будут удалены.', {
+    if (!paid && !await this.confirmation.open(this.register.paymentReset, {
       title: this.cancelPaymentLabel, confirmText: 'Возврат', confirmVariant: 'primary',
     })) return;
 
@@ -503,14 +505,14 @@ export class Conferences {
   }
 
   protected async removePaper(dialog: HTMLDialogElement, id: string, conference: Conference): Promise<void> {
-    const confirmed = await this.confirmation.open('Удалить доклад?', {confirmText: 'Удалить'});
+    const confirmed = await this.confirmation.open(`Удалить ${this.register.paperAccusative}?`, {confirmText: 'Удалить'});
     if (!confirmed) return;
 
     await this.run(async () => {
       await firstValueFrom(this.http.delete(`${this.endpoint}/${conference.id}/papers/${id}`));
       this.papers.update(papers => papers.filter(paper => paper.id !== id));
       dialog.close();
-      this.toast.success('Доклад удалён');
+      this.toast.success(`${this.register.paperTitle} ${this.register.deletedPaper}`);
     });
   }
 
@@ -530,7 +532,7 @@ export class Conferences {
         : this.http.post<Paper>(path, body));
       this.papers.update(papers => [saved, ...papers.filter(paper => paper.id !== saved.id)]);
       dialog.close();
-      this.toast.success(draft.id ? 'Доклад обновлён' : 'Доклад сохранён');
+      this.toast.success(`${this.register.paperTitle} ${draft.id ? this.register.updatedPaper : this.register.savedPaper}`);
     });
   }
 
@@ -542,7 +544,7 @@ export class Conferences {
         `${this.endpoint}/${conference.id}/mailing-labels`, {responseType: 'blob'},
       ));
       if (!file?.size) {
-        this.toast.error('У участников конференции нет почтовых адресов.');
+        this.toast.error(`У участников ${this.register.genitive} нет почтовых адресов.`);
         return;
       }
       downloadDocument(file, 'Почтовые наклейки.docx');

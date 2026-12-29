@@ -6,6 +6,7 @@ import {ActivatedRoute, convertToParamMap, ParamMap, provideRouter, Router} from
 import {beforeEach, afterEach, describe, expect, it, vi} from 'vitest';
 import {ConfirmService} from '../../services/confirm.service';
 import {LoginService} from '../../services/login.service';
+import {electronicEditionRegister} from '../common/conference-register';
 import {ConfirmDialog} from '../common/confirm-dialog/confirm-dialog';
 import {RefundEditor} from '../conference-refunds/refund-editor/refund-editor';
 import {Conferences} from './conferences';
@@ -14,6 +15,7 @@ describe('Conferences', () => {
   let http: HttpTestingController;
   let routeParams: ParamMap;
   let routeQueryParams: ParamMap;
+  let register: typeof electronicEditionRegister | undefined;
   const endpoint = '/conferencesApi/conferences';
   const firstConference = {id: 'first', name: 'Научная конференция', archived: false, eventDate: '2027-05-01'};
   const secondConference = {id: 'second', name: 'Форум', archived: false};
@@ -21,6 +23,7 @@ describe('Conferences', () => {
   beforeEach(() => {
     routeParams = convertToParamMap({conferenceId: 'conference'});
     routeQueryParams = convertToParamMap({});
+    register = undefined;
     TestBed.configureTestingModule({
       imports: [Conferences],
       providers: [
@@ -28,7 +31,7 @@ describe('Conferences', () => {
         provideHttpClientTesting(),
         provideRouter([]),
         {provide: ActivatedRoute, useFactory: () => ({
-          snapshot: {paramMap: routeParams, queryParamMap: routeQueryParams},
+          snapshot: {paramMap: routeParams, queryParamMap: routeQueryParams, data: {register}},
         })},
         {provide: LoginService, useValue: {whoAmI: () => () => ({role: 'Admin'})}},
       ],
@@ -61,6 +64,35 @@ describe('Conferences', () => {
     return Array.from(parent.querySelectorAll('button'))
       .find(button => (button.getAttribute('aria-label') ?? button.textContent.trim()) === label)!;
   }
+
+  it('lists and creates electronic editions in their own register', async () => {
+    routeParams = convertToParamMap({});
+    register = electronicEditionRegister;
+    const fixture = TestBed.createComponent(Conferences);
+    const host: HTMLElement = fixture.nativeElement;
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    http.expectOne(endpoint + '?kind=electronic-edition&archived=false')
+      .flush([{id: 'edition', name: 'Научное издание', archived: false}]);
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(host.querySelector('h1')?.textContent).toBe('Эл. издания');
+    expect(host.querySelector('.conferences__title')?.getAttribute('href')).toBe('/electronic-editions/edition');
+    const dialog = host.querySelector<HTMLDialogElement>('.conference-create')!;
+    dialog.showModal = vi.fn(() => { dialog.open = true; });
+    dialog.close = vi.fn(() => { dialog.open = false; });
+    buttonIn(host.querySelector('.conferences__list-controls')!, 'Добавить').click();
+    const name = dialog.querySelector<HTMLInputElement>('input[name="conferenceName"]')!;
+    name.value = 'Новое издание';
+    name.dispatchEvent(new Event('input', {bubbles: true}));
+    dialog.querySelector('form')!.dispatchEvent(new Event('submit', {cancelable: true}));
+
+    const create = http.expectOne({method: 'POST', url: endpoint + '?kind=electronic-edition'});
+    expect(create.request.body).toEqual({name: 'Новое издание'});
+    create.flush({id: 'new-edition'});
+    await fixture.whenStable();
+    expect(navigate).toHaveBeenCalledWith(['/electronic-editions', 'new-edition']);
+  });
 
   it('switches between active and archived conferences while retaining the search', async () => {
     const {fixture, host} = await openConferenceList();

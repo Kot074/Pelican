@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import {electronicEditionRegister} from './components/common/conference-register';
 import {Main} from './components/main/main';
 import {Login} from './components/login/login';
 import {NotFound} from './components/not-found/not-found';
@@ -36,6 +37,11 @@ const mainChildren: Routes = [
     loadComponent: () => import('./components/conference-reports/conference-reports').then(module => module.ConferenceReports),
   },
   {path: 'conference-refunds', canActivate: [adminGuard], loadComponent: () => import('./components/conference-refunds/conference-refunds').then(m => m.ConferenceRefunds)},
+  ...['electronic-editions/:conferenceId', 'electronic-editions'].map(path => ({
+    path,
+    data: {register: electronicEditionRegister},
+    loadComponent: () => import('./components/conferences/conferences').then(m => m.Conferences),
+  })),
   {path: 'conferences/:conferenceId', loadComponent: () => import('./components/conferences/conferences').then(m => m.Conferences)},
   {path: 'conferences', loadComponent: () => import('./components/conferences/conferences').then(m => m.Conferences)},
   {path: 'consumers', loadComponent: () => import('./components/consumers/consumers').then(module => module.Consumers)},

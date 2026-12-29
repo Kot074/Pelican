@@ -150,6 +150,13 @@ namespace Pelican.Proxy.PelicanData.Migrations
                     b.Property<DateTime?>("EventDate")
                         .HasColumnType("date");
 
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)")
+                        .HasDefaultValue("conference");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(255)

@@ -1,9 +1,10 @@
 import {HttpClient, HttpErrorResponse} from '@angular/common/http';
-import {Component, ElementRef, inject, signal, viewChild} from '@angular/core';
+import {Component, ElementRef, inject, input, signal, viewChild} from '@angular/core';
 import {FormsModule} from '@angular/forms';
 import {Router} from '@angular/router';
 import {firstValueFrom} from 'rxjs';
 import {ToastService} from '../../../services/toast.service';
+import {conferenceRegister} from '../conference-register';
 import {ToastContainer} from '../toast/toast-container';
 
 @Component({
@@ -17,6 +18,8 @@ export class ConferenceCreateDialog {
   private readonly http = inject(HttpClient);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
+
+  readonly register = input(conferenceRegister);
 
   private bannerId?: string;
 
@@ -38,16 +41,17 @@ export class ConferenceCreateDialog {
 
     this.pending.set(true);
     try {
+      const register = this.register();
       const item = await firstValueFrom(this.http.post<{id: string}>('/conferencesApi/conferences', {
         name,
         ...(eventDate ? {eventDate} : {}),
         ...(this.bannerId ? {bannerId: this.bannerId} : {}),
-      }));
+      }, {params: register.params}));
       dialog.close();
-      await this.router.navigate(['/conferences', item.id]);
+      await this.router.navigate([register.path, item.id]);
     } catch (error) {
       this.toast.error(error instanceof HttpErrorResponse && typeof error.error === 'string' && error.error
-        ? error.error : 'Не удалось создать конференцию. Проверьте данные и повторите попытку.');
+        ? error.error : `Не удалось создать ${this.register().accusative}. Проверьте данные и повторите попытку.`);
     } finally {
       this.pending.set(false);
     }

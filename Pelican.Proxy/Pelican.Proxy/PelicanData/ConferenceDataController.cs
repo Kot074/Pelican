@@ -20,18 +20,20 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
     private bool CanWrite => User.IsInRole("Admin");
 
     [HttpGet]
-    public async Task<IActionResult> List(bool archived, CancellationToken ct)
+    public async Task<IActionResult> List(bool archived, CancellationToken ct, [FromQuery] string kind = ConferenceKinds.Conference)
     {
+        if (!ConferenceKinds.IsSupported(kind)) return BadRequest();
         var items = await database.Set<ConferenceEntity>().AsNoTracking()
-            .Where(item => item.Archived == archived).OrderBy(item => item.Name).ToListAsync(ct);
+            .Where(item => item.Kind == kind && item.Archived == archived).OrderBy(item => item.Name).ToListAsync(ct);
         await ConferenceBannerDates.ResolveAsync(database, items, ct);
         return Ok(items);
     }
 
     [HttpGet("{id:guid}")]
-    public async Task<IActionResult> Get(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Get(Guid id, CancellationToken ct, [FromQuery] string kind = ConferenceKinds.Conference)
     {
-        var item = await database.Set<ConferenceEntity>().AsNoTracking().SingleOrDefaultAsync(item => item.Id == id, ct);
+        if (!ConferenceKinds.IsSupported(kind)) return BadRequest();
+        var item = await database.Set<ConferenceEntity>().AsNoTracking().SingleOrDefaultAsync(item => item.Id == id && item.Kind == kind, ct);
         if (item is null) return NotFound();
         await ConferenceBannerDates.ResolveAsync(database, [item], ct);
         return Ok(item);
@@ -45,10 +47,12 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
     }
 
     [HttpPost]
-    public async Task<IActionResult> Create(ConferenceCreate input, CancellationToken ct)
+    public async Task<IActionResult> Create(ConferenceCreate input, CancellationToken ct, [FromQuery] string kind = ConferenceKinds.Conference)
     {
+        if (!ConferenceKinds.IsSupported(kind)) return BadRequest();
         if (!CanWrite) return StatusCode(403);
-        if (string.IsNullOrWhiteSpace(input.Name) || input.BannerId == Guid.Empty) return BadRequest();
+        if (string.IsNullOrWhiteSpace(input.Name) || input.BannerId == Guid.Empty ||
+            kind != ConferenceKinds.Conference && input.BannerId.HasValue) return BadRequest();
         ConferenceBannerDates.Banner? banner = null;
         if (input.BannerId is { } bannerId)
         {
@@ -63,6 +67,7 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
         }
 
         var item = ConferenceRules.Create(input.Name, input.EventDate ?? banner?.Start);
+        item.Kind = kind;
         item.BannerId = input.BannerId;
         var moveBanner = banner is not null && item.EventDate != banner.Start;
         await using var transaction = moveBanner ? await database.Database.BeginTransactionAsync(ct) : null;
@@ -95,23 +100,25 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
             .SingleOrDefaultAsync(item => item.BannerId == bannerId, ct);
 
     [HttpPut("{id:guid}/status")]
-    public async Task<IActionResult> SetStatus(Guid id, ConferenceStatus input, CancellationToken ct)
+    public async Task<IActionResult> SetStatus(Guid id, ConferenceStatus input, CancellationToken ct, [FromQuery] string kind = ConferenceKinds.Conference)
     {
+        if (!ConferenceKinds.IsSupported(kind)) return BadRequest();
         if (!CanWrite) return StatusCode(403);
-        var count = await database.Set<ConferenceEntity>().Where(item => item.Id == id)
+        var count = await database.Set<ConferenceEntity>().Where(item => item.Id == id && item.Kind == kind)
             .ExecuteUpdateAsync(update => update.SetProperty(item => item.Archived, input.Archived), ct);
         return count == 0 ? NotFound() : NoContent();
     }
 
     [HttpPut("{id:guid}")]
-    public async Task<IActionResult> Update(Guid id, ConferenceEdit input, CancellationToken ct)
+    public async Task<IActionResult> Update(Guid id, ConferenceEdit input, CancellationToken ct, [FromQuery] string kind = ConferenceKinds.Conference)
     {
+        if (!ConferenceKinds.IsSupported(kind)) return BadRequest();
         if (!CanWrite) return StatusCode(403);
         if (string.IsNullOrWhiteSpace(input.Name)) return BadRequest();
         var name = input.Name.Trim();
         var date = input.EventDate;
         var hasEventDate = input.HasEventDate;
-        var conferenceQuery = database.Set<ConferenceEntity>().Where(item => item.Id == id);
+        var conferenceQuery = database.Set<ConferenceEntity>().Where(item => item.Id == id && item.Kind == kind);
         ConferenceBannerDates.Banner? banner = null;
         if (hasEventDate && await conferenceQuery.Where(item => !item.Archived)
                 .Select(item => item.BannerId).SingleOrDefaultAsync(ct) is { } bannerId)
@@ -146,16 +153,17 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
     }
 
     [HttpDelete("{id:guid}")]
-    public async Task<IActionResult> Delete(Guid id, CancellationToken ct)
+    public async Task<IActionResult> Delete(Guid id, CancellationToken ct, [FromQuery] string kind = ConferenceKinds.Conference)
     {
+        if (!ConferenceKinds.IsSupported(kind)) return BadRequest();
         if (!CanWrite) return StatusCode(403);
 
         // The foreign key cascades to the papers. Older MySQL versions require DELETE without a table alias.
         var count = await database.Database.ExecuteSqlInterpolatedAsync(
-            $"DELETE FROM pelican_conferences WHERE Id = {id} AND Archived = 0", ct);
+            $"DELETE FROM pelican_conferences WHERE Id = {id} AND Kind = {kind} AND Archived = 0", ct);
         if (count != 0) return NoContent();
 
-        return await database.Set<ConferenceEntity>().AnyAsync(item => item.Id == id, ct)
+        return await database.Set<ConferenceEntity>().AnyAsync(item => item.Id == id && item.Kind == kind, ct)
             ? Conflict("Конференция находится в архиве или её статус изменился. Обновите список.")
             : NotFound();
     }

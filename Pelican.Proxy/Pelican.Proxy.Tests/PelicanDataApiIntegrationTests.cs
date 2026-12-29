@@ -111,6 +111,37 @@ public sealed class PelicanDataApiIntegrationTests
     }
 
     [Fact]
+    public async Task Electronic_editions_have_a_separate_registry_and_lifecycle()
+    {
+        await using var host = await CreateHostAsync();
+        var admin = await AddUserAsync(host, "Admin");
+        host.Client.DefaultRequestHeaders.Authorization = Bearer(CreateToken(admin.Id, "Admin"));
+        const string endpoint = "/api/pelican-data/conferences";
+        const string editionQuery = "kind=electronic-edition";
+
+        using var conferenceResponse = await host.Client.PostAsJsonAsync(endpoint, new ConferenceCreate("Конференция", null));
+        Assert.Equal(HttpStatusCode.Created, conferenceResponse.StatusCode);
+        Assert.Empty((await host.Client.GetFromJsonAsync<ConferenceEntity[]>($"{endpoint}?{editionQuery}"))!);
+
+        using var editionResponse = await host.Client.PostAsJsonAsync($"{endpoint}?{editionQuery}", new ConferenceCreate("Издание", null));
+        Assert.Equal(HttpStatusCode.Created, editionResponse.StatusCode);
+        var edition = await editionResponse.Content.ReadFromJsonAsync<ConferenceEntity>();
+        Assert.NotNull(edition);
+        var path = $"{endpoint}/{edition.Id}";
+
+        Assert.Equal("Конференция", Assert.Single((await host.Client.GetFromJsonAsync<ConferenceEntity[]>(endpoint))!).Name);
+        Assert.Equal(edition.Id, Assert.Single((await host.Client.GetFromJsonAsync<ConferenceEntity[]>($"{endpoint}?{editionQuery}"))!).Id);
+        using var wrongRegistry = await host.Client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.NotFound, wrongRegistry.StatusCode);
+        Assert.Equal(edition.Id, (await host.Client.GetFromJsonAsync<ConferenceEntity>($"{path}?{editionQuery}"))?.Id);
+
+        using var archive = await host.Client.PutAsJsonAsync($"{path}/status?{editionQuery}", new { archived = true });
+        Assert.Equal(HttpStatusCode.NoContent, archive.StatusCode);
+        Assert.Empty((await host.Client.GetFromJsonAsync<ConferenceEntity[]>($"{endpoint}?{editionQuery}"))!);
+        Assert.Equal(edition.Id, Assert.Single((await host.Client.GetFromJsonAsync<ConferenceEntity[]>($"{endpoint}?archived=true&{editionQuery}"))!).Id);
+    }
+
+    [Fact]
     public async Task Conference_api_updates_and_clears_the_event_date()
     {
         await using var host = await CreateHostAsync();

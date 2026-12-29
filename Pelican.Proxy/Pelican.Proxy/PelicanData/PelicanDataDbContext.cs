@@ -66,6 +66,7 @@ public sealed class PelicanDataDbContext(DbContextOptions<PelicanDataDbContext> 
         modelBuilder.Entity<ConferenceEntity>(entity =>
         {
             entity.ToTable("pelican_conferences");
+            entity.Property(item => item.Kind).HasMaxLength(32).HasDefaultValue(ConferenceKinds.Conference);
             entity.HasIndex(item => item.BannerId).IsUnique();
             entity.Property(item => item.EventDate)
                 .HasConversion(new ValueConverter<DateOnly?, DateTime?>(
