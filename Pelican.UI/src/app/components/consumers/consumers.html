@@ -2,7 +2,7 @@
   <header class="consumers__header">
     <h1>Клиенты</h1>
   <div class="consumers__toolbar">
-    <input #searchInput (mouseenter)="updateInputHint(searchInput)" type="search" aria-label="Поиск клиентов" placeholder="Поиск клиентов"
+    <input #searchInput (mouseenter)="updateInputHint(searchInput)" type="search" aria-label="Поиск клиентов" placeholder="ФИО, город, индекс, email или телефон"
            [ngModel]="query" (ngModelChange)="search($event)">
     <button class="consumers__button consumers__button--primary" type="button" aria-label="Добавить клиента" (click)="editor.open()">Добавить</button>
   </div>
