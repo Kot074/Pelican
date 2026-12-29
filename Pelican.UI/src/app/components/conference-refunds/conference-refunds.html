@@ -20,7 +20,7 @@
       <label class="refunds__search">Поиск
         <input type="search" [ngModel]="filters.search" (ngModelChange)="changeFilter('search', $event)">
       </label>
-      <div class="refunds__dates">
+      <div class="refunds__filter-fields">
         @let registrationInvalid = rangeInvalid(filters.registrationFrom, filters.registrationTo);
         @let refundInvalid = rangeInvalid(filters.refundFrom, filters.refundTo);
         <div class="refunds__date-range" role="group" aria-labelledby="refund-registration-label">
@@ -37,15 +37,15 @@
           <label>по <input type="date" [ngModel]="filters.refundTo" (ngModelChange)="changeFilter('refundTo', $event)"
                            [attr.aria-invalid]="refundInvalid || null" [attr.title]="refundInvalid ? rangeError : null"></label>
         </div>
+        <label class="refunds__source-filter">Тип источника
+          <select [ngModel]="filters.sourceKind" (ngModelChange)="changeFilter('sourceKind', $event)">
+            <option value="">Все типы</option>
+            <option value="conference">Конференции</option>
+            <option value="electronic-edition">Эл. издания</option>
+            <option value="other">Прочее</option>
+          </select>
+        </label>
       </div>
-      <label class="refunds__source-filter">Тип источника
-        <select [ngModel]="filters.sourceKind" (ngModelChange)="changeFilter('sourceKind', $event)">
-          <option value="">Все типы</option>
-          <option value="conference">Конференции</option>
-          <option value="electronic-edition">Эл. издания</option>
-          <option value="other">Прочее</option>
-        </select>
-      </label>
       <button class="conference-controls__button conference-controls__button--pending refunds__reset" type="button"
               aria-label="Сбросить фильтры"
               [disabled]="!hasFilters" [attr.aria-busy]="resetting()" (click)="resetFilters()">
