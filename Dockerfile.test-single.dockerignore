@@ -35,6 +35,8 @@ Pelican.Proxy/Pelican.Proxy/**/appsettings*.json
 !Pelican.Consumers/
 !Pelican.Consumers/**
 !Pelican.UI/package-lock.json
+!Pelican.UI/docker/
+!Pelican.UI/docker/cache-npm.mjs
 !Pelican.Consumers/
 !Pelican.Consumers/**
 !Pelican.UI/angular.json

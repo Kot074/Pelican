@@ -3,14 +3,28 @@ FROM node:22-alpine AS builder
 
 WORKDIR /app
 
-# Use the npm version declared by package.json's packageManager field.
-RUN npm install --global npm@11.16.0
+ENV NPM_CONFIG_PREFER_OFFLINE=true \
+    NPM_CONFIG_FETCH_RETRIES=2 \
+    NPM_CONFIG_FETCH_TIMEOUT=30000 \
+    NPM_CONFIG_MAXSOCKETS=8
+
+# Cache npm archives across builds, including builds that bypass Docker layer caching.
+COPY docker/cache-npm.mjs /tmp/cache-npm.mjs
+RUN --mount=type=cache,id=pelican-ui-npm,target=/root/.npm \
+    node /tmp/cache-npm.mjs \
+    && npm install --global --offline --no-audit /root/.npm/npm-11.16.0.tgz
 
 # Copy package files
 COPY package*.json ./
 
 # Install dependencies
-RUN npm ci
+RUN --mount=type=cache,id=pelican-ui-npm,target=/root/.npm \
+    npm ci --no-audit --offline >/dev/null 2>&1 \
+    || npm ci --no-audit --offline --registry=https://registry.npmmirror.com/ >/dev/null 2>&1 \
+    || npm ci --no-audit || { \
+      echo 'Retrying dependency installation via the npm mirror'; \
+      npm ci --no-audit --registry=https://registry.npmmirror.com/; \
+    }
 
 # Copy source code
 COPY . .
