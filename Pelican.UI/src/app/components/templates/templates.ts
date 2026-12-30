@@ -76,7 +76,7 @@ interface CellSelectionPointer {
   selector: 'app-templates',
   templateUrl: './templates.html',
   imports: [TemplateFieldPicker],
-  styleUrls: ['./templates.css', './template-conditions.css', './template-attachments.css'],
+  styleUrls: ['./templates.css', './template-groups.css', './template-conditions.css', './template-attachments.css'],
   encapsulation: ViewEncapsulation.None,
   host: {
     '(document:selectionchange)': 'updateNativeCellSelection()',

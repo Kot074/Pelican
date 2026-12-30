@@ -1,19 +1,21 @@
 <h1 class="templates__title">Шаблоны</h1>
-@for (group of templateGroups; track group.kind) {
-  <section class="templates__group" [attr.aria-labelledby]="'templates-' + group.kind">
-    <h2 class="templates__group-title" [id]="'templates-' + group.kind">{{ group.title }}</h2>
-    <div class="page-actions">
-      <button class="page-actions__button" type="button" aria-haspopup="dialog"
-              (click)="openTemplate('paper-receipt', group.kind, receiptDialog, receiptToolbar, receiptEditor)">{{ group.receipt }}</button>
-      @for (action of templateActions; track action.kind) {
-        <button class="page-actions__button" type="button" aria-haspopup="dialog"
-                (click)="openTemplate(action.kind, group.kind, receiptDialog, receiptToolbar, receiptEditor)">
-          {{ action.label }}
-        </button>
-      }
-    </div>
-  </section>
-}
+<div class="templates__groups">
+  @for (group of templateGroups; track group.kind) {
+    <section class="templates__group" [attr.aria-labelledby]="'templates-' + group.kind">
+      <h2 class="templates__group-title" [id]="'templates-' + group.kind">{{ group.title }}</h2>
+      <div class="templates__actions">
+        <button class="page-actions__button templates__action" type="button" aria-haspopup="dialog"
+                (click)="openTemplate('paper-receipt', group.kind, receiptDialog, receiptToolbar, receiptEditor)">{{ group.receipt }}</button>
+        @for (action of templateActions; track action.kind) {
+          <button class="page-actions__button templates__action" type="button" aria-haspopup="dialog"
+                  (click)="openTemplate(action.kind, group.kind, receiptDialog, receiptToolbar, receiptEditor)">
+            {{ action.label }}
+          </button>
+        }
+      </div>
+    </section>
+  }
+</div>
 
 <dialog #receiptDialog class="templates__dialog templates__dialog--editor" aria-labelledby="receipt-title" [attr.aria-busy]="busy()"
         (click)="dismissColorPalette($event, colorPicker); dismissDropdown($event)"
