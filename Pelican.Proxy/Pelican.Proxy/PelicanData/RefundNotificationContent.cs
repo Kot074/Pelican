@@ -1,5 +1,4 @@
 using System.Globalization;
-using Microsoft.EntityFrameworkCore;
 using Pelican.Proxy.Email;
 
 namespace Pelican.Proxy.PelicanData;
@@ -35,12 +34,10 @@ internal static class RefundNotificationContent
         ]
         """;
 
-    internal static async Task<EmailTemplateContent> LoadAsync(PelicanDataDbContext database, CancellationToken ct)
+    internal static async Task<EmailTemplateContent> LoadAsync(PelicanDataDbContext database, CancellationToken ct, string kind)
     {
-        var operations = await database.Set<PaperReceiptTemplate>().AsNoTracking()
-            .Where(item => item.Id == PaperReceiptTemplate.RefundNotificationId)
-            .Select(item => item.Operations).SingleOrDefaultAsync(ct);
-        return EmailTemplateContent.Read(operations ?? DefaultOperations);
+        var template = await PaperReceiptTemplate.LoadAsync(database, PaperReceiptTemplate.RefundNotificationId, kind, ct);
+        return EmailTemplateContent.Read(template?.Operations ?? DefaultOperations);
     }
 
     internal static IReadOnlyDictionary<string, string> Resolve(ConferenceRefund refund,

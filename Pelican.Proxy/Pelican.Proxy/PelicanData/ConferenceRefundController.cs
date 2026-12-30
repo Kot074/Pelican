@@ -111,7 +111,7 @@ public sealed class ConferenceRefundController(PelicanDataDbContext database) : 
         item.DeliveryDate = null;
         item.Status = null;
         item.Number = await AllocateNumberAsync(ct);
-        var template = await RefundNotificationContent.LoadAsync(database, ct);
+        var template = await RefundNotificationContent.LoadAsync(database, ct, conference.Kind);
         var paperFields = await PaperReceiptFields.Resolve(database, source.Paper, conference.Name,
             template.UsesField("coauthors"), ct);
         var fields = RefundNotificationContent.Resolve(item, paperFields);

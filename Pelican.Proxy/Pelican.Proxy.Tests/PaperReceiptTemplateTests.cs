@@ -232,6 +232,33 @@ public sealed class PaperReceiptTemplateTests
     }
 
     [Fact]
+    public async Task EditionReceiptInheritsUnchangedDocumentAndSavesItsOwnLetter()
+    {
+        await using var connection = new SqliteConnection("Data Source=:memory:");
+        await connection.OpenAsync();
+        var options = new DbContextOptionsBuilder<PelicanDataDbContext>().UseSqlite(connection).Options;
+        await using var database = new PelicanDataDbContext(options);
+        await database.Database.EnsureCreatedAsync();
+        var editor = Controller(database, "Admin");
+        var ct = CancellationToken.None;
+        var conference = PaperReceiptContent.ReadTemplate("""[{"insert":"Доклад"}]""");
+        var edition = PaperReceiptContent.ReadTemplate("""[{"insert":"Статья"}]""");
+        var document = PaperReceiptContent.ReadTemplate("""[{"insert":"Документ"}]""");
+
+        Assert.IsType<NoContentResult>(await editor.Save(new(conference, DocumentOperations: document), ct));
+        Assert.Equal(conference.GetRawText(), Read(await editor.Get(ct, ConferenceKinds.ElectronicEdition)).Operations.GetRawText());
+
+        Assert.IsType<NoContentResult>(await editor.Save(new(edition), ct, ConferenceKinds.ElectronicEdition));
+        var saved = Read(await editor.Get(ct, ConferenceKinds.ElectronicEdition));
+        Assert.Equal(edition.GetRawText(), saved.Operations.GetRawText());
+        Assert.Equal(document.GetRawText(), saved.DocumentOperations!.Value.GetRawText());
+        Assert.Equal(conference.GetRawText(), Read(await editor.Get(ct)).Operations.GetRawText());
+
+        static PaperReceiptTemplateDocument Read(IActionResult result) =>
+            Assert.IsType<PaperReceiptTemplateDocument>(Assert.IsType<OkObjectResult>(result).Value);
+    }
+
+    [Fact]
     public async Task SharedFieldDeletionRequiresRemovingReferencesFromBothTemplates()
     {
         await using var connection = new SqliteConnection("Data Source=:memory:");

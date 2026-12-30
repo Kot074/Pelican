@@ -16,11 +16,13 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
     private const int TemplateSizeLimit = 2 * 1024 * 1024;
 
     [HttpGet("templates/paper-receipt")]
-    public async Task<IActionResult> Get(CancellationToken cancellationToken)
+    public async Task<IActionResult> Get(CancellationToken cancellationToken,
+        [FromQuery] string kind = ConferenceKinds.Conference)
     {
         if (!User.IsInRole("Admin")) return StatusCode(403);
+        if (!ConferenceKinds.IsSupported(kind)) return BadRequest();
 
-        var template = await LoadTemplate(cancellationToken);
+        var template = await LoadTemplate(kind, cancellationToken);
         var (fields, aliases) = await LoadCatalog(cancellationToken);
         var email = EmailTemplateContent.Read(template.Operations).MapOperations(ops => PaperReceiptContent.WithSharedFieldKeys(ops, aliases));
         return Ok(new PaperReceiptTemplateDocument(email.Operations, fields, Attachments: email.Attachments,
@@ -29,64 +31,66 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
     }
 
     [HttpGet("templates/payment-notification")]
-    public async Task<IActionResult> GetPaymentNotification(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetPaymentNotification(CancellationToken cancellationToken,
+        [FromQuery] string kind = ConferenceKinds.Conference)
     {
         if (!User.IsInRole("Admin")) return StatusCode(403);
+        if (!ConferenceKinds.IsSupported(kind)) return BadRequest();
 
-        var operations = await database.Set<PaperReceiptTemplate>().AsNoTracking()
-            .Where(template => template.Id == PaperReceiptTemplate.PaymentNotificationId)
-            .Select(template => template.Operations)
-            .SingleOrDefaultAsync(cancellationToken);
+        var template = await PaperReceiptTemplate.LoadAsync(database, PaperReceiptTemplate.PaymentNotificationId, kind, cancellationToken);
         var (fields, aliases) = await LoadCatalog(cancellationToken);
-        var email = EmailTemplateContent.Read(operations ?? "[]").MapOperations(ops => PaperReceiptContent.WithSharedFieldKeys(ops, aliases));
+        var email = EmailTemplateContent.Read(template?.Operations ?? "[]").MapOperations(ops => PaperReceiptContent.WithSharedFieldKeys(ops, aliases));
         return Ok(new PaperReceiptTemplateDocument(email.Operations, fields, Attachments: email.Attachments));
     }
 
     [HttpGet("templates/refund-notification")]
-    public async Task<IActionResult> GetRefundNotification(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetRefundNotification(CancellationToken cancellationToken,
+        [FromQuery] string kind = ConferenceKinds.Conference)
     {
         if (!User.IsInRole("Admin")) return StatusCode(403);
+        if (!ConferenceKinds.IsSupported(kind)) return BadRequest();
 
         var (fields, aliases) = await LoadCatalog(cancellationToken);
-        var template = await RefundNotificationContent.LoadAsync(database, cancellationToken);
+        var template = await RefundNotificationContent.LoadAsync(database, cancellationToken, kind);
         var email = template.MapOperations(ops => PaperReceiptContent.WithSharedFieldKeys(ops, aliases));
         return Ok(new PaperReceiptTemplateDocument(email.Operations,
             fields.Concat(RefundNotificationContent.Fields).ToArray(), Attachments: email.Attachments));
     }
 
     [HttpGet("templates/certificate")]
-    public async Task<IActionResult> GetCertificate(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetCertificate(CancellationToken cancellationToken,
+        [FromQuery] string kind = ConferenceKinds.Conference)
     {
         if (!User.IsInRole("Admin")) return StatusCode(403);
+        if (!ConferenceKinds.IsSupported(kind)) return BadRequest();
 
         var (fields, aliases) = await LoadCatalog(cancellationToken);
         return Ok(new PaperReceiptTemplateDocument(ParseOperations("[]"),
             fields.Concat(CertificateContent.Fields).ToArray(),
-            DocumentOperations: PaperReceiptContent.WithSharedFieldKeys(await LoadCertificate(cancellationToken), aliases)));
+            DocumentOperations: PaperReceiptContent.WithSharedFieldKeys(await LoadCertificate(kind, cancellationToken), aliases)));
     }
 
     [HttpGet("templates/agreement")]
-    public async Task<IActionResult> GetAgreement(CancellationToken cancellationToken)
+    public async Task<IActionResult> GetAgreement(CancellationToken cancellationToken,
+        [FromQuery] string kind = ConferenceKinds.Conference)
     {
         if (!User.IsInRole("Admin")) return StatusCode(403);
+        if (!ConferenceKinds.IsSupported(kind)) return BadRequest();
 
         var (fields, aliases) = await LoadCatalog(cancellationToken);
-        var operations = await LoadDocument(PaperReceiptTemplate.AgreementId, cancellationToken);
+        var operations = await LoadDocument(PaperReceiptTemplate.AgreementId, kind, cancellationToken);
         return Ok(new PaperReceiptTemplateDocument(ParseOperations("[]"), fields.Concat(AgreementContent.Fields).ToArray(),
             DocumentOperations: PaperReceiptContent.WithSharedFieldKeys(ParseOperations(operations ?? "[]"), aliases)));
     }
 
-    private async Task<JsonElement> LoadCertificate(CancellationToken cancellationToken)
+    private async Task<JsonElement> LoadCertificate(string kind, CancellationToken cancellationToken)
     {
-        var operations = await LoadDocument(PaperReceiptTemplate.CertificateId, cancellationToken);
+        var operations = await LoadDocument(PaperReceiptTemplate.CertificateId, kind, cancellationToken);
         return operations is null ? DefaultCertificateTemplate.Operations : ParseOperations(operations);
     }
 
-    private Task<string?> LoadDocument(int templateId, CancellationToken cancellationToken) =>
-        database.Set<PaperReceiptTemplate>().AsNoTracking()
-            .Where(template => template.Id == templateId)
-            .Select(template => template.DocumentOperations)
-            .SingleOrDefaultAsync(cancellationToken);
+    private async Task<string?> LoadDocument(int templateId, string kind, CancellationToken cancellationToken) =>
+        (await PaperReceiptTemplate.LoadAsync(database, templateId, kind, cancellationToken))?.DocumentOperations;
 
     private async Task<(IReadOnlyList<PaperReceiptField> Fields, IReadOnlyDictionary<string, string> Aliases)> LoadCatalog(
         CancellationToken cancellationToken)
@@ -100,33 +104,39 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
 
     [HttpPut("templates/paper-receipt")]
     [RequestSizeLimit(2 * TemplateSizeLimit + EmailTemplateContent.AttachmentSizeLimit + 1024)]
-    public Task<IActionResult> Save(PaperReceiptTemplateDocument document, CancellationToken cancellationToken) =>
-        SaveTemplate(document, PaperReceiptTemplate.SharedId, cancellationToken);
+    public Task<IActionResult> Save(PaperReceiptTemplateDocument document, CancellationToken cancellationToken,
+        [FromQuery] string kind = ConferenceKinds.Conference) =>
+        SaveTemplate(document, PaperReceiptTemplate.SharedId, kind, cancellationToken);
 
     [HttpPut("templates/payment-notification")]
     [RequestSizeLimit(TemplateSizeLimit + EmailTemplateContent.AttachmentSizeLimit + 1024)]
-    public Task<IActionResult> SavePaymentNotification(PaperReceiptTemplateDocument document, CancellationToken cancellationToken) =>
-        SaveTemplate(document, PaperReceiptTemplate.PaymentNotificationId, cancellationToken);
+    public Task<IActionResult> SavePaymentNotification(PaperReceiptTemplateDocument document, CancellationToken cancellationToken,
+        [FromQuery] string kind = ConferenceKinds.Conference) =>
+        SaveTemplate(document, PaperReceiptTemplate.PaymentNotificationId, kind, cancellationToken);
 
     [HttpPut("templates/refund-notification")]
     [RequestSizeLimit(TemplateSizeLimit + EmailTemplateContent.AttachmentSizeLimit + 1024)]
-    public Task<IActionResult> SaveRefundNotification(PaperReceiptTemplateDocument document, CancellationToken cancellationToken) =>
-        SaveTemplate(document, PaperReceiptTemplate.RefundNotificationId, cancellationToken);
+    public Task<IActionResult> SaveRefundNotification(PaperReceiptTemplateDocument document, CancellationToken cancellationToken,
+        [FromQuery] string kind = ConferenceKinds.Conference) =>
+        SaveTemplate(document, PaperReceiptTemplate.RefundNotificationId, kind, cancellationToken);
 
     [HttpPut("templates/certificate")]
     [RequestSizeLimit(TemplateSizeLimit + 1024)]
-    public Task<IActionResult> SaveCertificate(PaperReceiptTemplateDocument document, CancellationToken cancellationToken) =>
-        SaveTemplate(document, PaperReceiptTemplate.CertificateId, cancellationToken);
+    public Task<IActionResult> SaveCertificate(PaperReceiptTemplateDocument document, CancellationToken cancellationToken,
+        [FromQuery] string kind = ConferenceKinds.Conference) =>
+        SaveTemplate(document, PaperReceiptTemplate.CertificateId, kind, cancellationToken);
 
     [HttpPut("templates/agreement")]
     [RequestSizeLimit(TemplateSizeLimit + 1024)]
-    public Task<IActionResult> SaveAgreement(PaperReceiptTemplateDocument document, CancellationToken cancellationToken) =>
-        SaveTemplate(document, PaperReceiptTemplate.AgreementId, cancellationToken);
+    public Task<IActionResult> SaveAgreement(PaperReceiptTemplateDocument document, CancellationToken cancellationToken,
+        [FromQuery] string kind = ConferenceKinds.Conference) =>
+        SaveTemplate(document, PaperReceiptTemplate.AgreementId, kind, cancellationToken);
 
-    private async Task<IActionResult> SaveTemplate(PaperReceiptTemplateDocument document, int templateId,
+    private async Task<IActionResult> SaveTemplate(PaperReceiptTemplateDocument document, int templateId, string kind,
         CancellationToken cancellationToken)
     {
         if (!User.IsInRole("Admin")) return StatusCode(403);
+        if (!ConferenceKinds.IsSupported(kind)) return BadRequest();
         var letter = document.Operations;
         var pdf = document.DocumentOperations;
         var attachments = document.Attachments;
@@ -161,14 +171,23 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
             (pdf is { } doc && !IsValidTemplate(doc, true, keys, isCertificate, isAgreement)) ||
             attachments?.Any(attachment => attachment.Operations is { } ops && !IsValidTemplate(ops, true, keys, refund: isRefund)) == true)
             return BadRequest("Одно из полей удалено из справочника. Обновите шаблон.");
-        var template = await database.Set<PaperReceiptTemplate>()
-            .FindAsync([templateId], cancellationToken);
+        var scopedId = PaperReceiptTemplate.ScopedId(templateId, kind);
+        var template = await database.Set<PaperReceiptTemplate>().FindAsync([scopedId], cancellationToken);
         if (template is null)
         {
-            if (templateId == PaperReceiptTemplate.SharedId) return NotFound();
-            template = new PaperReceiptTemplate { Id = templateId };
-            if (isRefund)
-                template.Operations = (await RefundNotificationContent.LoadAsync(database, cancellationToken)).Write();
+            var fallback = await PaperReceiptTemplate.LoadAsync(database, templateId, kind, cancellationToken);
+            if (templateId == PaperReceiptTemplate.SharedId && fallback is null) return NotFound();
+
+            template = new PaperReceiptTemplate { Id = scopedId };
+            if (fallback is not null)
+            {
+                template.Operations = fallback.Operations;
+                template.DocumentOperations = fallback.DocumentOperations;
+            }
+            else if (isRefund)
+            {
+                template.Operations = (await RefundNotificationContent.LoadAsync(database, cancellationToken, kind)).Write();
+            }
             database.Add(template);
         }
         if (letter.ValueKind != JsonValueKind.Undefined || attachments is not null || document.LegacyDocumentRemoved is not null)
@@ -231,7 +250,7 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         var source = await LoadPaperSource(id, paperId, cancellationToken);
         if (source is null) return NotFound();
 
-        var operations = await LoadDocument(PaperReceiptTemplate.AgreementId, cancellationToken);
+        var operations = await LoadDocument(PaperReceiptTemplate.AgreementId, source.Kind, cancellationToken);
         if (operations is null)
             return UnprocessableEntity(new { message = "Шаблон договора не сохранён." });
 
@@ -273,10 +292,10 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
          join conference in database.Set<ConferenceEntity>().AsNoTracking()
              on paper.ConferenceId equals conference.Id
          where conference.Id == id && paper.Id == paperId
-         select new PaperSource(paper, conference.Name))
+         select new PaperSource(paper, conference.Name, conference.Kind))
         .SingleOrDefaultAsync(cancellationToken);
 
-    private sealed record PaperSource(ConferencePaper Paper, string Conference);
+    private sealed record PaperSource(ConferencePaper Paper, string Conference, string Kind);
 
     private async Task<JsonElement?> PrepareCertificate(Guid id, Guid paperId, CertificateRequest request,
         CancellationToken cancellationToken)
@@ -284,7 +303,7 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         var source = await LoadPaperSource(id, paperId, cancellationToken);
         if (source is null) return null;
 
-        var template = await LoadCertificate(cancellationToken);
+        var template = await LoadCertificate(source.Kind, cancellationToken);
         var fields = await PaperReceiptFields.Resolve(database, source.Paper, source.Conference,
             PaperReceiptContent.UsesField(template, "coauthors"), cancellationToken);
         return CertificateContent.Render(template, fields, request);
@@ -363,7 +382,7 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         var source = await LoadPaperSource(id, paperId, cancellationToken);
         if (source is null) return null;
 
-        var template = await LoadTemplate(cancellationToken);
+        var template = await LoadTemplate(source.Kind, cancellationToken);
         var email = EmailTemplateContent.Read(template.Operations);
         var document = ParseOperations(template.DocumentOperations ?? "[]");
         var fields = await PaperReceiptFields.Resolve(database, source.Paper, source.Conference,
@@ -376,9 +395,8 @@ public sealed class PaperReceiptTemplateController(PelicanDataDbContext database
         return new PreparedReceipt(source.Paper.AuthorId, renderedEmail, renderedDocument, revision);
     }
 
-    private async Task<PaperReceiptTemplate> LoadTemplate(CancellationToken cancellationToken) =>
-        await database.Set<PaperReceiptTemplate>().AsNoTracking()
-            .SingleOrDefaultAsync(template => template.Id == PaperReceiptTemplate.SharedId, cancellationToken)
+    private async Task<PaperReceiptTemplate> LoadTemplate(string kind, CancellationToken cancellationToken) =>
+        await PaperReceiptTemplate.LoadAsync(database, PaperReceiptTemplate.SharedId, kind, cancellationToken)
         ?? throw new PelicanDataConflictException("Общий шаблон уведомления отсутствует.");
 
     private static JsonElement ParseOperations(string operations) => PaperReceiptContent.ReadTemplate(operations);

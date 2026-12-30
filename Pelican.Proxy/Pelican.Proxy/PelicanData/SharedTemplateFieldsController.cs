@@ -119,6 +119,13 @@ public sealed class SharedTemplateFieldsController(PelicanDataDbContext database
             .SingleOrDefaultAsync(ct);
         if (agreementOperations is not null && UsesField(agreementOperations))
             return Conflict(new { message = "Поле используется в шаблоне «Договор». Сначала удалите его из шаблона." });
+        var firstEditionTemplateId = PaperReceiptTemplate.ScopedId(PaperReceiptTemplate.SharedId, ConferenceKinds.ElectronicEdition);
+        var lastEditionTemplateId = PaperReceiptTemplate.ScopedId(PaperReceiptTemplate.RefundNotificationId, ConferenceKinds.ElectronicEdition);
+        var editionTemplates = await database.Set<PaperReceiptTemplate>().AsNoTracking()
+            .Where(item => item.Id >= firstEditionTemplateId && item.Id <= lastEditionTemplateId).ToListAsync(ct);
+        if (editionTemplates.Any(item => EmailUsesField(item.Operations) ||
+            item.DocumentOperations is { } document && UsesField(document)))
+            return Conflict(new { message = "Поле используется в шаблонах электронных изданий. Сначала удалите его из шаблона." });
         database.Remove(field);
         await database.SaveChangesAsync(ct);
         await transaction.CommitAsync(ct);

@@ -311,11 +311,9 @@ public sealed class ConferenceDataController(PelicanDataDbContext database) : Co
 
         if (paper.PaidAt is not null) return Ok(new PaperPayment(PaymentDate(paper)));
 
-        var template = await database.Set<PaperReceiptTemplate>().AsNoTracking()
-            .Where(item => item.Id == PaperReceiptTemplate.PaymentNotificationId)
-            .Select(item => item.Operations).SingleOrDefaultAsync(ct);
+        var template = await PaperReceiptTemplate.LoadAsync(database, PaperReceiptTemplate.PaymentNotificationId, conference.Kind, ct);
         if (template is null) return UnprocessableEntity("Шаблон уведомления об оплате пуст.");
-        var email = EmailTemplateContent.Read(template);
+        var email = EmailTemplateContent.Read(template.Operations);
         var recipient = (await database.Set<ConsumerEntity>().AsNoTracking()
             .Where(author => author.Id == paper.AuthorId).Select(author => author.Email)
             .SingleOrDefaultAsync(ct))?.Trim();

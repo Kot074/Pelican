@@ -23,6 +23,7 @@ import {
 } from '../common/paper-receipt-document';
 import {TemplateFieldPicker} from './template-field-picker/template-field-picker';
 import {readTemplateClipboard, writeTemplateClipboard, type TemplateClipboard} from './templates-clipboard';
+import {conferenceRegister, electronicEditionRegister} from '../common/conference-register';
 import {ToastService} from '../../services/toast.service';
 
 const tableActions = {
@@ -44,6 +45,8 @@ interface AttachmentTab extends Omit<EmailTemplateAttachment, 'operations'> {
 }
 
 type TemplateKind = 'paper-receipt' | 'payment-notification' | 'refund-notification' | 'certificate' | 'agreement';
+
+type TemplateRegister = 'conference' | 'electronic-edition';
 
 interface TemplateDraft {
   operations: Op[];
@@ -91,6 +94,17 @@ export class Templates {
   private readonly changeDetector = inject(ChangeDetectorRef);
   private readonly tableSizeDialog = viewChild.required<ElementRef<HTMLDialogElement>>('tableSizeDialog');
   private readonly tableSizeInput = viewChild.required<ElementRef<HTMLInputElement>>('tableSizeInput');
+  protected readonly templateGroups = [
+    {kind: 'conference', title: conferenceRegister.title, receipt: 'Прием доклада'},
+    {kind: 'electronic-edition', title: electronicEditionRegister.title, receipt: 'Прием статьи'},
+  ] as const;
+  protected readonly templateActions = [
+    {kind: 'payment-notification', label: 'Уведомление об оплате'},
+    {kind: 'refund-notification', label: 'Уведомление о возврате'},
+    {kind: 'certificate', label: 'Справка'},
+    {kind: 'agreement', label: 'Договор'},
+  ] as const;
+  private readonly templateRegister = signal<TemplateRegister>('conference');
   protected readonly templateKind = signal<TemplateKind>('paper-receipt');
   protected readonly hasTabs = computed(() => this.templateKind() === 'paper-receipt' || this.templateKind() === 'payment-notification' || this.templateKind() === 'refund-notification');
   protected readonly legacyDocument = signal(false);
@@ -109,14 +123,21 @@ export class Templates {
   private attachmentId = 0;
   private attachmentsChanged = false;
   private legacyRemoved = false;
-  protected readonly templateTitle = computed(() => ({
-    'paper-receipt': 'Шаблоны уведомления о приеме доклада',
-    'payment-notification': 'Шаблон уведомления об оплате',
-    'refund-notification': 'Шаблон уведомления о возврате',
-    'certificate': 'Шаблон справки',
-    'agreement': 'Шаблон договора',
-  })[this.templateKind()]);
-  private readonly endpoint = computed(() => `/conferencesApi/conferences/templates/${this.templateKind()}`);
+  protected readonly templateTitle = computed(() => {
+    const edition = this.templateRegister() === 'electronic-edition';
+    const title = ({
+      'paper-receipt': edition ? 'Шаблоны уведомления о приеме статьи' : 'Шаблоны уведомления о приеме доклада',
+      'payment-notification': 'Шаблон уведомления об оплате',
+      'refund-notification': 'Шаблон уведомления о возврате',
+      'certificate': 'Шаблон справки',
+      'agreement': 'Шаблон договора',
+    })[this.templateKind()];
+    return edition ? `${title} (Эл. издания)` : title;
+  });
+  private readonly endpoint = computed(() => {
+    const path = `/conferencesApi/conferences/templates/${this.templateKind()}`;
+    return this.templateRegister() === 'electronic-edition' ? `${path}?kind=electronic-edition` : path;
+  });
   private editor?: PaperReceiptEditor;
   private formattingCellSelection = false;
   private cellSelection?: CellSelection;
@@ -194,11 +215,12 @@ export class Templates {
   private imageRange?: Range;
   private imageRatio = 1;
 
-  protected async openTemplate(kind: TemplateKind, dialog: HTMLDialogElement, toolbar: HTMLElement,
+  protected async openTemplate(kind: TemplateKind, register: TemplateRegister, dialog: HTMLDialogElement, toolbar: HTMLElement,
                                editorHost: HTMLElement): Promise<void> {
     if (this.busy()) return;
 
     const editor = this.editor ??= this.createEditor(dialog, toolbar, editorHost);
+    this.templateRegister.set(register);
     this.templateKind.set(kind);
     this.clearFilePreview();
     this.attachments.set([]);
